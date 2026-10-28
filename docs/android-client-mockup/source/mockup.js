@@ -1,0 +1,2038 @@
+"use strict";
+
+// The Android client mock-up. Everything here draws sample states: no rules run and no
+// server is called. The table's geometry is the desktop client's (its src/table/), and each
+// screen picks one of four layouts from the size of the window it is given, the way an
+// Android app picks one from its window size class.
+
+// ---------- small helpers ----------
+
+const SVG_NS = "http://www.w3.org/2000/svg";
+const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+const rad = d => d * Math.PI / 180;
+const deg = r => r * 180 / Math.PI;
+
+function h(tag, props, ...kids)
+{
+  const el = document.createElement(tag);
+  for (const [key, value] of Object.entries(props ?? {}))
+  {
+    if (value === null || value === undefined || value === false)
+      continue;
+    if (key === "class")
+      el.className = value;
+    else if (key === "style")
+      el.style.cssText = value;
+    else if (key.startsWith("on"))
+      el.addEventListener(key.slice(2), value);
+    else
+      el.setAttribute(key, value === true ? "" : value);
+  }
+  for (const kid of kids.flat(Infinity))
+  {
+    if (kid === null || kid === undefined || kid === false)
+      continue;
+    el.append(kid instanceof Node ? kid : String(kid));
+  }
+  return el;
+}
+
+const b = (...kids) => h("b", null, ...kids);
+
+// A copy of some content, so the same words can be drawn in two places at once.
+const fresh = content => [content].flat(Infinity).map(kid => kid instanceof Node ? kid.cloneNode(true) : kid);
+
+const ICONS = {
+  newGame: '<circle cx="12" cy="12" r="9"/><path d="M12 7v10M7 12h10"/>',
+  settings: '<circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/>',
+  rules: '<path d="M4 5c3-1.5 5.5-1.5 8 0v15c-2.5-1.5-5-1.5-8 0z"/><path d="M20 5c-3-1.5-5.5-1.5-8 0v15c2.5-1.5 5-1.5 8 0z"/>',
+  exit: '<path d="M14 4H5v16h9"/><path d="M10 12h10M16 8l4 4-4 4"/>',
+  history: '<path d="M4 4h16v16H4z"/><path d="M4 9h16M4 14h16M10 4v16"/>',
+  last: '<rect x="3" y="6" width="10" height="14" rx="1.5"/><path d="M9 6V4.5A1.5 1.5 0 0 1 10.5 3h8A1.5 1.5 0 0 1 20 4.5v11a1.5 1.5 0 0 1-1.5 1.5H13"/>',
+  chip: '<rect x="6" y="6" width="12" height="12" rx="2"/><rect x="9.5" y="9.5" width="5" height="5" rx="0.8"/><path d="M9.5 3v3M14.5 3v3M9.5 18v3M14.5 18v3M3 9.5h3M3 14.5h3M18 9.5h3M18 14.5h3"/>',
+  link: '<path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1.2 1.2"/><path d="M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1.2-1.2"/>',
+  copy: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  minus: '<path d="M5 12h14"/>',
+  people: '<circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.5 2.7-6 6-6s6 2.5 6 6"/><circle cx="17" cy="9" r="2.6"/><path d="M15.5 14.2c3 .2 5.5 2.4 5.5 5.8"/>',
+  globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.5 3 14.5 0 18M12 3c-3 3.5-3 14.5 0 18"/>',
+  info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.6v.4"/>',
+  away: '<path d="M2 8.5a15 15 0 0 1 20 0M5.5 12a10 10 0 0 1 13 0M9 15.5a5 5 0 0 1 6 0"/><path d="M12 19h.01"/><path d="M3 3l18 18"/>',
+  back: '<path d="M2 8.5a15 15 0 0 1 20 0M5.5 12a10 10 0 0 1 13 0M9 15.5a5 5 0 0 1 6 0"/><path d="M12 19h.01"/>',
+  check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+  clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  pause: '<path d="M9 5.5v13M15 5.5v13" stroke-width="2.6"/>',
+  menu: '<path d="M4 7h16M4 12h16M4 17h16"/>',
+  more: '<path d="M12 5.5h.01M12 12h.01M12 18.5h.01" stroke-width="3"/>',
+  arrowBack: '<path d="M20 12H5M11 6l-6 6 6 6"/>',
+  scores: '<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 9.5h16M9.5 9.5V20M14.5 9.5V20"/>',
+  share: '<circle cx="18" cy="5.5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="18.5" r="2.5"/><path d="M8.2 10.8l7.6-4.1M8.2 13.2l7.6 4.1"/>',
+  scan: '<path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/><path d="M4 12h16"/>',
+  qr: '<rect x="4" y="4" width="6" height="6"/><rect x="14" y="4" width="6" height="6"/><rect x="4" y="14" width="6" height="6"/><path d="M14 14h2v2h-2zM18 18h2v2h-2zM14 18h2M18 14v2"/>',
+  play: '<path d="M8 5l11 7-11 7z"/>',
+  chevron: '<path d="M9 6l6 6-6 6"/>',
+  message: '<path d="M4 5h16v11H9l-5 4z"/>',
+  mail: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>',
+  nearby: '<circle cx="12" cy="12" r="2"/><path d="M7.8 7.8a6 6 0 0 0 0 8.4M16.2 7.8a6 6 0 0 1 0 8.4M5 5a10 10 0 0 0 0 14M19 5a10 10 0 0 1 0 14"/>',
+  dots: '<path d="M5.5 12h.01M12 12h.01M18.5 12h.01" stroke-width="3"/>',
+  vibrate: '<rect x="8" y="4" width="8" height="16" rx="1.5"/><path d="M4.5 9v6M19.5 9v6"/>',
+  screen: '<rect x="6" y="3" width="12" height="18" rx="2"/><path d="M10 18h4"/>',
+  bell: '<path d="M6 16v-5a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/>',
+  tap: '<path d="M9 11V5.5a1.5 1.5 0 0 1 3 0V11M12 10V8.5a1.5 1.5 0 0 1 3 0V11M15 10.5a1.5 1.5 0 0 1 3 0V15a6 6 0 0 1-6 6h-1a6 6 0 0 1-5-2.7L3.6 14.5a1.5 1.5 0 0 1 2.4-1.8L9 15"/>',
+  wifi: '<path d="M2.5 9a14 14 0 0 1 19 0M6 12.5a9 9 0 0 1 12 0M9.5 16a4 4 0 0 1 5 0"/><path d="M12 19.5h.01" stroke-width="3"/>',
+  signal: '<path d="M3 20.5L20.5 3v17.5z" fill="currentColor" stroke="none"/>',
+  battery: '<rect x="7.5" y="4" width="9" height="17" rx="1.6" fill="currentColor" stroke="none"/><rect x="10" y="2.2" width="4" height="2.4" rx="0.6" fill="currentColor" stroke="none"/>',
+};
+
+function icon(name, cls)
+{
+  const svg = document.createElementNS(SVG_NS, "svg");
+  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.setAttribute("fill", "none");
+  svg.setAttribute("stroke", "currentColor");
+  svg.setAttribute("stroke-width", "1.8");
+  svg.setAttribute("stroke-linecap", "round");
+  svg.setAttribute("stroke-linejoin", "round");
+  svg.setAttribute("aria-hidden", "true");
+  if (cls)
+    svg.setAttribute("class", cls);
+  svg.innerHTML = ICONS[name];
+  return svg;
+}
+
+const iconBtn = (name, label, onclick) => h("button", { class: "iconbtn", type: "button", "aria-label": label, title: label, onclick }, icon(name));
+const roundBtn = (name, label, onclick, style) => h("button", { class: "panel roundbtn", type: "button", "aria-label": label, title: label, onclick, style }, icon(name));
+const sbtn = (label, onclick, kind, iconName) =>
+  h("button", { class: "sbtn" + (kind ? " " + kind : ""), type: "button", onclick }, iconName ? icon(iconName) : null, label);
+
+// ---------- cards ----------
+
+const SUIT_SYMBOL = { H: "♥", D: "♦", S: "♠", C: "♣" };
+const SUIT_NAME = { H: "hearts", D: "diamonds", S: "spades", C: "clubs" };
+const RANK_LABEL = { T: "10" };
+const RANK_NAME = { A: "Ace", K: "King", Q: "Queen", J: "Jack", T: "Ten", 9: "Nine", 8: "Eight", 7: "Seven", 6: "Six", 5: "Five", 4: "Four", 3: "Three" };
+
+const suit = s => h("span", { class: s === "H" || s === "D" ? "red" : null }, SUIT_SYMBOL[s]);
+const cardLabel = c => [RANK_LABEL[c[0]] ?? c[0], suit(c[1])];
+const cardName = c => `${RANK_NAME[c[0]]} of ${SUIT_NAME[c[1]]}`;
+const cardImg = c => h("img", { src: CARD_IMG[c], alt: cardName(c), draggable: "false" });
+
+// The desktop client's painted card back (CardRenderer back()), as the mock-ups draw it.
+function backSvg()
+{
+  const w = 100, hgt = 145, cx = 50, cy = 72.5;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${hgt}">
+    <defs><pattern id="p" width="9" height="9" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+      <rect width="9" height="9" fill="#7a1c1c"/><path d="M0 4.5h9M4.5 0v9" stroke="#d2ac63" stroke-width=".5" opacity=".55"/><circle cx="4.5" cy="4.5" r="1.4" fill="#a8392b"/></pattern></defs>
+    <rect width="${w}" height="${hgt}" rx="7" fill="#f2e8d2"/>
+    <rect x="4.5" y="4.5" width="${w - 9}" height="${hgt - 9}" rx="4.5" fill="#7a1c1c"/>
+    <rect x="8" y="8" width="${w - 16}" height="${hgt - 16}" rx="3" fill="url(#p)" stroke="#d8b56a" stroke-width="1"/>
+    <ellipse cx="${cx}" cy="${cy}" rx="15" ry="21" fill="#7a1c1c" stroke="#d8b56a" stroke-width="1.2"/>
+    <path d="M${cx} ${cy - 10} L${cx + 6} ${cy} L${cx} ${cy + 10} L${cx - 6} ${cy} Z" fill="#d8b56a"/></svg>`;
+  return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
+}
+
+// ---------- devices and size classes ----------
+
+// Sizes in dp. status and nav are the system bars the app draws under.
+const DEVICES = {
+  phone: { label: "Phone", w: 412, h: 915, status: 32, nav: 24, radius: 48, hole: true },
+  "phone-land": { label: "Phone sideways", w: 915, h: 412, status: 0, nav: 0, radius: 48, immersive: true },
+  fold: { label: "Foldable", w: 690, h: 829, status: 28, nav: 20, radius: 30, hole: true },
+  tablet: { label: "Tablet", w: 1280, h: 800, status: 24, nav: 20, radius: 30 },
+  "tablet-up": { label: "Tablet upright", w: 800, h: 1280, status: 24, nav: 20, radius: 30 },
+};
+
+// Android's window size classes, and the layout this client draws for each.
+function sizeClass(w, hgt)
+{
+  const width = w < 600 ? "compact" : w < 840 ? "medium" : "expanded";
+  const height = hgt < 480 ? "compact" : hgt < 900 ? "medium" : "expanded";
+  let mode;
+  if (hgt < 480)
+    mode = "short";
+  else if (w < 600)
+    mode = "compact";
+  else if (w / hgt >= 1.25)
+    mode = "desk";
+  else
+    mode = "tall";
+  return { width, height, mode };
+}
+
+const MODE_TEXT = {
+  compact: "Compact width: the phone layout. An app bar on top, the seats round the rim, your hand at the bottom where your thumb is. Scores, history and menus rise as bottom sheets.",
+  short: "Compact height: the phone held sideways goes full screen. The corner panels move into rails at the sides, and the hand runs off the bottom edge.",
+  tall: "Medium width, taller than wide: the phone's arrangement with bigger cards, and a rail for the trick panel and the scoreboard, which stay in view.",
+  desk: "Expanded width: the desktop client's own layout, with its corner panels and name plaques, touch-sized buttons, and its sheets as centred dialogs.",
+};
+
+// ---------- the sample game: round 11 of 29, seven cards, trump the 7 of hearts ----------
+
+const AVATAR = id => AVATARS[id].src;
+
+const PEOPLE = [
+  { name: "Andrei", avatar: "man-stubble" },                // you
+  { name: "Ioana", avatar: "woman-long-dark-hair" },
+  { name: "Cyborg", avatar: "cyborg-man-eye" },
+  { name: "Ana", avatar: "woman-long-red-hair" },
+  { name: "Bogdan", avatar: "man-short-hair" },
+];
+const ROUND = { index: 11, of: 29, cards: 7, type: "Normal" };
+const BID_ORDER = [1, 2, 3, 4, 0];   // Ioana bids first and you last
+const BIDS = [1, 0, 2, 1, 2];
+const TRUMP = "7H";
+const TABLE_CODE = "K7QM4P";
+const HAND7 = ["AH", "TH", "5H", "KS", "JC", "QD", "8D"];   // trump first, then spades, clubs, diamonds
+const HAND5 = ["AH", "TH", "JC", "QD", "8D"];
+const LAST_TRICK = { number: 2, cards: [[4, "QS"], [0, "KS"], [1, "9S"], [2, "AS", true], [3, "8S"]] };
+
+function mulberry32(seed)
+{
+  let a = seed;
+  return () =>
+  {
+    a = a + 0x6D2B79F5 | 0;
+    let t = Math.imul(a ^ a >>> 15, 1 | a);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+
+// Rounds 1 to 10: five one-card rounds, then two to six cards. The leader moves a seat each
+// round, so round 11 starts with Ioana.
+function makeHistory()
+{
+  const rnd = mulberry32(11);
+  return [1, 1, 1, 1, 1, 2, 3, 4, 5, 6].map((cards, r) =>
+  {
+    const taken = [0, 0, 0, 0, 0];
+    for (let k = 0; k < cards; k++)
+      taken[Math.floor(rnd() * 5)]++;
+    const bids = taken.map(t =>
+    {
+      const x = rnd();
+      return x < 0.62 ? t : x < 0.84 ? Math.min(cards, t + 1) : Math.max(0, t - 1);
+    });
+    const last = (r + 5) % 5;
+    if (bids.reduce((a, c) => a + c, 0) === cards)
+      bids[last] = bids[last] + 1 <= cards ? bids[last] + 1 : bids[last] - 1;
+    const scores = taken.map((t, p) => t === bids[p] ? 5 + t : -Math.abs(t - bids[p]));
+    return { round: r + 1, cards, taken, bids, scores };
+  });
+}
+
+// Totals and runs, by the engine's rules: five exact bids in a row earn 10, five misses cost
+// 10, and one-card rounds neither add to a run nor break one.
+function standings(history)
+{
+  const totals = [0, 0, 0, 0, 0];
+  const runs = PEOPLE.map(() => ["w", 0]);
+  for (const row of history)
+  {
+    row.scores.forEach((score, p) =>
+    {
+      totals[p] += score;
+      if (row.cards === 1)
+        return;
+      const kind = row.taken[p] === row.bids[p] ? "w" : "l";
+      runs[p] = runs[p][0] === kind ? [kind, runs[p][1] + 1] : [kind, 1];
+      if (runs[p][1] === 5)
+      {
+        totals[p] += kind === "w" ? 10 : -10;
+        runs[p] = [kind, 0];
+      }
+    });
+  }
+  return { totals, runs };
+}
+
+const HISTORY = makeHistory();
+const { totals: TOTALS, runs: RUNS } = standings(HISTORY);
+
+function scoreRows({ taken, turn = null, bids = BIDS, computer = [], totals = TOTALS, runs = RUNS })
+{
+  return BID_ORDER.map(s => ({ seat: s, name: PEOPLE[s].name, b: bids[s], t: taken ? taken[s] : null, pts: totals[s],
+                               run: runs[s], turn: s === turn, you: s === 0, computer: computer.includes(s) }));
+}
+
+function seatsFor({ taken, active = null, cards, bids = BIDS, replaced = [], away = null, timers = {}, pills = {} })
+{
+  return PEOPLE.map((person, s) =>
+  {
+    const seat = { person, active: s === active, cards: cards[s], replaced: replaced.includes(s) };
+    if (s === away)
+    {
+      seat.away = true;
+      seat.pill = { kind: "away" };
+    }
+    else if (pills[s])
+      seat.pill = pills[s];
+    else if (bids[s] === null || bids[s] === undefined)
+      seat.pill = { kind: "nobid" };
+    else
+      seat.pill = { kind: "tb", taken: taken[s], bid: bids[s] };
+    if (timers[s])
+      seat.countdown = timers[s];
+    return seat;
+  });
+}
+
+// ---------- the desktop client's table geometry ----------
+
+// The wood's box in the desktop's table space: 1020 units across, the logo's rim at 107.5,
+// the racks on the rim at 452, the lead mark at 416.
+const BOX = 1020, BOX_C = 510, RIM_R = 452, LOGO_R = 107.5, LEAD_R = 416;
+const NATIVE = { plaque: [259, 118], badge: [82, 120], mine: [186, 58] };
+
+// src/table/TableSpace.h: the box the desktop client fits to its window, panels included.
+const FIT = { x: -172, y: -150, w: 1880, h: 1324 };
+
+// src/table/SeatLayout.cpp: the panel corners per player count, clockwise from the seat after yours.
+const CORNERS = {
+  2: [[628, -140]],
+  3: [[96, 49], [1160, 49]],
+  4: [[-34, 453], [628, -140], [1290, 453]],
+  5: [[-24, 611], [96, 49], [1160, 49], [1280, 611]],
+  6: [[1, 700], [96, 49], [628, -140], [1160, 49], [1255, 700]],
+};
+
+function panelRect(n, steps)
+{
+  if (steps === 0)
+    return { x: 768 - 259 / 2, y: 1046 };
+  const [x, y] = CORNERS[n][steps - 1];
+  return { x: x + 140 - 259 / 2, y };
+}
+
+// Where the phone layouts put each opponent round the table, in degrees clockwise from the
+// right, as seen on the screen. Upright, the sides are narrow, so the seats gather at the top.
+const ANGLES_UPRIGHT = { 2: [270], 3: [215, 325], 4: [180, 270, 0], 5: [168, 233, 307, 12], 6: [163, 214, 270, 326, 17] };
+const ANGLES_SIDEWAYS = { 2: [270], 3: [200, 340], 4: [180, 270, 0], 5: [168, 228, 312, 12], 6: [165, 214, 270, 326, 15] };
+
+const place = (kind, x, y, scale) => ({ kind, x, y, scale, w: NATIVE[kind][0] * scale, h: NATIVE[kind][1] * scale });
+
+// The phone held upright (compact), and medium screens taller than wide (tall): the seats on
+// the rim, your hand and your plaque at the bottom. Tall adds a rail on the right.
+function layoutUpright(ctx, n)
+{
+  const { w, h: hgt, top, bottom, mode } = ctx;
+  const tall = mode === "tall";
+  const band = tall && hgt / w >= 1.35;
+  const railW = tall && !band ? Math.round(clamp(w * 0.29, 200, 260)) : 0;
+  const colW = w - railW;
+  const k = tall ? clamp(Math.min(colW / 412, hgt / 915), 1, 1.2) : 1;
+  const bandH = band ? 214 : 0;
+  const headBottom = top + 56 + (tall ? 12 : 36) + (band ? bandH + 10 : 0);
+  const bw = 82 * k, bh = 120 * k;
+  const cw = Math.round(tall ? clamp(Math.min(colW * 0.18, hgt * 0.115), 92, 124) : clamp(w * 0.205, 70, 90));
+  const ch = cw * 726 / 500;
+  const mineScale = k;
+  const mine = place("mine", 0, 0, mineScale);
+  const mineY = hgt - bottom - mine.h - 10;
+  const handTop = mineY + 8 - ch;
+  const liftLegal = Math.round(ch * 0.1), liftSel = Math.round(ch * 0.24);
+  const chipY = handTop - liftSel - 46;
+  const regionTop = headBottom;
+  const regionBottom = chipY + 18;
+
+  const angles = ANGLES_UPRIGHT[n];
+  const sTop = Math.max(0, -Math.min(...angles.map(a => Math.sin(rad(a)))));
+  const off = bh * 0.12;
+  const R = Math.min(colW / 2 - 10, (regionBottom - regionTop - bh / 2 - sTop * off) / (1 + sTop));
+  let cy = regionTop + bh / 2 + sTop * (R + off);
+  cy += Math.max(0, regionBottom - (cy + R)) / 2;
+  const cx = colW / 2;
+
+  const seats = [{ ...mine, x: cx - mine.w / 2, y: mineY }];
+  for (const a of angles)
+  {
+    let x = cx + Math.cos(rad(a)) * (R + off);
+    let y = cy + Math.sin(rad(a)) * (R + off);
+    x = clamp(x, 6 + bw / 2, colW - 6 - bw / 2);
+    y = Math.max(y, regionTop + bh / 2);
+    seats.push(place("badge", x - bw / 2, y - bh / 2, k));
+  }
+
+  const bidW = Math.min(colW - 16, 470);
+  return {
+    mode, colW, railW, band, bandH,
+    table: { cx, cy, R },
+    seats,
+    boost: 1.2,
+    rackPad: 16,
+    hand: { cx, top: handTop, cw, ch, maxStep: cw * 0.6, maxSpan: colW - 44, arc: 0.9 * cw / 84, rot: 2, liftLegal, liftSel },
+    chipY,
+    bid: { x: (colW - bidW) / 2, y: handTop - 12 - 156, w: bidW, scale: 1 },
+  };
+}
+
+// The phone held sideways (compact height): full screen, rails at both sides.
+function layoutSideways(ctx, n)
+{
+  const { w, h: hgt, mode } = ctx;
+  const railW = Math.round(clamp(w * 0.2, 172, 230));
+  const k = 0.9;
+  const bw = 82 * k, bh = 120 * k;
+  const cw = Math.round(clamp(hgt * 0.165, 60, 76));
+  const ch = cw * 726 / 500;
+  const handTop = hgt - ch * 0.74;
+  const R = Math.min((hgt - 10) / 2, (w - 2 * railW) / 2 - bw * 0.55);
+  const cx = w / 2, cy = hgt / 2 - 4;
+  const off = bh * 0.12;
+  const mineScale = Math.min(1, (railW - 16) / 186);
+  const seats = [place("mine", 8, hgt - 8 - 58 * mineScale, mineScale)];
+  for (const a of ANGLES_SIDEWAYS[n])
+  {
+    let x = cx + Math.cos(rad(a)) * (R + off);
+    let y = cy + Math.sin(rad(a)) * (R + off);
+    x = clamp(x, railW + 2 + bw / 2, w - railW - 2 - bw / 2);
+    y = clamp(y, 6 + bh / 2, hgt - 6 - bh / 2);
+    seats.push(place("badge", x - bw / 2, y - bh / 2, k));
+  }
+  const bidW = Math.min(2 * R - 24, 430);
+  return {
+    mode, railW,
+    table: { cx, cy, R },
+    seats,
+    boost: 1,
+    rackPad: 14,
+    hand: { cx, top: handTop, cw, ch, maxStep: cw * 0.62, maxSpan: w - 2 * railW - 30, arc: 0.7, rot: 2.2,
+            liftLegal: Math.round(ch * 0.12), liftSel: Math.round(ch * 0.28) },
+    chipY: handTop - Math.round(ch * 0.28) - 44,
+    bid: { x: cx - bidW / 2, y: cy - 78, w: bidW, scale: 1 },
+  };
+}
+
+// The tablet held sideways (expanded width): the desktop client's own table space, fitted to the
+// window uniformly and centred, as its TableView::fitTable() does.
+function layoutDesk(ctx, n)
+{
+  const { w, h: hgt, top, mode } = ctx;
+  const viewH = hgt - top;
+  const S = Math.min((w - 32) / FIT.w, (viewH - 18) / FIT.h);
+  const OX = 16 + ((w - 32) - FIT.w * S) / 2 - FIT.x * S;
+  const OY = top + 10 + ((viewH - 18) - FIT.h * S) / 2 - FIT.y * S;
+  const P = (x, y) => [OX + x * S, OY + y * S];
+  const [cx, cy] = P(768, 512);
+  const ps = S * 1.15;
+  const seats = Array.from({ length: n }, (_, s) =>
+  {
+    const r = panelRect(n, s);
+    const [x, y] = P(r.x + 259 / 2, r.y + 118 / 2);
+    return place("plaque", x - 259 * ps / 2, y - 118 * ps / 2, ps);
+  });
+  const R = 510 * S;
+  const bidW = Math.min(2 * R - 60, 520);
+  return {
+    mode, S,
+    hud: Math.max(1.2 * S, 0.86),
+    table: { cx, cy, R },
+    seats,
+    boost: 1,
+    rackPad: 0,
+    hand: { cx, top: OY + 850 * S, cw: 154.9 * S, ch: 225 * S, maxStep: 84 * S, maxSpan: 720 * S, arc: 1.6 * S, rot: 1.9,
+            liftLegal: Math.round(30 * S), liftSel: Math.round(46 * S) },
+    chipY: OY + 850 * S - 46 * S - 50,
+    bid: { x: cx - bidW / 2, y: cy - 80, w: bidW, scale: 1 },
+  };
+}
+
+function layoutFor(ctx, n)
+{
+  if (ctx.mode === "desk")
+    return layoutDesk(ctx, n);
+  if (ctx.mode === "short")
+    return layoutSideways(ctx, n);
+  return layoutUpright(ctx, n);
+}
+
+// seatlayout::rackAngle(): towards the seat, slid clockwise round the rim when the seat would cover the rack.
+function rackAngleFor(L, rect)
+{
+  const { cx, cy, R } = L.table;
+  const s = 2 * R / BOX;
+  const pad = 10 * s + L.rackPad;
+  const covered = a =>
+  {
+    const x = cx + Math.cos(a) * RIM_R * s, y = cy + Math.sin(a) * RIM_R * s;
+    return x > rect.x - pad && x < rect.x + rect.w + pad && y > rect.y - pad && y < rect.y + rect.h + pad;
+  };
+  let a = Math.atan2(rect.y + rect.h / 2 - cy, rect.x + rect.w / 2 - cx);
+  if (covered(a))
+  {
+    for (let i = 0; i < 90 && covered(a); i++)
+      a += Math.PI / 180;
+    a += 9 * Math.PI / 180;
+  }
+  return a;
+}
+
+const seatAngles = L => L.seats.map((rect, s) => s === 0 ? Math.PI / 2 : rackAngleFor(L, rect));
+
+// src/table/TrickItem.cpp: each played card touches the logo's rim, turned to its owner.
+function playedPlace(n, angle, boost)
+{
+  const hgt = (n <= 4 ? 205.2 : 181.2) * boost, w = hgt * 500 / 726, r = LOGO_R + hgt / 2;
+  const cx = BOX_C + r * Math.cos(angle), cy = BOX_C + r * Math.sin(angle);
+  return { x: cx - w / 2, y: cy - hgt / 2, w, h: hgt, rot: deg(angle) - 90, r };
+}
+
+// src/table/HandItem.cpp's fan, with the step, arc and turn each layout gives it.
+function handSlots(H, count)
+{
+  const gaps = Math.max(count - 1, 0);
+  const step = count > 1 ? Math.max(0, Math.min(H.maxStep, (H.maxSpan - H.cw) / gaps)) : 0;
+  const span = gaps * step + H.cw;
+  return Array.from({ length: count }, (_, i) =>
+  {
+    const d = i - gaps / 2;
+    return { x: H.cx - span / 2 + i * step, y: H.top + H.arc * d * d, rot: H.rot * d };
+  });
+}
+
+// ---------- the parts of a table ----------
+
+function ornament(lower)
+{
+  const svg = document.createElementNS(SVG_NS, "svg");
+  svg.setAttribute("width", "104");
+  svg.setAttribute("height", "11");
+  svg.setAttribute("viewBox", "0 0 120 12");
+  svg.setAttribute("fill", "none");
+  svg.setAttribute("stroke", "currentColor");
+  svg.setAttribute("stroke-width", "1.2");
+  svg.setAttribute("aria-hidden", "true");
+  svg.innerHTML = lower
+    ? '<path d="M2 6 C20 0 30 12 48 6 M72 6 C90 0 100 12 118 6"/><path d="M60 1 L65 6 L60 11 L55 6 Z" fill="currentColor"/>'
+    : '<path d="M2 6 H48 M72 6 H118"/><path d="M60 1 L65 6 L60 11 L55 6 Z" fill="currentColor"/><circle cx="50" cy="6" r="1.6" fill="currentColor"/><circle cx="70" cy="6" r="1.6" fill="currentColor"/>';
+  return svg;
+}
+
+function medal(cls, style)
+{
+  return h("div", { class: "medal " + cls, role: "img", "aria-label": "Romanian Whist", style },
+           h("div", null, ornament(false), h("div", { class: "letters" }, "Romanian", h("br"), "Whist"), ornament(true)));
+}
+
+function rack(angle, count)
+{
+  const x = BOX_C + Math.cos(angle) * RIM_R, y = BOX_C + Math.sin(angle) * RIM_R;
+  const el = h("div", { class: "rack", style: `left:${x}px;top:${y}px;transform:rotate(${deg(angle) - 90}deg)` });
+  const mid = (count - 1) / 2;
+  for (let i = 0; i < count; i++)
+    el.append(h("div", { class: "back", style: `transform:translateX(${(i - mid) * 26}px) rotate(${(i - mid) * -2}deg) rotateX(50deg)` }));
+  const width = Math.max(0, count - 1) * 26 + 78;
+  el.append(h("div", { class: "ledge", style: `left:${-width / 2}px;width:${width}px` }));
+  return el;
+}
+
+function tableEl(L, t, angles)
+{
+  const { cx, cy, R } = L.table;
+  const s = 2 * R / BOX;
+  const n = t.seats.length;
+  const box = h("div", { class: "table", style: `left:${cx - R}px;top:${cy - R}px;transform:scale(${s})` },
+                h("div", { class: "wood" }), h("div", { class: "felt" }, h("div", { class: "felt-line" })), medal("on-table"));
+  t.seats.forEach((seat, i) =>
+  {
+    if (i > 0 && seat.cards)
+      box.append(rack(angles[i], seat.cards));
+  });
+  for (const played of t.trick ?? [])
+  {
+    const a = angles[played.seat];
+    const p = playedPlace(n, a, L.boost);
+    const el = h("div", { class: "tcard" + (played.winning ? " winning" : "") + (played.arrive ? " arrive" : ""),
+                          style: `left:${p.x}px;top:${p.y}px;width:${p.w}px;height:${p.h}px;transform:rotate(${p.rot}deg);` +
+                                 `--from-x:${Math.cos(a) * 170}px;--from-y:${Math.sin(a) * 170}px` },
+                 h("div", { class: "inner" }, cardImg(played.card)));
+    box.append(el);
+  }
+  if (t.lead !== null && t.lead !== undefined)
+  {
+    const a = angles[t.lead];
+    let r = LEAD_R;
+    if (t.lead === 0)
+    {
+      // Yours sits between your card and your hand, as the desktop client puts it.
+      const p = playedPlace(n, a, L.boost);
+      r = Math.min(LEAD_R, (LOGO_R + p.h + (L.hand.top - cy) / s) / 2);
+    }
+    const x = BOX_C + Math.cos(a) * r, y = BOX_C + Math.sin(a) * r;
+    box.append(h("div", { class: "leadpip", title: "Led this trick",
+                          style: `left:${x}px;top:${y}px;transform:rotate(${deg(a) - 90}deg) scaleY(1.45) rotate(45deg)` }));
+  }
+  return box;
+}
+
+function pillEl(p, kind)
+{
+  if (!p)
+    return null;
+  const short = kind === "badge";
+  switch (p.kind)
+  {
+    case "tb":
+      return h("span", { class: "pill", title: "Taken/Bid", "aria-label": `Taken ${p.taken}, bid ${p.bid}` },
+               short ? `${p.taken}/${p.bid}` : `Taken/Bid: ${p.taken}/${p.bid}`);
+    case "nobid":
+      return h("span", { class: "pill quiet" }, short ? "No bid" : "No bid yet");
+    case "bidding":
+      return h("span", { class: "pill" }, "Bidding…");
+    case "away":
+      return h("span", { class: "pill away" }, icon("away"), "Away");
+    case "el":
+      return p.el;
+    default:
+      return h("span", { class: "pill" + (p.quiet ? " quiet" : "") }, p.text);
+  }
+}
+
+// The turn's countdown: a ring round the seat and the seconds above it.
+function countdown(left, outOf)
+{
+  let parts = [];
+  const timer = {
+    left,
+    make(kind)
+    {
+      const [w, hgt] = NATIVE[kind];
+      const W = w + 12, H = hgt + 12;
+      const svg = document.createElementNS(SVG_NS, "svg");
+      svg.setAttribute("class", "ring");
+      svg.setAttribute("width", W);
+      svg.setAttribute("height", H);
+      svg.setAttribute("style", "left:-6px;top:-6px");
+      svg.setAttribute("aria-hidden", "true");
+      const shape = `x="2" y="2" width="${W - 4}" height="${H - 4}" rx="14" pathLength="100"`;
+      svg.innerHTML = `<rect class="track" ${shape}/><rect class="left" ${shape} stroke-dasharray="100 100"/>`;
+      const secs = h("span", { class: "timer" });
+      parts = parts.filter(p => p.svg.isConnected);
+      parts.push({ svg, secs });
+      timer.paint();
+      return [svg, secs];
+    },
+    paint()
+    {
+      const v = Math.max(0, timer.left);
+      for (const { svg, secs } of parts)
+      {
+        svg.querySelector(".left").setAttribute("stroke-dashoffset", 100 * (1 - v / outOf));
+        svg.classList.toggle("late", v <= 5);
+        secs.classList.toggle("late", v <= 5);
+        secs.textContent = `0:${String(v).padStart(2, "0")}`;
+      }
+    },
+    set(value)
+    {
+      timer.left = value;
+      timer.paint();
+    },
+  };
+  return timer;
+}
+
+function seatEl(seat, at)
+{
+  const cls = ["panel", "seat", at.kind];
+  if (seat.active) cls.push("active");
+  if (seat.away) cls.push("away");
+  const el = h("div", { class: cls.join(" "), style: `left:${at.x}px;top:${at.y}px;transform:scale(${at.scale})` });
+  if (seat.open)
+  {
+    el.classList.add("open");
+    el.append(h("div", { class: "portrait open", style: "display:grid;place-items:center;border-style:dashed;filter:none" }, icon("plus")),
+              h("div", { class: "who" }, h("div", { class: "name", style: "color:var(--muted)" }, "Open seat"), seat.action));
+    el.style.background = "rgba(19, 13, 8, 0.6)";
+    el.style.border = "2px dashed rgba(201, 164, 92, 0.55)";
+    el.style.boxShadow = "none";
+    return el;
+  }
+  const pic = h("div", { class: "portrait" }, h("img", { src: AVATAR(seat.person.avatar), alt: "" }));
+  const name = h("div", { class: "name" }, seat.person.name);
+  const pill = pillEl(seat.pill, at.kind);
+  if (at.kind === "badge")
+    el.append(pic, name, pill);
+  else
+    el.append(pic, h("div", { class: "who" }, name, pill));
+  if (seat.replaced)
+    el.append(h("span", { class: "chipbadge", title: "A computer player has this seat" }, icon("chip")));
+  if (seat.countdown)
+    el.append(...seat.countdown.make(at.kind));
+  el.setAttribute("aria-label", seat.person.name);
+  return el;
+}
+
+function handEls(L, t)
+{
+  const slots = handSlots(L.hand, t.hand.length);
+  return t.hand.map((entry, i) =>
+  {
+    const p = slots[i];
+    const state = entry.legal === undefined ? "" : entry.legal ? " legal" : " illegal";
+    const label = cardName(entry.card) + (entry.legal === false ? ", not playable" : entry.legal ? ", playable" : "");
+    const el = h("button", { class: "hcard" + state, type: "button", tabindex: entry.legal ? "0" : "-1", "aria-label": label,
+                             style: `width:${L.hand.cw}px;height:${L.hand.ch}px;transform:translate(${p.x}px,${p.y}px) rotate(${p.rot}deg);z-index:${40 + i}` },
+                 h("div", { class: "face" }, cardImg(entry.card)));
+    el.dataset.card = entry.card;
+    return el;
+  });
+}
+
+// A first tap lifts a card and a second plays it; a flick upwards plays it at once.
+function wireHand(cards, { onSelect, onPlay })
+{
+  let selected = null;
+  const select = el =>
+  {
+    for (const other of cards)
+      other.classList.toggle("selected", other === el);
+    selected = el;
+    onSelect?.(el.dataset.card);
+  };
+  for (const el of cards)
+  {
+    if (!el.classList.contains("legal"))
+      continue;
+    let startY = null;
+    let flicked = false;
+    el.addEventListener("pointerdown", e =>
+    {
+      startY = e.clientY;
+      flicked = false;
+      try { el.setPointerCapture(e.pointerId); } catch (error) { /* capture is a nicety */ }
+    });
+    el.addEventListener("pointermove", e =>
+    {
+      if (startY !== null && !flicked && startY - e.clientY > 22)
+      {
+        flicked = true;
+        startY = null;
+        onPlay(el);
+      }
+    });
+    el.addEventListener("pointerup", () =>
+    {
+      if (startY === null)
+        return;
+      startY = null;
+      if (selected === el)
+        onPlay(el);
+      else
+        select(el);
+    });
+    el.addEventListener("pointercancel", () => { startY = null; });
+    el.addEventListener("keydown", e =>
+    {
+      if (e.key !== "Enter" && e.key !== " ")
+        return;
+      e.preventDefault();
+      if (selected === el)
+        onPlay(el);
+      else
+        select(el);
+    });
+  }
+}
+
+// Your card flies from your hand to its place by the logo.
+function flyToTable(L, el, n, done)
+{
+  const { cx, cy, R } = L.table;
+  const s = 2 * R / BOX;
+  const p = playedPlace(n, Math.PI / 2, L.boost);
+  const tx = cx - R + p.x * s, ty = cy - R + p.y * s;
+  const k = p.w * s / L.hand.cw;
+  const ox = L.hand.cw / 2, oy = 1.3 * L.hand.ch;
+  el.classList.add("flying");
+  el.classList.remove("selected");
+  el.style.transform = `translate(${tx - ox * (1 - k)}px, ${ty - oy * (1 - k)}px) rotate(0deg) scale(${k})`;
+  later(reducedMotion() ? 0 : 470, done);
+}
+
+const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+// The trick swept to its winner's seat.
+function sweep(app, angle, done)
+{
+  const dx = Math.cos(angle) * 330, dy = Math.sin(angle) * 330;
+  for (const el of app.querySelectorAll(".tcard"))
+  {
+    if (!reducedMotion())
+      el.animate([{ translate: "0 0", opacity: 1 }, { translate: `${dx}px ${dy}px`, opacity: 0 }],
+                 { duration: 520, easing: "cubic-bezier(0.5, 0, 0.75, 0)", fill: "forwards" });
+  }
+  later(reducedMotion() ? 0 : 540, done);
+}
+
+function bubble(app, at, text)
+{
+  app.append(h("div", { class: "bubble", style: `left:${at.x + at.w - 22}px;top:${at.y - 16}px` }, text));
+}
+
+// ---------- the panels round the table ----------
+
+const joinRows = rows => rows.flatMap((row, i) => i ? [" · ", ...fresh(row)] : fresh(row));
+
+function scoreTable(rows, opts = {})
+{
+  const head = h("tr", null, ["Player", "B", "T", "Pts", "Run"].map(text => h("th", null, text)));
+  const body = rows.map(r => h("tr", null,
+    h("td", { class: (r.turn ? "turn" : "") + (r.you && opts.markYou ? " you" : "") }, r.name, r.computer ? icon("chip", "chip") : null),
+    h("td", null, r.b ?? "–"), h("td", null, r.t ?? "–"), h("td", null, r.pts),
+    h("td", { class: "run-" + r.run[0] }, r.run[1] ? `${r.run[0].toUpperCase()}${r.run[1]}` : "–")));
+  return h("table", null, h("thead", null, head), h("tbody", null, body));
+}
+
+function scoreboard(t, cls, style)
+{
+  const r = t.round;
+  return h("div", { class: "panel hud score " + cls, style },
+           h("div", { class: "round" }, `Round ${r.index} of ${r.of}`),
+           h("div", { class: "sub" }, `${r.cards} ${r.cards === 1 ? "card" : "cards"} dealt · ${r.type}`),
+           h("div", { class: "tension" }, fresh(t.score.tension)),
+           scoreTable(t.score.rows),
+           h("div", { class: "divider" }),
+           h("div", { class: "trump" }, h("div", { class: "trumplabel" }, "Trump"),
+             t.trump ? cardImg(t.trump) : h("div", { class: "none" }, "None this round")));
+}
+
+function trickPanel(t, cls, style)
+{
+  const info = t.info;
+  return h("div", { class: "panel hud trickinfo " + cls, style },
+           h("div", { class: "title" }, info.title),
+           (info.rows ?? []).map(row => h("div", { class: "row" }, fresh(row))),
+           info.prompt ? h("div", { class: "prompt" + (info.tone ? " " + info.tone : "") }, fresh(info.prompt)) : null);
+}
+
+function topBar(ctx, L, t, acts)
+{
+  const r = t.round;
+  const bar = h("header", { class: "topbar", style: `height:${ctx.top + 56}px;padding-top:${ctx.top}px` },
+                iconBtn(t.online ? "menu" : "pause", t.online ? "Menu" : "Pause", acts.menu),
+                h("div", { class: "tb-title" },
+                  h("div", { class: "t1" }, `Round ${r.index} of ${r.of}`),
+                  h("div", { class: "t2" }, `${t.info.title} · ${r.cards} ${r.cards === 1 ? "card" : "cards"} · ${r.type}`)));
+  if (L.mode === "compact")
+  {
+    bar.append(h("button", { class: "trumpchip", type: "button", onclick: acts.scores, "aria-label": "Trump and scores" },
+                 h("span", { class: "lbl" }, "Trump", h("b", null, t.trump ? cardLabel(t.trump) : "None")),
+                 t.trump ? h("span", { class: "mini-card" }, cardImg(t.trump)) : null),
+               iconBtn("scores", "Scores", acts.scores));
+  }
+  return bar;
+}
+
+function promptChip(L, t, ctx)
+{
+  const hint = t.hint;
+  const upright = L.mode === "compact" || L.mode === "tall";
+  const content = hint ?? (upright ? t.info.prompt : null);
+  if (!content || t.bid)
+    return null;
+  const tone = hint ? "turn" : t.info.tone ?? "quiet";
+  return h("div", { class: "panel promptchip " + tone, role: "status",
+                    style: `top:${L.chipY}px;left:${L.mode === "tall" ? L.colW / 2 : L.mode === "desk" || L.mode === "short" ? L.hand.cx : ctx.w / 2}px` },
+           fresh(content));
+}
+
+function bidPanel(L, bid)
+{
+  const row = h("div", { class: "bidrow" });
+  for (let v = 0; v <= bid.max; v++)
+  {
+    const off = v === bid.forbidden;
+    row.append(h("button", { class: "bidbtn" + (off ? " off" : "") + (v === bid.chosen ? " chosen" : ""), type: "button",
+                             disabled: off || bid.chosen !== undefined ? true : null,
+                             "aria-label": off ? `${v}, not allowed` : `Bid ${v}`,
+                             onclick: off ? null : () => bid.onBid(v) }, String(v)));
+  }
+  const B = L.bid;
+  return h("div", { class: "panel bidpanel", role: "group", "aria-label": "Your bid",
+                    style: `left:${B.x}px;top:${B.y}px;width:${B.w}px;transform:scale(${B.scale});transform-origin:0 0` },
+           h("div", { class: "q" }, "How many tricks will you take?"), row, h("div", { class: "note" }, fresh(bid.note)));
+}
+
+function noticeEl(ctx, L, content)
+{
+  let x = ctx.w / 2, y = ctx.top + 8;
+  if (L.mode === "compact")
+    y = ctx.top + 56 + 6;
+  else if (L.mode === "tall")
+  {
+    x = L.colW / 2;
+    y = ctx.top + 56 + 12;
+  }
+  return h("div", { class: "panel notice", role: "status", style: `left:${x}px;top:${y}px;max-width:${(L.mode === "tall" ? L.colW : ctx.w) - 24}px` },
+           icon(content.icon), h("span", null, content.text));
+}
+
+// One table screen, in the layout this window's size calls for.
+function renderTable(ctx, t)
+{
+  const n = t.seats.length;
+  const L = layoutFor(ctx, n);
+  const angles = seatAngles(L);
+  const acts = {
+    menu: () => openGameMenu(ctx, t),
+    history: () => openHistory(ctx),
+    last: () => openLastTrick(ctx),
+    scores: () => openScores(ctx, t),
+    ...t.acts,
+  };
+  const app = h("div", { class: "app", style: `--lift-legal:${L.hand.liftLegal}px;--lift-sel:${L.hand.liftSel}px` });
+  app.append(tableEl(L, t, angles));
+  t.seats.forEach((seat, i) =>
+  {
+    const el = seatEl(seat, L.seats[i]);
+    if (i === 0)
+      el.style.zIndex = 49;
+    app.append(el);
+  });
+  const cards = handEls(L, t);
+  app.append(...cards);
+
+  if (!t.bare && (L.mode === "compact" || L.mode === "tall"))
+  {
+    app.append(topBar(ctx, L, t, acts));
+    const mine = L.seats[0];
+    const y = mine.y + mine.h / 2 - 24;
+    app.append(roundBtn("history", "Round history", acts.history, `left:${mine.x - 62}px;top:${y}px;z-index:49`),
+               roundBtn("last", "Last trick", acts.last, `left:${mine.x + mine.w + 14}px;top:${y}px;z-index:49`));
+  }
+  if (!t.bare && L.mode === "compact")
+    app.append(h("div", { class: "trickline", style: `top:${ctx.top + 56 + 8}px` }, joinRows(t.info.rows ?? [])));
+  if (!t.bare && L.mode === "tall" && L.band)
+  {
+    app.append(h("div", { style: `position:absolute;left:12px;right:12px;top:${ctx.top + 56 + 12}px;height:${L.bandH}px;display:grid;grid-template-columns:minmax(0,0.85fr) minmax(0,1.15fr);gap:12px;z-index:20` },
+                 trickPanel(t, "rail", "position:relative;width:auto"), scoreboard(t, "rail wide", "position:relative;width:auto")));
+  }
+  else if (!t.bare && L.mode === "tall")
+  {
+    app.append(h("div", { style: `position:absolute;left:${L.colW + 2}px;top:${ctx.top + 56 + 12}px;width:${L.railW - 14}px;display:grid;gap:12px;z-index:20` },
+                 trickPanel(t, "rail", "position:relative;width:auto"), scoreboard(t, "rail", "position:relative;width:auto")));
+  }
+  if (!t.bare && L.mode === "short")
+  {
+    const railW = L.railW - 16;
+    app.append(h("div", { style: `position:absolute;left:8px;top:8px;width:${railW}px;z-index:20` }, trickPanel(t, "rail", "position:relative;width:auto")),
+               h("div", { style: `position:absolute;right:8px;top:8px;width:${railW}px;z-index:20` }, scoreboard(t, "rail", "position:relative;width:auto")),
+               h("div", { class: "railbtns", style: `right:8px;bottom:8px` },
+                 roundBtn(t.online ? "menu" : "pause", t.online ? "Menu" : "Pause", acts.menu),
+                 roundBtn("history", "Round history", acts.history), roundBtn("last", "Last trick", acts.last)));
+  }
+  if (!t.bare && L.mode === "desk")
+  {
+    const hud = L.hud;
+    const bs = Math.max(L.S, 0.72);
+    app.append(trickPanel(t, "", `left:8px;top:${ctx.top + 8}px;transform:scale(${hud})`),
+               scoreboard(t, "", `left:${ctx.w - 8 - 214 * hud}px;top:${ctx.top + 8}px;transform:scale(${hud})`),
+               h("div", { class: "tbtns", style: `left:8px;top:${ctx.h - 8 - 76 * bs}px;transform:scale(${bs});transform-origin:0 0` },
+                 h("button", { class: "panel tbtn", type: "button", onclick: acts.menu }, icon(t.online ? "menu" : "pause"), t.online ? "Menu" : "Pause"),
+                 h("button", { class: "panel tbtn", type: "button", onclick: acts.history }, icon("history"), "Round history"),
+                 h("button", { class: "panel tbtn", type: "button", onclick: acts.last }, icon("last"), "Last trick")));
+  }
+  const chip = promptChip(L, t, ctx);
+  if (chip)
+    app.append(chip);
+  if (t.bid)
+    app.append(bidPanel(L, t.bid));
+  if (t.notice)
+    app.append(noticeEl(ctx, L, t.notice));
+  if (t.extra)
+    app.append(t.extra(L));
+  ctx.root.replaceChildren(app);
+  return { app, L, angles, cards };
+}
+
+// ---------- sheets ----------
+
+// A bottom sheet on a phone, the desktop client's centred sheet on anything bigger.
+function openSheet(ctx, spec)
+{
+  const bottom = ctx.mode === "compact" || ctx.mode === "short";
+  let layer = null;
+  const close = () =>
+  {
+    layer?.remove();
+    spec.onClose?.();
+  };
+  const actions = spec.actions ? spec.actions(close) : null;
+  const body = h("div", { class: "body" },
+                 spec.title ? h("h2", null, spec.title) : null,
+                 spec.meta ? h("div", { class: "meta" }, spec.meta) : null,
+                 typeof spec.body === "function" ? spec.body(close) : spec.body,
+                 actions && !bottom ? h("div", { class: "actions" }, actions) : null);
+  let sheet;
+  if (bottom)
+  {
+    sheet = h("div", { class: "panel sheet bsheet", role: "dialog", "aria-label": spec.label ?? spec.title,
+                       style: `max-height:${ctx.h - ctx.top - 14}px` },
+              h("div", { class: "handle", "aria-hidden": "true" }), body,
+              actions ? h("div", { class: "actions", style: `padding:10px 18px ${14 + ctx.bottom}px;border-top:1px solid var(--line)` }, actions)
+                      : h("div", { style: `height:${ctx.bottom}px;flex:none` }));
+  }
+  else
+  {
+    sheet = h("div", { class: "panel sheet dialog", role: "dialog", "aria-label": spec.label ?? spec.title,
+                       style: `width:${Math.min(spec.width ?? 720, ctx.w - 48)}px;max-height:${ctx.h - ctx.top - ctx.bottom - 40}px;margin-top:${(ctx.top - ctx.bottom) / 2}px` },
+              body);
+  }
+  layer = h("div", null, h("div", { class: "scrim", onclick: spec.modal ? null : close }), sheet);
+  ctx.overlay.replaceChildren(layer);
+  return close;
+}
+
+function roundSheetTable(taken, after)
+{
+  const rows = BID_ORDER.map(s =>
+  {
+    const diff = after[s] - TOTALS[s];
+    return h("tr", { class: s === 0 ? "you" : null },
+             h("td", { class: "l" }, PEOPLE[s].name), h("td", null, BIDS[s]), h("td", null, taken[s]),
+             h("td", { class: diff >= 0 ? "plus" : "minus" }, diff >= 0 ? `+${diff}` : `−${-diff}`),
+             h("td", null, `${TOTALS[s]} → ${after[s]}`));
+  });
+  return h("div", { class: "tablewrap" }, h("table", null,
+    h("thead", null, h("tr", null, h("th", { class: "l" }, "Player"), h("th", null, "Bid"), h("th", null, "Taken"), h("th", null, "Round"), h("th", null, "Total"))),
+    h("tbody", null, rows)));
+}
+
+function historyTable()
+{
+  const order = BID_ORDER;
+  const head = h("tr", null, h("th", { class: "l" }, "Round"), order.map(s => h("th", null, PEOPLE[s].name)));
+  const rows = HISTORY.slice().reverse().map(row => h("tr", null,
+    h("td", { class: "l" }, row.round, h("span", { class: "sub" }, `${row.cards} ${row.cards === 1 ? "card" : "cards"}`)),
+    order.map(s =>
+    {
+      const v = row.scores[s];
+      return h("td", null, h("span", { class: v >= 0 ? "plus" : "minus" }, v >= 0 ? `+${v}` : `−${-v}`),
+               h("span", { class: "sub" }, `${row.taken[s]}/${row.bids[s]}`));
+    })));
+  return h("div", { class: "tablewrap" }, h("table", { class: "hist" }, h("thead", null, head), h("tbody", null, rows)));
+}
+
+function openHistory(ctx)
+{
+  openSheet(ctx, {
+    title: "Round history", meta: "Score per round, then taken/bid. Newest first.", width: 760,
+    body: historyTable(),
+    actions: close => [sbtn("Close", close, "primary")],
+  });
+}
+
+function openLastTrick(ctx)
+{
+  const figs = LAST_TRICK.cards.map(([s, card, won]) => h("figure", { class: won ? "won" : null },
+    h("div", { class: "c" }, cardImg(card)), h("figcaption", null, s === 0 ? "You" : PEOPLE[s].name, won ? " ★" : "")));
+  openSheet(ctx, {
+    title: "Last trick", meta: [`Trick ${LAST_TRICK.number} of 7 · Bogdan led `, suit("S"), " · Cyborg took it with the A", suit("S")], width: 620,
+    body: h("div", { class: "lasttrick" }, figs),
+    actions: close => [sbtn("Close", close, "primary")],
+  });
+}
+
+function scoresBody(t)
+{
+  const card = h("div", { class: "scorecard" },
+    h("div", { class: "grow" }, h("div", { class: "meta" }, fresh(t.score.tension)), h("div", { class: "score", style: "width:auto;padding:0;text-align:left" }, scoreTable(t.score.rows, { markYou: true }))),
+    h("div", { class: "trumpbox" }, h("span", null, "Trump"), t.trump ? cardImg(t.trump) : h("b", null, "None")));
+  const history = historyTable();
+  history.hidden = true;
+  const tabs = h("div", { class: "tabsbar", role: "tablist" });
+  const views = [card, history];
+  ["This round", "History"].forEach((label, i) =>
+  {
+    tabs.append(h("button", { class: i === 0 ? "on" : null, type: "button", role: "tab", onclick: e =>
+    {
+      [...tabs.children].forEach(btn => btn.classList.toggle("on", btn === e.currentTarget));
+      views.forEach((view, j) => { view.hidden = j !== i; });
+    } }, label));
+  });
+  return h("div", null, tabs, h("div", { style: "margin-top:12px" }, views));
+}
+
+function openScores(ctx, t)
+{
+  const r = t.round;
+  openSheet(ctx, {
+    title: `Round ${r.index} of ${r.of}`, meta: `${r.cards} cards dealt · ${r.type} · ${t.info.title}`,
+    body: scoresBody(t),
+    actions: close => [sbtn("Close", close, "primary")],
+  });
+}
+
+function switchRow(label, sub, on)
+{
+  const sw = h("span", { class: "switch" + (on ? " on" : ""), role: "switch", "aria-checked": on ? "true" : "false" });
+  return h("div", { class: "switchrow", onclick: () =>
+  {
+    const now = !sw.classList.contains("on");
+    sw.classList.toggle("on", now);
+    sw.setAttribute("aria-checked", now ? "true" : "false");
+  } }, h("span", { class: "grow" }, label, sub ? h("small", null, sub) : null), sw);
+}
+
+function slider(label, names, at, ends)
+{
+  const stops = names.length;
+  const track = h("div", { class: "track" });
+  const fill = h("span", { class: "fill" });
+  const knob = h("span", { class: "knob" });
+  const now = h("span", { class: "now" });
+  const set = i =>
+  {
+    const pct = i / (stops - 1) * 100;
+    fill.style.width = `${pct}%`;
+    knob.style.left = `${pct}%`;
+    now.textContent = names[i];
+  };
+  track.append(fill);
+  for (let i = 0; i < stops; i++)
+    track.append(h("i", { style: `left:${i / (stops - 1) * 100}%` }));
+  track.append(knob);
+  track.addEventListener("pointerdown", e =>
+  {
+    const box = track.getBoundingClientRect();
+    set(Math.round(clamp((e.clientX - box.left) / box.width, 0, 1) * (stops - 1)));
+  });
+  set(at);
+  return h("div", { class: "slider" }, h("div", { class: "head" }, h("span", null, label), now), track,
+           h("div", { class: "ends" }, h("span", null, ends[0]), h("span", null, ends[1])));
+}
+
+function seg(labels, on, cls)
+{
+  const el = h("div", { class: "seg" + (cls ? " " + cls : ""), role: "radiogroup" });
+  labels.forEach((label, i) => el.append(h("button", { class: i === on ? "on" : null, type: "button", role: "radio",
+                                                       "aria-checked": i === on ? "true" : "false", onclick: e =>
+  {
+    [...el.children].forEach(btn =>
+    {
+      btn.classList.toggle("on", btn === e.currentTarget);
+      btn.setAttribute("aria-checked", btn === e.currentTarget ? "true" : "false");
+    });
+  } }, label)));
+  return el;
+}
+
+const BOT_SPEEDS = ["Slow", "Relaxed", "Normal", "Brisk", "Instant"];
+const ANIMATION_SPEEDS = ["Off", "Fast", "Normal", "Slow"];
+
+function settingsBody()
+{
+  return h("div", { class: "form" },
+    slider("Bot speed", BOT_SPEEDS, 2, ["Slow", "Instant"]),
+    slider("Card animations", ANIMATION_SPEEDS, 2, ["Off", "Slow"]),
+    switchRow("Wait for me after each round", null, true),
+    h("div", { class: "section-label" }, "On this phone"),
+    h("div", { class: "frow" }, h("span", { class: "grow" }, "Play a card with"), seg(["Two taps", "One tap"], 0)),
+    h("div", { class: "hintline", style: "margin-top:-6px" }, "Swiping a card up plays it either way."),
+    switchRow("Vibrate when it's my turn", null, true),
+    switchRow("Keep the screen on during a game", null, true),
+    switchRow("Notify me when it's my turn", "Online tables, while the app is in the background", true),
+    h("div", { class: "frow" }, h("span", { class: "grow" }, "Language"), h("span", { class: "tfield dropdown", style: "height:44px;min-width:150px" }, "English")));
+}
+
+function openSettings(ctx)
+{
+  openSheet(ctx, {
+    title: "Settings", meta: "These apply now, and to your next game.", width: 620,
+    body: settingsBody(),
+    actions: close => [sbtn("Done", close, "primary")],
+  });
+}
+
+function openRules(ctx)
+{
+  openSheet(ctx, {
+    title: "Rules", meta: "Romanian Whist, as this game plays it.", width: 680,
+    body: h("div", { class: "rules" },
+      h("h3", null, "The deal"),
+      h("p", null, "The game counts up from one card per player to eight and back down (1-8-1), or the other way round. The card turned up after the deal is the trump; eight-card rounds have none."),
+      h("h3", null, "Bidding"),
+      h("p", null, "Everyone bids how many tricks they will take. The last bidder may not make the bids add up to the number of tricks."),
+      h("p", null, "In a Forehead round you see everyone's card but your own while you bid. In a Hidden round nobody sees their card until the bidding is done."),
+      h("h3", null, "Playing"),
+      h("p", null, "Follow suit if you can. If you can't, you must play a trump if you have one."),
+      h("h3", null, "Scoring"),
+      h("p", null, "An exact bid scores 5 + bid. A miss loses the difference. Five exact bids in a row earn +10, five misses cost 10; 1-card rounds neither add to a run nor break one.")),
+    actions: close => [sbtn("Close", close, "primary")],
+  });
+}
+
+function openGameMenu(ctx, t)
+{
+  const online = !!t.online;
+  const item = (name, title, sub, onclick) => h("button", { class: "li", type: "button", onclick },
+    icon(name), h("span", { class: "grow" }, h("div", { class: "lt" }, title), sub ? h("div", { class: "ls" }, sub) : null), icon("chevron", "chev"));
+  openSheet(ctx, {
+    title: online ? "Menu" : "Paused",
+    meta: online ? "Online games don't pause; the table plays on while this is open." : `Round ${t.round.index} of ${t.round.of}. The game waits until you come back.`,
+    width: 560,
+    body: h("div", { class: "list" },
+      item("history", "Round history", null, () => openHistory(ctx)),
+      item("last", "Last trick", null, () => openLastTrick(ctx)),
+      item("settings", "Settings", "Bot speed, animations, how to play a card", () => openSettings(ctx)),
+      item("rules", "Rules", null, () => openRules(ctx)),
+      item("exit", online ? "Leave the table" : "Main menu",
+           online ? "A computer player keeps your seat until you come back." : "Your game is kept. Resume it from the main menu.", () => go("menu"))),
+    actions: close => [sbtn(online ? "Back to the table" : "Resume", close, "primary big", online ? null : "play")],
+  });
+}
+
+// ---------- the screens' timers ----------
+
+let live = [];
+function later(ms, fn) { live.push(setTimeout(fn, ms)); }
+function every(ms, fn) { live.push(setInterval(fn, ms)); }
+function stopLive() { live.forEach(id => { clearTimeout(id); clearInterval(id); }); live = []; }
+
+// ---------- the table screens ----------
+
+const leaderRows = (leader, led, winner, winCard) => [
+  ["Leader: ", b(leader), led ? [" · Led ", suit(led)] : []],
+  ["Winning: ", winner ? b(winner, ", ", cardLabel(winCard)) : b("–")],
+];
+
+function trick3Base()
+{
+  const taken = [0, 0, 1, 0, 1];
+  return {
+    taken,
+    round: ROUND, trump: TRUMP,
+    seats: seatsFor({ taken, active: 0, cards: [5, 5, 4, 4, 4] }),
+    trick: [{ seat: 2, card: "9D" }, { seat: 3, card: "KD", winning: true }, { seat: 4, card: "6D" }],
+    lead: 2,
+    hand: HAND5.map(card => ({ card, legal: card[1] === "D" })),
+    info: { title: "Trick 3 of 7", rows: leaderRows("Cyborg", "D", "Ana", "KD"), prompt: ["Your turn. You must follow ", suit("D"), "."], tone: "turn" },
+    score: { rows: scoreRows({ taken, turn: 0 }), tension: ["Bids total ", b("6"), " for 7 tricks: under by 1"] },
+  };
+}
+
+// Trick 3: your turn. Play a card, Ioana follows, Ana takes the trick.
+function mountPlay(ctx, opts = {})
+{
+  const base = { ...trick3Base(), ...opts.base };
+  const n = base.seats.length;
+  let view = null;
+
+  const playing = () =>
+  {
+    view = renderTable(ctx, base);
+    wireHand(view.cards, {
+      onSelect: card =>
+      {
+        base.hint = null;
+        const chip = view.app.querySelector(".promptchip");
+        const text = ["Tap the ", cardLabel(card), " again, or swipe it up, to play it."];
+        if (chip)
+          chip.replaceChildren(...text.flat());
+        else
+          view.app.append(promptChip(view.L, { ...base, hint: text }, ctx));
+        opts.onSelect?.();
+      },
+      onPlay: el =>
+      {
+        stopLive();
+        opts.onPlay?.();
+        flyToTable(view.L, el, n, () => played(el.dataset.card));
+      },
+    });
+  };
+
+  const after = (card, extra) =>
+  {
+    const taken = base.taken;
+    return {
+      ...base, hint: null, notice: opts.noticeAfter ?? null,
+      seats: seatsFor({ taken, active: 1, cards: [4, 5, 4, 4, 4], replaced: opts.replaced ?? [] }),
+      trick: [...base.trick, { seat: 0, card }],
+      hand: HAND5.filter(c => c !== card).map(c => ({ card: c })),
+      info: { title: "Trick 3 of 7", rows: leaderRows("Cyborg", "D", "Ana", "KD"), prompt: "Ioana is thinking…" },
+      score: { rows: scoreRows({ taken, turn: 1, computer: opts.replaced ?? [] }), tension: base.score.tension },
+      ...extra,
+    };
+  };
+
+  const played = card =>
+  {
+    const t1 = after(card);
+    renderTable(ctx, t1);
+    later(1100, () =>
+    {
+      const t2 = after(card, {
+        seats: seatsFor({ taken: base.taken, cards: [4, 4, 4, 4, 4], replaced: opts.replaced ?? [] }),
+        trick: [...t1.trick, { seat: 1, card: "7D", arrive: true }],
+        info: { title: "Trick 3 of 7", rows: leaderRows("Cyborg", "D", "Ana", "KD"), prompt: ["Ana wins the trick."], tone: "quiet" },
+        score: { rows: scoreRows({ taken: base.taken, computer: opts.replaced ?? [] }), tension: base.score.tension },
+      });
+      const v2 = renderTable(ctx, t2);
+      later(1500, () => sweep(v2.app, v2.angles[3], () =>
+      {
+        const taken = [0, 0, 1, 1, 1];
+        renderTable(ctx, after(card, {
+          seats: seatsFor({ taken, active: 3, cards: [4, 4, 4, 4, 4], replaced: opts.replaced ?? [] }),
+          trick: [], lead: 3,
+          info: { title: "Trick 4 of 7", rows: leaderRows("Ana", null, null), prompt: "Ana is thinking…" },
+          score: { rows: scoreRows({ taken, turn: 3, computer: opts.replaced ?? [] }), tension: base.score.tension },
+        }));
+      }));
+    });
+  };
+
+  playing();
+  return {
+    autoPlay(card, notice)
+    {
+      const el = view.cards.find(c => c.dataset.card === card);
+      if (!el || !el.isConnected)
+        return;
+      opts.noticeAfter = notice;
+      flyToTable(view.L, el, n, () => played(card));
+    },
+  };
+}
+
+// The start of round 11: three bids are in and you bid last.
+function mountBidding(ctx)
+{
+  const bids = [null, 0, 2, 1, 2];
+  const pills = { 0: { kind: "bidding" } };
+  const state = (chosen) => ({
+    round: ROUND, trump: TRUMP,
+    seats: seatsFor({ taken: [0, 0, 0, 0, 0], active: chosen === undefined ? 0 : 1, cards: [7, 7, 7, 7, 7], bids: chosen === undefined ? bids : [chosen, 0, 2, 1, 2],
+                      pills: chosen === undefined ? pills : {} }),
+    trick: [],
+    lead: null,
+    hand: HAND7.map(card => ({ card })),
+    info: chosen === undefined
+      ? { title: "Bidding", rows: [["First to bid: ", b("Ioana")], ["Bids so far: ", b("5"), " of 7"]], prompt: "Your bid. How many tricks?", tone: "turn" }
+      : { title: "Trick 1 of 7", rows: [["Leader: ", b("Ioana")], ["Bids total: ", b(String(5 + chosen)), " of 7"]], prompt: "Ioana is thinking…" },
+    score: chosen === undefined
+      ? { rows: scoreRows({ taken: null, turn: 0, bids: [null, 0, 2, 1, 2] }), tension: ["Bids so far: ", b("5"), " of 7 tricks"] }
+      : { rows: scoreRows({ taken: [0, 0, 0, 0, 0], turn: 1, bids: [chosen, 0, 2, 1, 2] }),
+          tension: ["Bids total ", b(String(5 + chosen)), ` for 7 tricks: ${5 + chosen < 7 ? "under" : "over"} by ${Math.abs(7 - 5 - chosen)}`] },
+    bid: chosen === undefined
+      ? { max: 7, forbidden: 2, onBid: v => placeBid(v),
+          note: ["You bid last. ", b("2"), " would make the bids add up to 7, and somebody has to be wrong."] }
+      : null,
+  });
+  const placeBid = v =>
+  {
+    const view = renderTable(ctx, state(v));
+    bubble(view.app, view.L.seats[0], String(v));
+  };
+  renderTable(ctx, state(undefined));
+}
+
+function mountScores(ctx)
+{
+  const t = trick3Base();
+  renderTable(ctx, t);
+  if (ctx.mode === "compact" || ctx.mode === "short")
+    openScores(ctx, t);
+  else
+    openHistory(ctx);
+}
+
+function mountGameMenu(ctx)
+{
+  const t = trick3Base();
+  renderTable(ctx, t);
+  openGameMenu(ctx, t);
+}
+
+function mountOptions(ctx)
+{
+  const t = trick3Base();
+  renderTable(ctx, t);
+  openSettings(ctx);
+}
+
+// The end of round 11, solo: the round sheet, waiting for you because of "Wait for me after each round".
+function mountRoundOver(ctx)
+{
+  const taken = [1, 1, 2, 2, 1];
+  const after = TOTALS.map((total, s) => total + (taken[s] === BIDS[s] ? 5 + BIDS[s] : -Math.abs(taken[s] - BIDS[s])));
+  const t = {
+    round: ROUND, trump: TRUMP,
+    seats: PEOPLE.map((person, s) => ({ person, pill: { kind: "tb", taken: taken[s], bid: BIDS[s] }, cards: 0 })),
+    trick: [{ seat: 2, card: "9D", winning: true }, { seat: 3, card: "6D" }, { seat: 4, card: "7D" }, { seat: 0, card: "8D" }, { seat: 1, card: "TS" }],
+    lead: null,
+    hand: [],
+    info: { title: "Round over", rows: [["Cyborg took the last trick"]], prompt: "Scores are in." },
+    score: { rows: scoreRows({ taken, totals: after }), tension: ["Bids total ", b("6"), " for 7 tricks: under by 1"] },
+  };
+  renderTable(ctx, t);
+  openSheet(ctx, {
+    title: "Round 11 · 7 cards · Normal",
+    meta: ["Trump 7", suit("H"), " · exact bid scores 5 + bid, a miss loses the difference"],
+    body: roundSheetTable(taken, after),
+    modal: true,
+    actions: close => [sbtn("Round history", () => openHistory(ctx)), sbtn("Continue", () =>
+    {
+      close();
+      renderTable(ctx, { ...t, trick: [], info: { title: "Dealing", rows: [["Round 12 · 8 cards · no trump"]], prompt: "Dealing round 12…" } });
+    }, "primary")],
+  });
+}
+
+function mountResults(ctx)
+{
+  const finals = [[1, 112], [2, 104], [0, 97], [4, 81], [3, 66]];
+  const t = {
+    round: { index: 29, of: 29, cards: 1, type: "Hidden" }, trump: "7D",
+    seats: PEOPLE.map((person, s) => ({ person, pill: { kind: "tb", taken: s === 2 ? 1 : 0, bid: s === 1 ? 1 : 0 }, cards: 0 })),
+    trick: [{ seat: 2, card: "AH", winning: true }, { seat: 3, card: "TH" }, { seat: 4, card: "JC" }, { seat: 0, card: "QD" }, { seat: 1, card: "KS" }],
+    lead: null,
+    hand: [],
+    info: { title: "Game over", rows: [["Ioana wins"]], prompt: "Final scores are in." },
+    score: { rows: BID_ORDER.map(s => ({ name: PEOPLE[s].name, b: s === 1 ? 1 : 0, t: s === 2 ? 1 : 0, pts: finals.find(f => f[0] === s)[1], run: ["w", 0], you: s === 0 })),
+             tension: ["Bids total ", b("1"), " for 1 trick"] },
+  };
+  renderTable(ctx, t);
+  const rows = finals.map(([s, total], i) => h("tr", { class: i === 0 ? "you" : null },
+    h("td", { class: "l" }, `${i + 1}.`),
+    h("td", { class: "l" }, PEOPLE[s].name, s === 0 ? h("span", { style: "color:var(--muted);font-weight:400" }, " (you)") : null),
+    h("td", null, total, h("span", { class: "star", style: i === 0 ? null : "visibility:hidden" }, "★"))));
+  openSheet(ctx, {
+    title: "Final results", meta: "Ioana wins with 112 points.", modal: true,
+    body: h("table", null, h("thead", null, h("tr", null, h("th", { class: "l" }, "Place"), h("th", { class: "l" }, "Player"), h("th", null, "Total"))), h("tbody", null, rows)),
+    actions: () => [sbtn("Main menu", () => go("menu")), sbtn("Round history", () => openHistory(ctx)), sbtn("Play again", () => go("bidding"), "primary")],
+  });
+}
+
+// Online, trick 3: Bogdan drops on his turn. The table waits out his grace period, his
+// seat's computer player moves for him, and then the turn timer runs on yours.
+function mountDrop(ctx)
+{
+  const taken = [0, 0, 1, 0, 1];
+  const grace = countdown(12, 30);
+  let left = 12;
+  const trick = [{ seat: 2, card: "9D" }, { seat: 3, card: "KD", winning: true }];
+  renderTable(ctx, {
+    online: true,
+    round: ROUND, trump: TRUMP,
+    seats: seatsFor({ taken, active: 4, cards: [5, 5, 4, 4, 5], away: 4, timers: { 4: grace } }),
+    trick, lead: 2,
+    hand: HAND5.map(card => ({ card })),
+    info: { title: "Trick 3 of 7", rows: leaderRows("Cyborg", "D", "Ana", "KD"), prompt: "Bogdan is reconnecting…", tone: "wait" },
+    score: { rows: scoreRows({ taken, turn: 4 }), tension: ["Bids total ", b("6"), " for 7 tricks: under by 1"] },
+    notice: { icon: "away", text: [b("Bogdan"), " lost his connection. The table is waiting for him."] },
+  });
+  every(1000, () =>
+  {
+    left -= 1;
+    grace.set(left);
+    if (left > 0)
+      return;
+    stopLive();
+    const turn = countdown(15, 15);
+    let mine = 15;
+    const base = {
+      ...trick3Base(),
+      online: true,
+      seats: seatsFor({ taken, active: 0, cards: [5, 5, 4, 4, 4], replaced: [4], timers: { 0: turn } }),
+      trick: [...trick, { seat: 4, card: "6D", arrive: true }],
+      notice: { icon: "chip", text: ["Bogdan didn't come back in time. ", b("A computer player"), " is playing for him."] },
+      score: { rows: scoreRows({ taken, turn: 0, computer: [4] }), tension: ["Bids total ", b("6"), " for 7 tricks: under by 1"] },
+    };
+    const table = mountPlay(ctx, { base, replaced: [4], noticeAfter: null });
+    every(1000, () =>
+    {
+      mine -= 1;
+      turn.set(mine);
+      if (mine > 0)
+        return;
+      stopLive();
+      table.autoPlay("8D", { icon: "clock", text: ["Time ran out. Your computer player played the ", b(cardLabel("8D")), " for you."] });
+    });
+  });
+}
+
+// ---------- the pages before a table ----------
+
+function pageEl(ctx, { title, back, content, actions, narrow, tail, contentClass, barAction })
+{
+  const inBar = ctx.mode === "short" && barAction;
+  return h("div", { class: "page" },
+    h("header", { class: "appbar", style: `padding-top:${ctx.top}px;height:${ctx.top + 64}px` }, iconBtn("arrowBack", "Back", back), h("h1", null, title),
+      inBar ? sbtn(barAction.label, barAction.onclick, "primary", null) : null, tail ?? null),
+    h("div", { class: "content" + (narrow ? " narrow" : "") + (contentClass ? " " + contentClass : "") }, content),
+    actions && !inBar ? h("div", { class: "actionbar", style: `padding-bottom:${12 + ctx.bottom}px` }, actions) : null);
+}
+
+function menuPage(ctx)
+{
+  const m = ctx.mode;
+  const logoScale = m === "short" ? 1.1 : m === "compact" ? 0.92 : 1.3;
+  const size = 215 * logoScale;
+  const logo = h("div", { class: "logo", style: `width:${size}px;height:${size}px` }, medal("", `transform:scale(${logoScale})`));
+  const button = (name, label, note, target) => h("button", { class: "panel menubtn", type: "button", onclick: () => go(target) }, icon(name), label, h("small", null, note));
+  const resume = h("div", { class: "panel resume" },
+    h("div", { class: "grow" }, h("div", { class: "rt" }, "Your game"), h("div", { class: "rs" }, "Round 11 of 29 · 4 computer players")),
+    sbtn("Resume", () => go("play"), "primary"));
+  const buttons = h("div", { class: "buttons" },
+    button("newGame", "New Game", "against the computer", "new-game"),
+    button("people", "Create a table", "online", "lobby"),
+    button("link", "Join a table", "online", "join"));
+  const foot = h("div", { class: "menufoot" },
+    h("button", { type: "button", onclick: () => openSettings(ctx) }, icon("settings"), "Settings"),
+    h("button", { type: "button", onclick: () => openRules(ctx) }, icon("rules"), "Rules"),
+    h("button", { type: "button" }, icon("globe"), "English"),
+    h("button", { type: "button" }, icon("info"), "About"));
+  if (m === "short")
+  {
+    return h("div", { class: "menupage short", style: "flex-direction:row;gap:56px" }, logo,
+             h("div", { style: "display:grid;gap:10px;justify-items:center;width:390px" }, resume, buttons, foot));
+  }
+  return h("div", { class: "menupage", style: `padding-top:${ctx.top}px;padding-bottom:${ctx.bottom}px` }, logo, resume, buttons, foot);
+}
+
+function mountMenu(ctx)
+{
+  ctx.root.replaceChildren(h("div", { class: "app" }, menuPage(ctx)));
+}
+
+const OPPONENTS = [
+  { name: "Ioana", avatar: "woman-long-dark-hair", level: "Reckoner (Beta)" },
+  { name: "Cyborg", avatar: "cyborg-man-eye", level: "Cyborg" },
+  { name: "Ana", avatar: "woman-long-red-hair", level: "Low risk" },
+  { name: "Bogdan", avatar: "man-short-hair", level: "Ducking" },
+  { name: "Elena", avatar: "woman-shoulder-hair", level: "Reckoner (Gamma)" },
+];
+
+function newGameForm(two)
+{
+  let players = 5;
+  const list = h("div", null);
+  const summary = h("div", { class: "summary" });
+  const count = h("b", null);
+  const draw = () =>
+  {
+    count.textContent = players;
+    list.replaceChildren(...OPPONENTS.slice(0, players - 1).map(o => h("div", { class: "opp" },
+      h("div", { class: "portrait" }, h("img", { src: AVATAR(o.avatar), alt: "" })),
+      h("div", { class: "grow" }, h("div", { class: "nm" }, o.name), h("span", { class: "lvl" }, icon("chip"), o.level)))));
+    const rounds = 3 * players + 14;
+    summary.textContent = `${rounds} rounds · about ${Math.round(rounds / 2)} minutes`;
+  };
+  draw();
+  const stepper = h("span", { class: "stepper" },
+    h("button", { type: "button", "aria-label": "Fewer players", onclick: () => { players = Math.max(2, players - 1); draw(); } }, icon("minus")),
+    count,
+    h("button", { type: "button", "aria-label": "More players", onclick: () => { players = Math.min(6, players + 1); draw(); } }, icon("plus")));
+
+  const you = [
+    h("div", { class: "section-label" }, "You"),
+    seg(["I'm playing", "I'm watching"], 0, "full"),
+    h("div", { class: "frow" }, h("label", { class: "tfield grow" }, h("span", { class: "fl" }, "Your name"), "Andrei"), seg(["Man", "Woman"], 0)),
+  ];
+  const opponents = [
+    h("div", { class: "section-label" }, "At the table"),
+    h("div", { class: "frow" }, h("span", { class: "grow" }, "Players, you included"), stepper),
+    list,
+    h("div", { class: "hintline" }, "Tap a player to change their name, portrait or level."),
+  ];
+  const shape = [
+    h("div", { class: "section-label" }, "The game"),
+    seg(["1-8-1", "8-1-8"], 0, "full"),
+    switchRow("End with a forehead and a hidden round", null, true),
+    switchRow("Every one-card round is a forehead round", null, false),
+    summary,
+  ];
+  const pace = [
+    h("div", { class: "section-label" }, "Pace"),
+    slider("Bot speed", BOT_SPEEDS, 2, ["Slow", "Instant"]),
+    switchRow("Wait for me after each round", null, true),
+    switchRow("Fixed deal", "Deal from a seed, to play the same cards again", false),
+  ];
+  if (two)
+    return h("div", { class: "form", style: "grid-template-columns:1fr 1fr;column-gap:30px;align-items:start;margin-top:8px" },
+             h("div", { class: "form" }, you, opponents), h("div", { class: "form" }, shape, pace));
+  return h("div", { class: "form" }, you, opponents, shape, pace);
+}
+
+function mountNewGame(ctx)
+{
+  if (ctx.mode === "compact" || ctx.mode === "short")
+  {
+    ctx.root.replaceChildren(h("div", { class: "app" }, pageEl(ctx, {
+      title: "New Game", back: () => go("menu"), narrow: true,
+      content: newGameForm(false),
+      actions: [sbtn("Deal", () => go("bidding"), "primary big")],
+      barAction: { label: "Deal", onclick: () => go("bidding") },
+    })));
+    return;
+  }
+  mountMenu(ctx);
+  openSheet(ctx, {
+    title: "New Game", width: 880, modal: true,
+    body: newGameForm(true),
+    actions: () => [sbtn("Cancel", () => go("menu")), sbtn("Deal", () => go("bidding"), "primary")],
+  });
+}
+
+function portraitStrip(chosen, gender)
+{
+  const ids = Object.keys(AVATARS).filter(id => !AVATARS[id].strategy && AVATARS[id].gender === gender);
+  const strip = h("div", { class: "portraits", role: "radiogroup", "aria-label": "Portrait" });
+  for (const id of ids)
+  {
+    strip.append(h("button", { class: "pic" + (id === chosen ? " on" : ""), type: "button", style: "padding:0;background:none", onclick: e =>
+    {
+      [...strip.children].forEach(pic => pic.classList.toggle("on", pic === e.currentTarget));
+    } }, h("img", { src: AVATAR(id), alt: "" })));
+  }
+  return strip;
+}
+
+function joinForm()
+{
+  return h("div", { class: "form" },
+    sbtn("Scan the table's QR code", null, "big", "scan"),
+    h("div", { class: "hintline", style: "text-align:center" }, "Point the camera at the code on the host's screen. A link the host sent opens this page with the code filled in."),
+    h("div", { class: "or" }, "or type the code"),
+    h("div", { class: "codeboxes", "aria-label": "Code K7QM4P" }, [...TABLE_CODE].map(c => h("span", null, c))),
+    h("div", { class: "found" }, icon("check"), "Andrei's table · 4 of 5 seats taken · 1-8-1, 29 rounds"),
+    h("div", { class: "section-label" }, "You"),
+    h("div", { class: "frow" }, h("label", { class: "tfield focus grow" }, h("span", { class: "fl" }, "Your name"), "Bogdan"), seg(["Man", "Woman"], 0)),
+    portraitStrip("man-short-hair", "male"),
+    h("div", { class: "hintline" }, "Your name and portrait stay on this phone. There are no accounts or passwords."));
+}
+
+function mountJoin(ctx)
+{
+  if (ctx.mode === "compact" || ctx.mode === "short")
+  {
+    ctx.root.replaceChildren(h("div", { class: "app" }, pageEl(ctx, {
+      title: "Join a table", back: () => go("menu"), narrow: true,
+      content: joinForm(),
+      actions: [sbtn("Take a seat", () => go("lobby"), "primary big")],
+      barAction: { label: "Take a seat", onclick: () => go("lobby") },
+    })));
+    return;
+  }
+  mountMenu(ctx);
+  openSheet(ctx, {
+    title: "Join a table", width: 620, modal: true,
+    body: joinForm(),
+    actions: () => [sbtn("Cancel", () => go("menu")), sbtn("Take a seat", () => go("lobby"), "primary")],
+  });
+}
+
+// A picture of a QR code for the table's link. It has the finder squares a camera looks for,
+// but it is a drawing: it does not encode the link.
+function qrSvg(size)
+{
+  const n = 25, rnd = mulberry32(7);
+  const cells = Array.from({ length: n }, () => Array.from({ length: n }, () => rnd() < 0.48));
+  const finder = (r0, c0) =>
+  {
+    for (let r = -1; r <= 7; r++)
+      for (let c = -1; c <= 7; c++)
+      {
+        const rr = r0 + r, cc = c0 + c;
+        if (rr < 0 || cc < 0 || rr >= n || cc >= n)
+          continue;
+        const ring = Math.max(Math.abs(r - 3), Math.abs(c - 3));
+        cells[rr][cc] = r >= 0 && r <= 6 && c >= 0 && c <= 6 && ring !== 2;
+      }
+  };
+  finder(0, 0);
+  finder(0, n - 7);
+  finder(n - 7, 0);
+  for (let i = 8; i < n - 8; i++)
+  {
+    cells[6][i] = i % 2 === 0;
+    cells[i][6] = i % 2 === 0;
+  }
+  const m = size / n;
+  let path = "";
+  cells.forEach((row, r) => row.forEach((on, c) => { if (on) path += `M${c * m} ${r * m}h${m}v${m}h${-m}z`; }));
+  const wrap = h("div", { class: "qr", role: "img", "aria-label": "QR code for the table's link" });
+  wrap.innerHTML = `<svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}"><path d="${path}" fill="#1a120b"/></svg>`;
+  return wrap;
+}
+
+function openShare(ctx)
+{
+  const target = (name, label) => h("button", { type: "button" }, h("span", { class: "ic" }, icon(name)), label);
+  openSheet(ctx, {
+    title: null, label: "Share",
+    body: close => h("div", null,
+      h("div", { class: "share-preview" }, h("div", { class: "launcher", style: "position:static;transform:none" }, h("div", { class: "ico", style: "width:44px;height:44px" }, medal("", "left:-85.5px;top:-85.5px;transform:scale(0.2)"))),
+        h("div", { class: "grow" }, h("div", null, "Join my Romanian Whist table"), h("div", { style: "color:var(--muted)" }, `whist.example/t/${TABLE_CODE}`))),
+      h("div", { class: "share-targets", onclick: e => { if (e.target.closest("button")) close(); } },
+        target("message", "Messages"), target("mail", "Email"), target("people", "Chat"), target("nearby", "Nearby"),
+        target("copy", "Copy"), target("qr", "QR code"), target("link", "Open link"), target("dots", "More"))),
+    actions: null,
+  });
+}
+
+function lobbySeats(filled, onFill)
+{
+  const row = (portrait, name, status, tail) => h("div", { class: "seatrow" }, portrait, h("div", { class: "grow" }, h("div", { class: "nm" }, name), h("div", { class: "st" }, status)), tail);
+  const pic = id => h("div", { class: "portrait" }, h("img", { src: AVATAR(id), alt: "" }));
+  return [
+    row(pic("man-stubble"), "Andrei (you)", [h("span", { class: "dot" }), "Here"], h("span", { class: "tag" }, "Host")),
+    row(pic("woman-long-dark-hair"), "Ioana", [h("span", { class: "dot" }), "Here"], null),
+    row(pic("cyborg-man-eye"), "Cyborg", [icon("chip"), "Computer · Cyborg ▾"], null),
+    row(pic("woman-long-red-hair"), "Ana", [h("span", { class: "dot" }), "Here"], null),
+    filled
+      ? row(pic("woman-shoulder-hair"), "Elena", [icon("chip"), "Computer · Reckoner (Beta) ▾"], h("button", { class: "smallbtn", type: "button", style: "background:none", onclick: () => onFill(false) }, "Open"))
+      : row(h("div", { class: "portrait open" }, icon("plus")), "Open seat", "Waiting for someone with the link",
+            h("button", { class: "smallbtn", type: "button", onclick: () => onFill(true) }, icon("chip"), "Add computer")),
+  ];
+}
+
+const LOBBY_FACTS = [["Game", "1-8-1, 29 rounds"], ["Ends", "A forehead and a hidden round"], ["Bots", "Normal speed"],
+                     ["Turns", "60 s each"], ["Rounds", "Wait for everyone, 30 s at most"], ["Drops", "Reckoner (Beta) takes over"]];
+
+function mountLobby(ctx)
+{
+  if (ctx.mode === "desk")
+  {
+    mountLobbyTable(ctx);
+    return;
+  }
+  let filled = false;
+  const draw = () =>
+  {
+    const invite = h("div", { class: "panel invite" },
+      h("div", { class: "label" }, "Invite players"),
+      h("div", { class: "qrrow" }, qrSvg(112),
+        h("div", { class: "grow" }, h("div", { class: "code", "aria-label": "Table code K 7 Q M 4 P" }, TABLE_CODE),
+          h("p", null, "Scan it, or open ", h("span", { style: "color:var(--cream)" }, `whist.example/t/${TABLE_CODE}`)))),
+      h("div", { class: "frow", style: "justify-content:center" },
+        sbtn("Share link", () => openShare(ctx), "primary", "share"), sbtn("Copy", null, null, "copy")));
+    const seats = h("div", null, h("div", { class: "section-label" }, filled ? "Seats · 5 of 5 taken" : "Seats · 4 of 5 taken"),
+                    lobbySeats(filled, v => { filled = v; draw(); }));
+    const settings = h("div", null, h("div", { class: "section-label", style: "display:flex;justify-content:space-between;align-items:center" }, "Table settings",
+                                      h("button", { type: "button", style: "border:0;background:none;color:var(--gold-bright);font:15px var(--f-body);letter-spacing:0;text-transform:none;min-height:36px;cursor:pointer" }, "Change")),
+                       h("dl", { class: "facts", style: "margin-top:8px" }, LOBBY_FACTS.map(([k, v]) => [h("dt", null, k), h("dd", null, v)])));
+    const short = ctx.mode === "short";
+    const content = short
+      ? h("div", { style: "display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:22px;align-items:start" }, h("div", { style: "display:grid;gap:16px" }, invite, settings), seats)
+      : h("div", { style: "display:grid;gap:18px" }, invite, seats, settings);
+    ctx.root.replaceChildren(h("div", { class: "app" }, pageEl(ctx, {
+      title: ["Table ", h("span", { class: "code" }, TABLE_CODE)], back: () => go("menu"), narrow: !short,
+      tail: iconBtn("more", "More"),
+      content,
+      actions: [h("div", { style: "flex:1;display:grid;gap:6px" },
+        h("div", { class: "hintline", style: "text-align:center;font-size:13.5px" }, filled ? "Every seat is taken." : "The open seat will get a computer player."),
+        sbtn("Start the game", () => go("bidding"), "primary big"))],
+      barAction: { label: "Start the game", onclick: () => go("bidding") },
+    })));
+  };
+  draw();
+}
+
+// The lobby on a tablet: the seats round the table, as the web client draws it.
+function mountLobbyTable(ctx)
+{
+  let filled = false;
+  const draw = () =>
+  {
+    const seats = PEOPLE.map((person, s) =>
+    {
+      if (s === 0) return { person, pill: { kind: "text", text: "Host · you" } };
+      if (s === 2) return { person, pill: { kind: "el", el: h("span", { class: "pill quiet" }, icon("chip"), "Cyborg ▾") } };
+      if (s === 4)
+      {
+        if (!filled)
+          return { open: true, action: h("button", { class: "smallbtn pill", type: "button", style: "padding:3px 12px;font-size:18px;background:linear-gradient(180deg,var(--btn-top),var(--btn-bottom));border-color:var(--btn-border);cursor:pointer",
+                                                     onclick: () => { filled = true; draw(); } }, icon("chip"), "Add computer") };
+        return { person: { name: "Elena", avatar: "woman-shoulder-hair" }, pill: { kind: "el", el: h("span", { class: "pill quiet" }, icon("chip"), "Reckoner (Beta) ▾") } };
+      }
+      return { person, pill: { kind: "el", el: h("span", { class: "pill" }, h("span", { style: "width:9px;height:9px;border-radius:50%;background:var(--good)" }), "Here") } };
+    });
+    const facts = (title, pairs, foot) => h("div", { class: "panel hud trickinfo", style: "width:300px" },
+      h("div", { class: "title" }, title),
+      h("dl", { class: "facts", style: "margin-top:6px" }, pairs.map(([k, v]) => [h("dt", null, k), h("dd", null, v)])),
+      foot ? h("div", { class: "prompt turn" }, foot) : null);
+    renderTable(ctx, {
+      bare: true, round: ROUND, seats, trick: [], lead: null, hand: [], info: { title: "" }, score: { rows: [], tension: "" },
+      extra: L =>
+      {
+        const { cx, cy } = L.table;
+        return h("div", null,
+          h("div", { class: "panel invite", style: `position:absolute;left:${cx}px;top:${cy}px;width:440px;transform:translate(-50%,-50%);z-index:35` },
+            h("div", { class: "label" }, "Invite players"),
+            h("div", { class: "qrrow" }, qrSvg(124),
+              h("div", { class: "grow" }, h("div", { class: "code" }, TABLE_CODE), h("p", null, "Scan it, or open whist.example/t/" + TABLE_CODE))),
+            h("div", { class: "frow", style: "justify-content:center" }, sbtn("Share link", () => openShare(ctx), "primary", "share"), sbtn("Copy", null, null, "copy")),
+            h("div", { style: "height:1px;background:var(--line);margin:4px 0" }),
+            sbtn("Start the game", () => go("bidding"), "primary big"),
+            h("p", null, filled ? "Every seat is taken." : "4 of 5 seats taken. The open seat will get a computer player.")),
+          h("div", { style: `position:absolute;left:8px;top:${ctx.top + 8}px;transform:scale(${L.hud});transform-origin:0 0;z-index:20` },
+            facts(`Table ${TABLE_CODE}`, [["Host", "You"], ["Seats", filled ? "5 of 5 taken" : "4 of 5 taken"]], "Waiting for players. Start when you're ready.")),
+          h("div", { style: `position:absolute;left:${ctx.w - 8 - 300 * L.hud}px;top:${ctx.top + 8}px;transform:scale(${L.hud});transform-origin:0 0;z-index:20` },
+            facts("Table settings", LOBBY_FACTS, "Change settings")));
+      },
+    });
+  };
+  draw();
+}
+
+// Outside the app: the lock screen, with the turn notification.
+function mountNotification(ctx)
+{
+  const big = ctx.mode === "desk" || ctx.mode === "tall";
+  const clockTop = ctx.top + (ctx.mode === "short" ? 30 : Math.round(ctx.h * 0.1));
+  const cardTop = clockTop + (ctx.mode === "short" ? 120 : 150);
+  const bar = h("div", { style: "width:75%" });
+  const notif = h("div", { class: "notif", style: `top:${cardTop}px` + (ctx.mode === "short" ? ";left:auto;right:24px;transform:none;width:420px" : "") },
+    h("div", { class: "top" }, h("span", { class: "appicon" }, icon("people")), "Romanian Whist · Andrei's table · now"),
+    h("div", { class: "row" },
+      h("div", { class: "grow" }, h("div", { class: "ti" }, "Your turn"),
+        h("div", { class: "tx" }, "Trick 3 of 7. You must follow diamonds. 45 seconds left, then your computer player moves for you."))),
+    h("div", { class: "bar" }, bar),
+    h("div", { class: "acts" }, h("button", { type: "button", onclick: () => go("play") }, "Open"), h("button", { type: "button" }, "Let the computer play")));
+  const second = h("div", { class: "notif collapsed", style: `top:${cardTop + 200}px` + (ctx.mode === "short" ? ";left:auto;right:24px;transform:none;width:420px" : "") },
+    h("div", { class: "top" }, h("span", { class: "appicon" }, icon("people")), "Romanian Whist · 2 min ago"),
+    h("div", { class: "row", style: "margin-top:4px" }, h("div", { class: "grow" }, h("div", { class: "ti", style: "font-size:14.5px" }, "Bogdan is back at the table"))));
+  const lock = h("div", { class: "lock" },
+    h("div", { class: "clock", style: `top:${clockTop}px` + (ctx.mode === "short" ? ";left:40px;right:auto;text-align:left" : "") },
+      h("div", { class: "t", style: big ? "font-size:104px" : null }, "12:30"), h("div", { class: "d" }, "Wednesday, 28 October")),
+    notif, second,
+    h("div", { class: "unlock", style: `bottom:${ctx.bottom + 18}px` }, "Swipe up to open"));
+  ctx.root.replaceChildren(h("div", { class: "app" }, lock));
+  let secs = 45;
+  every(1000, () =>
+  {
+    secs = Math.max(0, secs - 1);
+    bar.style.width = `${secs / 60 * 100}%`;
+    notif.querySelector(".tx").textContent = `Trick 3 of 7. You must follow diamonds. ${secs} seconds left, then your computer player moves for you.`;
+    if (secs === 0)
+      stopLive();
+  });
+}
+
+// ---------- the viewer: devices, tabs, captions, scaling ----------
+
+const SCREENS = [
+  { id: "menu", group: "Before the game", tab: "Main menu", mount: mountMenu,
+    title: "The main menu",
+    text: "The desktop client's main menu, with the web client's two ways to play online. A game in progress waits on a card at the top, one tap from where it stopped. There is no Quit: on Android, Back or Home leaves the app.",
+    tryText: "Tap Resume, New Game, Create a table or Join a table. Settings and Rules open sheets." },
+  { id: "new-game", tab: "New Game", mount: mountNewGame,
+    title: "New Game, against the computer",
+    text: "The desktop client's New Game. On a phone it is a page of its own that scrolls, with Deal fixed at the bottom where a thumb reaches it. Check boxes become switches and radio buttons become segmented buttons, the controls Android users know. On a tablet it is the desktop's dialog, in two columns.",
+    tryText: "Change the number of players, flip a switch, drag the speed, or tap Deal." },
+  { id: "join", tab: "Join a table", mount: mountJoin,
+    title: "Joining a table",
+    text: "Friends in the same room scan the host's QR code with the camera. A link sent by message opens the app straight at this page with the code filled in (an Android App Link), and the code can still be typed. Names and portraits stay on the phone: there are no accounts.",
+    tryText: "Pick a portrait, then tap Take a seat." },
+  { id: "lobby", tab: "Lobby", mount: mountLobby,
+    title: "The lobby",
+    text: "The table before the game, on the host's phone. Share link opens Android's share sheet, so the invitation goes out through any messaging app; the QR code is for people sitting nearby. On a phone the seats are a list; on a tablet they sit round the table, as in the web client.",
+    tryText: "Tap Share link, or Add computer on the open seat." },
+  { id: "bidding", group: "At the table", tab: "Bidding", mount: mountBidding,
+    title: "Bidding",
+    text: "Your hand stays in view while the bid buttons sit just above it, at thumb height. You bid last, so the bid that would make the total come out even is struck through, and the line under the buttons says why, in the desktop client's words.",
+    tryText: "Tap a bid." },
+  { id: "play", tab: "Your turn", mount: mountPlay,
+    title: "Your turn",
+    text: "Cards you can't play are dimmed and the ones you can are raised, as on the desktop. A first tap lifts a card, so a stray touch never plays one; a second tap, or a flick upwards, plays it. The phone gives a short buzz when your turn comes.",
+    tryText: "Tap a raised card twice, or swipe it up." },
+  { id: "scores", tab: "Scores", mount: mountScores,
+    title: "Scores and the round history",
+    text: "A phone has no room for the scoreboard on the table, so it waits behind the trump card in the app bar and rises as a bottom sheet, with the round history on a second tab. On a tablet the scoreboard stays on the table, as on the desktop, and the history opens as the desktop client's sheet.",
+    tryText: "Switch to History. Tap outside the sheet to close it, then tap the trump card." },
+  { id: "round-over", tab: "End of a round", mount: mountRoundOver,
+    title: "The end of a round",
+    text: "The desktop client's round sheet. On a phone it rises from the bottom, so Continue sits under your thumb. It waits for you because “Wait for me after each round” is on.",
+    tryText: "Tap Continue." },
+  { id: "game-menu", tab: "Pause menu", mount: mountGameMenu,
+    title: "Pause and the game menu",
+    text: "The desktop's menu bar has no room on a phone, so its items move into the pause menu. The pause button at the top left opens it, and so does Android's Back gesture, so Back never throws a game away. A solo game waits while it is open.",
+    tryText: "Open Round history, Last trick, Settings or Rules from the list." },
+  { id: "options", tab: "Settings", mount: mountOptions,
+    title: "Settings",
+    text: "The desktop client's settings, and a few that only a phone needs: how a card is played, vibration, keeping the screen on, and notifications for online tables.",
+    tryText: "Flip a switch, or tap along a slider." },
+  { id: "results", tab: "Final results", mount: mountResults,
+    title: "Final results",
+    text: "The desktop client's final results. Play again keeps the same players; online, the host starts the next game at the same table, so nobody needs a new link.",
+    tryText: null },
+  { id: "online-drop", group: "Online, and outside the app", tab: "A player drops", mount: mountDrop,
+    title: "A player drops",
+    text: "Bogdan's connection dropped on his turn. Everyone sees the countdown on his seat while the table waits up to 30 seconds. Then the computer player behind his seat moves for him, and the turn timer starts on yours. Phones lose their connection more than computers do, so this is drawn to be read at a glance.",
+    tryText: "Wait for the countdown, then play a card before your own runs out." },
+  { id: "notification", tab: "Turn notification", mount: mountNotification,
+    title: "Your turn, with the app in the background",
+    text: "Online, a player can leave the app for a moment. When their turn comes, Android shows a notification with the time left, and Open goes straight to the table. Solo games don't need one: they wait.",
+    tryText: "Tap Open." },
+];
+
+const tabsEl = document.getElementById("tabs");
+const devicesEl = document.getElementById("devices");
+const stagebox = document.getElementById("stagebox");
+const stageInner = document.getElementById("stage-inner");
+const deviceEl = document.getElementById("device");
+const glass = document.getElementById("glass");
+const realview = document.getElementById("realview");
+const realglass = document.getElementById("realglass");
+const tabButtons = {};
+const deviceButtons = {};
+
+for (const target of [glass, realglass])
+{
+  target.style.setProperty("--wood-tex", `url("${WOOD_TEX}")`);
+  target.style.setProperty("--felt-tex", `url("${FELT_TEX}")`);
+  target.style.setProperty("--back", backSvg());
+}
+
+function stored(key, fallback)
+{
+  try { return localStorage.getItem(key) ?? fallback; } catch (error) { return fallback; }
+}
+function store(key, value)
+{
+  try { localStorage.setItem(key, value); } catch (error) { /* only a convenience */ }
+}
+
+let current = { screen: "menu", device: DEVICES[stored("whist-android-device", "phone")] ? stored("whist-android-device", "phone") : "phone", real: false };
+
+for (const [id, dev] of Object.entries(DEVICES))
+{
+  const button = h("button", { class: "dev", type: "button", role: "radio", onclick: () =>
+  {
+    current.device = id;
+    store("whist-android-device", id);
+    render();
+  } }, dev.label, h("small", null, `${dev.w}×${dev.h}`));
+  deviceButtons[id] = button;
+  devicesEl.append(button);
+}
+
+{
+  let group = null;
+  for (const screen of SCREENS)
+  {
+    if (screen.group)
+    {
+      group = h("div", { class: "tabrow" });
+      tabsEl.append(h("div", { class: "tabgroup" }, h("span", { class: "label-row" }, screen.group), group));
+    }
+    const button = h("button", { class: "tab", type: "button", onclick: () => go(screen.id) }, screen.tab);
+    tabButtons[screen.id] = button;
+    group.append(button);
+  }
+}
+
+function go(id)
+{
+  if (location.hash !== `#${id}`)
+    location.hash = id;
+  else
+    render();
+}
+
+// The context a screen draws in: its size in dp, its system bars, its layout, and two layers.
+function makeContext(host, w, hgt, top, bottom, bars)
+{
+  const cls = sizeClass(w, hgt);
+  const root = h("div", { class: "app-host" });
+  const overlay = h("div", { class: "overlay-host" });
+  host.replaceChildren(root, overlay);
+  if (bars)
+  {
+    if (top)
+    {
+      host.append(h("div", { class: "statusbar", style: `height:${top}px` },
+        h("span", null, "12:30"), bars.hole ? h("span", { class: "hole" }) : null,
+        h("span", { class: "icons" }, icon("signal"), icon("wifi"), icon("battery"))));
+    }
+    if (bottom)
+      host.append(h("div", { class: "gesturebar", style: `height:${bottom}px` }, h("span")));
+  }
+  return { w, h: hgt, top, bottom, mode: cls.mode, cls, root, overlay };
+}
+
+function render()
+{
+  stopLive();
+  const id = location.hash.slice(1);
+  const screen = SCREENS.find(s => s.id === id) ?? SCREENS[0];
+  current.screen = screen.id;
+  for (const [key, button] of Object.entries(tabButtons))
+    button.setAttribute("aria-current", key === screen.id ? "true" : "false");
+  for (const [key, button] of Object.entries(deviceButtons))
+    button.setAttribute("aria-checked", key === current.device ? "true" : "false");
+
+  let ctx;
+  if (current.real)
+  {
+    const w = Math.round(realglass.clientWidth), hgt = Math.round(realglass.clientHeight);
+    ctx = makeContext(realglass, w, hgt, 0, 0, null);
+    document.getElementById("realnote").textContent = `${w} × ${hgt} dp, ${ctx.cls.width} width. Turn the phone to change layout.`;
+  }
+  else
+  {
+    const dev = DEVICES[current.device];
+    glass.style.width = `${dev.w}px`;
+    glass.style.height = `${dev.h}px`;
+    glass.style.borderRadius = `${dev.radius - 11}px`;
+    deviceEl.style.borderRadius = `${dev.radius}px`;
+    ctx = makeContext(glass, dev.w, dev.h, dev.status, dev.nav, dev);
+    fit();
+  }
+  screen.mount(ctx);
+
+  document.getElementById("cap-title").textContent = screen.title;
+  document.getElementById("cap-text").textContent = screen.text;
+  const tryLine = document.getElementById("cap-try");
+  tryLine.hidden = !screen.tryText;
+  tryLine.textContent = screen.tryText ? `Try: ${screen.tryText}` : "";
+  const label = current.real ? "This screen" : DEVICES[current.device].label;
+  document.getElementById("cap-size").replaceChildren(b(`${label}, ${ctx.w} × ${ctx.h} dp`),
+    ` · ${ctx.cls.width} width, ${ctx.cls.height} height. ${MODE_TEXT[ctx.mode]}`);
+}
+
+function fit()
+{
+  const dev = DEVICES[current.device];
+  const W = dev.w + 22, H = dev.h + 22;
+  const avail = stagebox.clientWidth;
+  const wide = matchMedia("(min-width: 1040px)").matches;
+  const maxH = wide ? window.innerHeight - 32 : Math.max(440, window.innerHeight * 0.88);
+  const s = Math.min(avail / W, maxH / H, 1);
+  deviceEl.style.transform = `scale(${s})`;
+  stageInner.style.width = `${W * s}px`;
+  stageInner.style.height = `${H * s}px`;
+}
+
+document.getElementById("realsize").addEventListener("click", () =>
+{
+  current.real = true;
+  realview.hidden = false;
+  render();
+});
+document.getElementById("realclose").addEventListener("click", () =>
+{
+  current.real = false;
+  realview.hidden = true;
+  realglass.replaceChildren();
+  render();
+});
+
+let resizeTimer = null;
+window.addEventListener("resize", () =>
+{
+  if (!current.real)
+  {
+    fit();
+    return;
+  }
+  clearTimeout(resizeTimer);
+  resizeTimer = setTimeout(render, 150);
+});
+new ResizeObserver(() => { if (!current.real) fit(); }).observe(stagebox);
+window.addEventListener("hashchange", render);
+render();
