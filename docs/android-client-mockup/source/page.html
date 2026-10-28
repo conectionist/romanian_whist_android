@@ -351,12 +351,13 @@ body
 .seat.plaque .pill { padding: 2px 12px; font-size: 19px; }
 .seat.plaque .pill svg { width: 17px; height: 17px; }
 
-/* a phone's badge: the same panel, upright, to sit on the rim */
-.seat.badge { width: 82px; height: 120px; display: grid; justify-items: center; align-content: start; gap: 3px; padding: 7px 5px 6px; text-align: center; }
-.seat.badge .portrait { width: 54px; height: 60px; }
-.seat.badge .name { max-width: 72px; font-size: 15px; line-height: 1.2; }
-.seat.badge .pill { min-width: 46px; padding: 0 8px; font-size: 14px; line-height: 19px; }
-.seat.badge .pill svg { width: 13px; height: 13px; }
+/* a phone's badge: the same panel, upright and narrow, so the seats fit round the table */
+.seat.badge { width: 64px; height: 104px; display: grid; justify-items: center; align-content: start; gap: 2px; padding: 6px 3px 5px; text-align: center; }
+.seat.badge .portrait { width: 48px; height: 54px; border-radius: 6px; }
+.seat.badge .name { max-width: 58px; font-size: 13.5px; line-height: 1.2; }
+.seat.badge.active .name::before { content: none; }
+.seat.badge .pill { min-width: 40px; padding: 0 7px; font-size: 12.5px; line-height: 17px; }
+.seat.badge .pill svg { width: 12px; height: 12px; }
 
 /* your own seat on a phone: slim, so the hand above it keeps the room */
 .seat.mine { width: 186px; height: 58px; display: flex; align-items: center; gap: 10px; padding: 5px 12px 5px 6px; }
@@ -376,7 +377,7 @@ body
   box-shadow: 0 0 0 2px rgba(18, 12, 7, 0.85), 0 3px 8px rgba(0, 0, 0, 0.6);
 }
 .seat .chipbadge svg { width: 17px; height: 17px; }
-.seat.badge .chipbadge { left: 50px; top: 46px; }
+.seat.badge .chipbadge { left: 39px; top: 40px; width: 24px; height: 24px; }
 .seat.plaque .chipbadge { left: 70px; top: 82px; width: 30px; height: 30px; }
 .ring { position: absolute; overflow: visible; pointer-events: none; }
 .ring rect { fill: none; stroke-width: 3.5; stroke-linecap: round; }
@@ -400,7 +401,7 @@ body
 /* a bid as it is made, the desktop client's BidBubbleItem */
 .bubble
 {
-  position: absolute; z-index: 45;
+  position: absolute; z-index: 50;
   min-width: 36px; height: 36px; padding: 0 10px;
   display: grid; place-items: center;
   border-radius: 99px;
@@ -1045,6 +1046,10 @@ body
     </div>
     <button class="realsize" id="realsize" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>Open at this screen's size</button>
     <nav class="tabs" id="tabs" aria-label="Screens"></nav>
+    <div class="chooser" id="players-row" hidden>
+      <span class="label-row" id="players-label">Players at the table</span>
+      <div class="devices" id="players" role="radiogroup" aria-labelledby="players-label"></div>
+    </div>
     <section class="caption" aria-live="polite">
       <h2 id="cap-title"></h2>
       <p id="cap-text"></p>

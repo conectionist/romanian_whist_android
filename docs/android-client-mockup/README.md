@@ -24,9 +24,16 @@ Sizes are in dp, Android's unit, and each device is drawn at its own size.
 
 ## The four layouts
 
+Every layout seats the players as the desktop client does. Each opponent has the desktop's
+direction from the table's centre for that number of players, and their name, their rack of
+cards and their played card lie along it. Each name panel keeps the desktop's distance from the
+wood. On a phone held upright, the side seats must fit beside the table, so the table is smaller
+than the screen is wide, and the played cards and the logo are drawn larger to stay readable.
+The "2 to 6 players" screen shows each table size.
+
 - **Upright** (a phone held normally). An app bar runs under the status bar, with the pause
   button, the round, and the trump card. The trick panel shrinks to one line beneath it. The
-  opponents sit on the table's rim in upright badges: portrait, name, and taken/bid. Your hand is
+  opponents sit round the table in narrow upright badges: portrait, name, and taken/bid. Your hand is
   at the bottom, above your own plaque, where a thumb reaches; the bid buttons sit just above the
   hand. The scoreboard, the round history, the last trick and the menus rise as bottom sheets.
 - **Sideways** (a phone held sideways). Full screen, with no system bars. The desktop's corner
