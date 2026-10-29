@@ -18,34 +18,48 @@ Sizes are in dp, Android's unit, and each device is drawn at its own size.
 |---|---|---|---|
 | Phone | 412 × 915 | compact width | Upright |
 | Phone sideways | 915 × 412 | compact height | Sideways |
-| Foldable, open | 690 × 829 | medium width | Upright with a rail |
+| Foldable, open | 690 × 829 | medium width | Upright |
 | Tablet | 1280 × 800 | expanded width | Desktop |
-| Tablet upright | 800 × 1280 | medium width | Upright with a band |
+| Tablet upright | 800 × 1280 | medium width | Upright |
 
-## The four layouts
+## What comes first
+
+A phone is short of room, so the client puts first what a player needs to see all the time: the
+table, the cards played to it, their own hand, the other players with their taken/bid, the trump,
+and what they must do now. The scoreboard and the trick's details (who led, what is winning) are
+looked at now and then, so on a phone they wait behind the trump card, one tap away, and the
+table gets their space. The table already shows most of the trick's details: the lead mark beside
+the leader's card, and the winning card lit.
 
 Every layout seats the players as the desktop client does. Each opponent has the desktop's
 direction from the table's centre for that number of players, and their name, their rack of
-cards and their played card lie along it. Each name panel keeps the desktop's distance from the
-wood. On a phone held upright, the side seats must fit beside the table, so the table is smaller
-than the screen is wide, and the played cards and the logo are drawn larger to stay readable.
-The "2 to 6 players" screen shows each table size.
+cards and their played card lie along it, every name the same distance from the centre. On a
+desktop or a tablet the names sit just outside the wood. On a phone they come in over its rim, so
+that the table can take the screen's whole width, or its whole height when the phone is turned;
+the racks and the played cards move in with them. The "2 to 6 players" screen shows each table
+size on each device.
 
-- **Upright** (a phone held normally). An app bar runs under the status bar, with the pause
-  button, the round, and the trump card. The trick panel shrinks to one line beneath it. The
-  opponents sit round the table in narrow upright badges: portrait, name, and taken/bid. Your hand is
-  at the bottom, above your own plaque, where a thumb reaches; the bid buttons sit just above the
-  hand. The scoreboard, the round history, the last trick and the menus rise as bottom sheets.
-- **Sideways** (a phone held sideways). Full screen, with no system bars. The desktop's corner
-  panels become two rails: the trick panel and your plaque on the left, the scoreboard and the
-  buttons on the right. The hand runs off the bottom edge, as in most card games on a phone.
-- **Upright with a rail or a band** (a foldable, a tablet held upright). The upright layout with
-  bigger cards. The trick panel and the scoreboard stay in view: in a rail beside the table when
-  the screen is nearly square, in a band above it when it is tall.
+## The three layouts
+
+- **Upright** (a phone held normally, a foldable opened, a tablet held upright). An app bar runs
+  under the status bar, with the pause button, the round and trick, and the trump card, which
+  opens the scoreboard. The table takes the whole width, with the opponents on its rim in narrow
+  upright badges: portrait, name and taken/bid. Your hand is at the bottom, above your own
+  plaque, where a thumb reaches, and the line above it says what to do; the bid buttons sit just
+  above the hand. Bigger screens get the same arrangement, larger. The scoreboard, round history,
+  last trick and menus rise as bottom sheets on a phone and open as dialogs on bigger screens.
+- **Sideways** (a phone held sideways). Full screen, with no system bars, and the table takes the
+  whole height. The opponents' plates are flat, so they take little of it. The round table leaves
+  the screen's four corners free, and they hold everything else: the pause button, a chip with
+  the round, the trick and the trump, your own plate, and the history and last trick buttons. The
+  line above your hand appears only when you have something to do. Tapping the chip slides the
+  scoreboard in from the side, leaving the table in view. The hand runs off the bottom edge, as in
+  most card games on a phone.
 - **Desktop** (a tablet held sideways). The desktop client's own table space, fitted to the window
-  as the desktop client fits it, with its corner panels and name plaques. The plaques are drawn a
-  little larger than the desktop's, and the corner buttons are touch-sized. Sheets are the
-  desktop's centred dialogs.
+  as the desktop client fits it, with its corner panels and name plaques: there the panels sit in
+  corners the round table cannot use, so they cost it nothing. The plaques are drawn a little
+  larger than the desktop's, and the corner buttons are touch-sized. Sheets are the desktop's
+  centred dialogs.
 
 ## Android patterns it uses
 
@@ -54,7 +68,8 @@ The "2 to 6 players" screen shows each table size.
 - **Edge to edge.** The app draws under the status bar and the gesture bar; sideways, the game
   hides them.
 - **Bottom sheets** on phones for the scoreboard, history, last trick, round end, settings and the
-  pause menu, with the actions at the bottom; **centred dialogs** on tablets.
+  pause menu, with the actions at the bottom; a **side sheet** for the scoreboard when the phone
+  is sideways; **centred dialogs** on bigger screens.
 - **Back opens the pause menu** during a game, so the Back gesture never throws a game away. There
   is no Quit: Back or Home leaves the app, and a game in progress waits on the main menu.
 - **Two taps to play a card**, so a stray touch never plays one: the first lifts it, the second
@@ -78,9 +93,9 @@ mock-up's CSS approximation, not the desktop client's projective ones. Wording c
 desktop client where it has the sentence.
 
 The online pieces (presence on the seats, the countdowns, the notices, the lobby) are the web
-client mock-up's, redrawn for a phone. The pieces neither client has (the badges, the app bar, the
-rails, the bottom sheets, the share sheet, the notification) are drawn in the desktop client's
-style. They are a proposal, not decisions.
+client mock-up's, redrawn for a phone. The pieces neither client has (the badges and plates, the
+app bar, the corner chip, the bottom and side sheets, the share sheet, the notification) are drawn
+in the desktop client's style. They are a proposal, not decisions.
 
 The QR code is a drawing of one: it does not encode the link.
 

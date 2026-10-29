@@ -161,10 +161,10 @@ function sizeClass(w, hgt)
 }
 
 const MODE_TEXT = {
-  compact: "Compact width: the phone layout. An app bar on top, the seats round the rim, your hand at the bottom where your thumb is. Scores, history and menus rise as bottom sheets.",
-  short: "Compact height: the phone held sideways goes full screen. The corner panels move into rails at the sides, and the hand runs off the bottom edge.",
-  tall: "Medium width, taller than wide: the phone's arrangement with bigger cards, and a rail for the trick panel and the scoreboard, which stay in view.",
-  desk: "Expanded width: the desktop client's own layout, with its corner panels and name plaques, touch-sized buttons, and its sheets as centred dialogs.",
+  compact: "Compact width: the phone held upright. The table takes the whole width and the players sit on its rim; your hand is at the bottom, where your thumb is. The scoreboard and the trick's details wait behind the trump card in the app bar.",
+  short: "Compact height: the phone held sideways goes full screen and the table takes the whole height. Only the round, the trump and what you must do stay on screen; tap the trump and the scoreboard slides in from the side.",
+  tall: "Medium width, taller than wide: the phone's layout, larger. The table still comes first, and the scoreboard waits behind the trump card.",
+  desk: "Expanded width: the desktop client's own layout. A tablet held sideways has room for the corner panels without shrinking the table.",
 };
 
 // ---------- the sample game: round 11 of 29, seven cards, trump the 7 of hearts ----------
@@ -283,7 +283,7 @@ function seatsFor({ taken, active = null, cards, bids = BIDS, replaced = [], awa
 // The wood's box in the desktop's table space: 1020 units across, the logo's rim at 107.5,
 // the racks on the rim at 452, the lead mark at 416.
 const BOX = 1020, BOX_C = 510, RIM_R = 452, LOGO_R = 107.5, LEAD_R = 416;
-const NATIVE = { plaque: [259, 118], badge: [64, 104], mine: [186, 58] };
+const NATIVE = { plaque: [259, 118], badge: [64, 104], plate: [128, 54], mine: [186, 58] };
 
 // src/table/TableSpace.h: the box the desktop client fits to its window, panels included.
 const FIT = { x: -172, y: -150, w: 1880, h: 1324 };
@@ -315,136 +315,154 @@ const DIRECTIONS = Object.fromEntries(Object.entries(CORNERS).map(([n, corners])
 // wood's rim at 510, whichever way they face.
 const SEAT_CLEARANCE = 533 / 510;
 
+// On a phone the seats come in over the wood, as far as this share of its radius, so that the
+// table can fill the screen's narrow side. Their racks and played cards move in with them.
+const SEAT_INSET = 0.62;
+
+// How far your played card reaches from the centre, as a share of the seats' circle.
+const CARD_REACH = 0.82;
+
+// The desktop's logo is half a played card's height, or a little more.
+const LOGO_SHARE = 0.42;
+
 // How far a box reaches from its centre in the direction a.
 const reach = (a, w, h) => Math.abs(Math.cos(a)) * w / 2 + Math.abs(Math.sin(a)) * h / 2;
 
 const place = (kind, x, y, scale) => ({ kind, x, y, scale, w: NATIVE[kind][0] * scale, h: NATIVE[kind][1] * scale });
 
-// The largest table whose seats, in the desktop's directions and at its clearance, fit between
-// x0 and x1 and below y0. centreMax(R) is the lowest a table of radius R may sit; no seat may
-// reach below seatMax.
-function seatRing({ x0, x1, y0, n, bw, bh, maxR, centreMax, seatMax })
+// The seats in the desktop's directions, each one's nearest edge on one circle round the table's
+// centre, that circle as large as the region allows. The wood is then drawn as large as fits,
+// from the desktop's clearance (seats outside it) to SEAT_INSET (seats over it). cardMax is the
+// lowest your played card may reach, seatMax the lowest any seat may, woodBelow the lowest the
+// wood may run (under your hand, if need be).
+function seatRing({ x0, x1, y0, n, bw, bh, woodTop, woodMaxR, woodBelow, cardMax, seatMax })
 {
   const cx = (x0 + x1) / 2, halfW = (x1 - x0) / 2;
   const dirs = DIRECTIONS[n];
-  const centre = R =>
+  const span = rIn =>
   {
-    let lo = y0 + R, hi = centreMax(R);
+    const least = rIn / SEAT_CLEARANCE;
+    if (least > woodMaxR)
+      return null;
+    let lo = woodTop + least, hi = Math.min(cardMax - CARD_REACH * rIn, woodBelow - least);
     for (const a of dirs)
     {
-      const d = SEAT_CLEARANCE * R + reach(a, bw, bh);
+      const d = rIn + reach(a, bw, bh);
       if (Math.abs(Math.cos(a)) * d + bw / 2 > halfW)
         return null;
       lo = Math.max(lo, y0 + bh / 2 - Math.sin(a) * d);
       hi = Math.min(hi, seatMax - bh / 2 - Math.sin(a) * d);
     }
-    return lo <= hi ? (lo + hi) / 2 : null;
+    return lo <= hi ? [lo, hi] : null;
   };
-  let small = 20, big = maxR;
-  if (centre(big) !== null)
-    small = big;
-  for (let i = 0; i < 40 && big - small > 0.25; i++)
+  let small = 30, big = 2000;
+  for (let i = 0; i < 50 && big - small > 0.25; i++)
   {
     const mid = (small + big) / 2;
-    if (centre(mid) !== null)
+    if (span(mid))
       small = mid;
     else
       big = mid;
   }
-  const R = small;
-  const cy = centre(R) ?? y0 + R;
+  const rIn = small;
+  const [lo, hi] = span(rIn) ?? [y0 + rIn, y0 + rIn];
+  const cy = (lo + hi) / 2;
+  const R = Math.max(rIn / SEAT_CLEARANCE, Math.min(rIn / SEAT_INSET, woodMaxR, cy - woodTop, woodBelow - cy));
   const seats = dirs.map(a =>
   {
-    const d = SEAT_CLEARANCE * R + reach(a, bw, bh);
+    const d = rIn + reach(a, bw, bh);
     return { x: cx + Math.cos(a) * d - bw / 2, y: cy + Math.sin(a) * d - bh / 2 };
   });
-  return { cx, cy, R, seats, angles: [Math.PI / 2, ...dirs] };
+  return { cx, cy, R, rIn, seats, angles: [Math.PI / 2, ...dirs] };
 }
 
-// A small table keeps its played cards readable: they grow towards the racks, and the logo with
-// them, as far as the lead mark at 416 allows.
-function trickScale(R, n, targetPx)
+// Where the racks stand, how large the played cards are and how large the logo, in the wood's
+// 1020 units. A rack keeps 30 units under its seat. The cards stop short of the lead mark and are
+// never taller than your hand's. The logo they touch stays at least LOGO_SHARE of their height,
+// near the desktop's proportion, so they gather round it instead of crowding into a cross.
+function trickScale(R, rIn, angles, n, capPx)
 {
   const s = 2 * R / BOX;
-  const logoK = clamp(56 / (193.5 * s), 1, 1.35);
+  const rackR = Math.min(RIM_R, rIn / s - 30);
+  const extent = Math.min(395, rackR - 45);
+  const turns = angles.map(a => ((a % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI)).sort((p, q) => p - q);
+  const gap = Math.min(...turns.map((a, i) => (i + 1 < turns.length ? turns[i + 1] : turns[0] + 2 * Math.PI) - a));
+  // Neighbouring cards a gap apart clear each other only if the logo is at least c times their height.
+  const c = Math.max(LOGO_SHARE, 0.689 / (2 * Math.sin(Math.min(gap, Math.PI) / 2)) - 0.5);
+  const logoMin = 22 / s;
   const base = n <= 4 ? 205.2 : 181.2;
-  const hgt = clamp(targetPx / s, base, 395 - LOGO_R * logoK);
-  return { logoK, boost: hgt / base };
+  const hgt = Math.min(extent - logoMin, extent / (1 + c), capPx / s);
+  const logo = clamp(extent - hgt, Math.max(logoMin, c * hgt), LOGO_R);
+  return { rackR, pipR: (logo + hgt + rackR - 9) / 2, logoK: logo / LOGO_R, boost: hgt / base };
 }
 
-// The phone held upright (compact), and medium screens taller than wide (tall): the table and
-// its seats above, your hand and your plaque at the bottom. Tall adds a rail or a band.
+// The phone held upright (compact), and medium screens taller than wide (tall): the table across
+// the whole width, the players on its rim, your hand and your plaque at the bottom.
 function layoutUpright(ctx, n)
 {
   const { w, h: hgt, top, bottom, mode } = ctx;
   const tall = mode === "tall";
-  const band = tall && hgt / w >= 1.35;
-  const railW = tall && !band ? Math.round(clamp(w * 0.29, 200, 260)) : 0;
-  const colW = w - railW;
-  const k = tall ? clamp(Math.min(colW / 412, hgt / 915), 1, 1.2) : 1;
-  // The scoreboard sets the band's height: a row per player, beside the trump.
-  const bandH = band ? Math.max(170, 214 + 21 * (n - 5)) : 0;
-  const headBottom = top + 56 + (tall ? 12 : 36) + (band ? bandH + 10 : 0);
+  const k = tall ? clamp(Math.min(w / 412, hgt / 915), 1, 1.25) : 1;
+  const barBottom = top + 56;
   const bw = NATIVE.badge[0] * k, bh = NATIVE.badge[1] * k;
-  const cw = Math.round(tall ? clamp(Math.min(colW * 0.18, hgt * 0.115), 92, 124) : clamp(w * 0.205, 70, 90));
+  const cw = Math.round(tall ? clamp(Math.min(w * 0.16, hgt * 0.115), 92, 124) : clamp(w * 0.205, 70, 90));
   const ch = cw * 726 / 500;
   const mine = place("mine", 0, 0, k);
   const mineY = hgt - bottom - mine.h - 10;
   const handTop = mineY + 8 - ch;
   const liftLegal = Math.round(ch * 0.1), liftSel = Math.round(ch * 0.24);
   const chipY = handTop - liftSel - 46;
-  const regionBottom = chipY + 18;
 
-  const ring = seatRing({ x0: 4, x1: colW - 4, y0: headBottom + 4, n, bw, bh, maxR: colW / 2 - 8,
-                          centreMax: R => regionBottom - R, seatMax: regionBottom });
+  const ring = seatRing({ x0: 4, x1: w - 4, y0: barBottom + 6, n, bw, bh, woodTop: barBottom + 2, woodMaxR: w / 2 - 4,
+                          woodBelow: chipY + 24, cardMax: chipY - 6, seatMax: chipY - 4 });
   const { cx, cy, R } = ring;
   const seats = [{ ...mine, x: cx - mine.w / 2, y: mineY }, ...ring.seats.map(p => place("badge", p.x, p.y, k))];
-  const bidW = Math.min(colW - 16, 470);
+  const bidW = Math.min(w - 16, 470);
   return {
-    mode, colW, railW, band, bandH,
+    mode,
     table: { cx, cy, R },
     seats,
     angles: ring.angles,
-    ...trickScale(R, n, tall ? 84 : 70),
-    hand: { cx, top: handTop, cw, ch, maxStep: cw * 0.6, maxSpan: colW - 44, arc: 0.9 * cw / 84, rot: 2, liftLegal, liftSel },
+    ...trickScale(R, ring.rIn, ring.angles, n, ch),
+    hand: { cx, top: handTop, cw, ch, maxStep: cw * 0.6, maxSpan: w - 44, arc: 0.9 * cw / 84, rot: 2, liftLegal, liftSel },
     chipY,
-    bid: { x: (colW - bidW) / 2, y: handTop - 12 - 156, w: bidW, scale: 1 },
+    bid: { x: (w - bidW) / 2, y: handTop - 12 - 156, w: bidW, scale: 1 },
   };
 }
 
-// The phone held sideways (compact height): full screen, rails at both sides.
+// The phone held sideways (compact height): full screen, the table across the whole height. The
+// round table leaves the four corners free, and they hold the few controls.
 function layoutSideways(ctx, n)
 {
   const { w, h: hgt, mode } = ctx;
-  const railW = Math.round(clamp(w * 0.2, 172, 230));
-  const k = 0.85;
-  const bw = NATIVE.badge[0] * k, bh = NATIVE.badge[1] * k;
-  const cw = Math.round(clamp(hgt * 0.165, 60, 76));
+  const [bw, bh] = NATIVE.plate;
+  const cw = Math.round(clamp(hgt * 0.2, 62, 92));
   const ch = cw * 726 / 500;
-  const handTop = hgt - ch * 0.74;
+  const handTop = hgt - ch * 0.64;
   const liftSel = Math.round(ch * 0.28);
-  // The hand may cover the table's near edge, as on the desktop, but never your played card.
-  const ring = seatRing({ x0: railW + 4, x1: w - railW - 4, y0: 4, n, bw, bh, maxR: (w - 2 * railW) / 2 - 8,
-                          centreMax: R => Math.min(handTop - 10 - 395 / 510 * R, hgt + 24 - R), seatMax: handTop - 4 });
+  // The hand may cover the wood's near edge, as on the desktop, but never your played card.
+  const ring = seatRing({ x0: 8, x1: w - 8, y0: 4, n, bw, bh, woodTop: 0, woodMaxR: hgt, woodBelow: hgt + 40,
+                          cardMax: handTop - 6, seatMax: handTop - 2 });
   const { cx, cy, R } = ring;
-  const mineScale = Math.min(1, (railW - 16) / 186);
-  const seats = [place("mine", 8, hgt - 8 - 58 * mineScale, mineScale), ...ring.seats.map(p => place("badge", p.x, p.y, k))];
-  const bidW = Math.min(2 * R - 24, 430);
+  const mineScale = 0.9;
+  const seats = [place("mine", 8, hgt - 8 - 58 * mineScale, mineScale), ...ring.seats.map(p => place("plate", p.x, p.y, 1))];
+  const bidW = clamp(2 * ring.rIn - 12, 220, 440);
   return {
-    mode, railW,
+    mode,
     table: { cx, cy, R },
     seats,
     angles: ring.angles,
-    ...trickScale(R, n, 62),
-    hand: { cx, top: handTop, cw, ch, maxStep: cw * 0.62, maxSpan: w - 2 * railW - 30, arc: 0.7, rot: 2.2,
+    ...trickScale(R, ring.rIn, ring.angles, n, ch * 1.1),
+    hand: { cx, top: handTop, cw, ch, maxStep: cw * 0.62, maxSpan: Math.min(w * 0.5, 2 * ring.rIn), arc: 0.7, rot: 2.2,
             liftLegal: Math.round(ch * 0.12), liftSel },
     chipY: handTop - liftSel - 44,
-    bid: { x: cx - bidW / 2, y: cy - 78, w: bidW, scale: 1 },
+    bid: { x: cx - bidW / 2, y: cy + 8, w: bidW, scale: 1, centred: true },
   };
 }
 
 // The tablet held sideways (expanded width): the desktop client's own table space, fitted to the
-// window uniformly and centred, as its TableView::fitTable() does.
+// window uniformly and centred, as its TableView::fitTable() does. A tablet has room for the
+// corner panels without shrinking the table.
 function layoutDesk(ctx, n)
 {
   const { w, h: hgt, top, mode } = ctx;
@@ -470,8 +488,7 @@ function layoutDesk(ctx, n)
     table: { cx, cy, R },
     seats,
     angles: [Math.PI / 2, ...DIRECTIONS[n]],
-    boost: 1,
-    logoK: 1,
+    rackR: RIM_R, pipR: LEAD_R, logoK: 1, boost: 1,
     hand: { cx, top: OY + 850 * S, cw: 154.9 * S, ch: 225 * S, maxStep: 84 * S, maxSpan: 720 * S, arc: 1.6 * S, rot: 1.9,
             liftLegal: Math.round(30 * S), liftSel: Math.round(46 * S) },
     chipY: OY + 850 * S - 46 * S - 50,
@@ -533,9 +550,9 @@ function medal(cls, style)
            h("div", null, ornament(false), h("div", { class: "letters" }, "Romanian", h("br"), "Whist"), ornament(true)));
 }
 
-function rack(angle, count)
+function rack(angle, count, radius)
 {
-  const x = BOX_C + Math.cos(angle) * RIM_R, y = BOX_C + Math.sin(angle) * RIM_R;
+  const x = BOX_C + Math.cos(angle) * radius, y = BOX_C + Math.sin(angle) * radius;
   const el = h("div", { class: "rack", style: `left:${x}px;top:${y}px;transform:rotate(${deg(angle) - 90}deg)` });
   const mid = (count - 1) / 2;
   for (let i = 0; i < count; i++)
@@ -556,7 +573,7 @@ function tableEl(L, t, angles)
   t.seats.forEach((seat, i) =>
   {
     if (i > 0 && seat.cards)
-      box.append(rack(angles[i], seat.cards));
+      box.append(rack(angles[i], seat.cards, L.rackR));
   });
   for (const played of t.trick ?? [])
   {
@@ -571,12 +588,12 @@ function tableEl(L, t, angles)
   if (t.lead !== null && t.lead !== undefined)
   {
     const a = angles[t.lead];
-    let r = LEAD_R;
+    let r = L.pipR;
     if (t.lead === 0)
     {
       // Yours sits between your card and your hand, as the desktop client puts it.
       const p = playedPlace(n, a, L);
-      r = Math.min(LEAD_R, (LOGO_R * L.logoK + p.h + (L.hand.top - cy) / s) / 2);
+      r = Math.min(L.pipR, (LOGO_R * L.logoK + p.h + (L.hand.top - cy) / s) / 2);
     }
     const x = BOX_C + Math.cos(a) * r, y = BOX_C + Math.sin(a) * r;
     box.append(h("div", { class: "leadpip", title: "Led this trick",
@@ -589,7 +606,7 @@ function pillEl(p, kind)
 {
   if (!p)
     return null;
-  const short = kind === "badge";
+  const short = kind === "badge" || kind === "plate";
   switch (p.kind)
   {
     case "tb":
@@ -792,8 +809,6 @@ function bubble(app, at, text)
 
 // ---------- the panels round the table ----------
 
-const joinRows = rows => rows.flatMap((row, i) => i ? [" · ", ...fresh(row)] : fresh(row));
-
 function scoreTable(rows, opts = {})
 {
   const head = h("tr", null, ["Player", "B", "T", "Pts", "Run"].map(text => h("th", null, text)));
@@ -834,7 +849,7 @@ function topBar(ctx, L, t, acts)
                 h("div", { class: "tb-title" },
                   h("div", { class: "t1" }, `Round ${r.index} of ${r.of}`),
                   h("div", { class: "t2" }, `${t.info.title} · ${r.cards} ${r.cards === 1 ? "card" : "cards"} · ${r.type}`)));
-  if (L.mode === "compact")
+  if (L.mode === "compact" || L.mode === "tall")
   {
     bar.append(h("button", { class: "trumpchip", type: "button", onclick: acts.scores, "aria-label": "Trump and scores" },
                  h("span", { class: "lbl" }, "Trump", h("b", null, t.trump ? cardLabel(t.trump) : "None")),
@@ -844,22 +859,41 @@ function topBar(ctx, L, t, acts)
   return bar;
 }
 
-function promptChip(L, t, ctx)
+function infoChip(t, onclick)
+{
+  const r = t.round;
+  return h("button", { class: "panel infochip", type: "button", onclick, "aria-label": "Scores, trump and this trick" },
+           h("span", { class: "lines" }, h("span", { class: "l1" }, `Round ${r.index} of ${r.of}`), h("span", { class: "l2" }, t.info.title)),
+           h("span", { class: "tr" }, h("span", { class: "lbl" }, "Trump"),
+             t.trump ? h("span", { class: "mini-card" }, cardImg(t.trump)) : h("span", { class: "l1" }, "None")));
+}
+
+// The line above your hand. Upright it always says what is happening; sideways it appears only
+// when you have something to do, since the table already shows whose turn it is.
+function promptChip(L, t)
 {
   const hint = t.hint;
-  const upright = L.mode === "compact" || L.mode === "tall";
-  const content = hint ?? (upright ? t.info.prompt : null);
+  const tone = hint ? "turn" : t.info.tone ?? "quiet";
+  let content = hint ?? (L.mode === "desk" ? null : t.info.prompt);
+  if (!hint && L.mode === "short" && !["turn", "wait", "stand"].includes(tone))
+    content = null;
   if (!content || t.bid)
     return null;
-  const tone = hint ? "turn" : t.info.tone ?? "quiet";
-  return h("div", { class: "panel promptchip " + tone, role: "status",
-                    style: `top:${L.chipY}px;left:${L.mode === "tall" ? L.colW / 2 : L.mode === "desk" || L.mode === "short" ? L.hand.cx : ctx.w / 2}px` },
-           fresh(content));
+  return h("div", { class: "panel promptchip " + tone, role: "status", style: `top:${L.chipY}px;left:${L.hand.cx}px` }, fresh(content));
 }
 
 function bidPanel(L, bid)
 {
+  const B = L.bid;
   const row = h("div", { class: "bidrow" });
+  if (B.centred)
+  {
+    // When the bids need two rows, split them evenly.
+    const count = bid.max + 1;
+    const fit = Math.max(1, Math.floor((B.w - 20 + 5) / 49));
+    const cols = Math.ceil(count / Math.ceil(count / fit));
+    row.style.cssText = `max-width:${cols * 49 - 5}px;margin:0 auto`;
+  }
   for (let v = 0; v <= bid.max; v++)
   {
     const off = v === bid.forbidden;
@@ -868,23 +902,18 @@ function bidPanel(L, bid)
                              "aria-label": off ? `${v}, not allowed` : `Bid ${v}`,
                              onclick: off ? null : () => bid.onBid(v) }, String(v)));
   }
-  const B = L.bid;
-  return h("div", { class: "panel bidpanel", role: "group", "aria-label": "Your bid",
-                    style: `left:${B.x}px;top:${B.y}px;width:${B.w}px;transform:scale(${B.scale});transform-origin:0 0` },
+  return h("div", { class: "panel bidpanel" + (B.centred ? " compact" : ""), role: "group", "aria-label": "Your bid",
+                    style: `left:${B.x}px;top:${B.y}px;width:${B.w}px;transform:${B.centred ? "translateY(-50%) " : ""}scale(${B.scale});transform-origin:0 0` },
            h("div", { class: "q" }, "How many tricks will you take?"), row, h("div", { class: "note" }, fresh(bid.note)));
 }
 
 function noticeEl(ctx, L, content)
 {
-  let x = ctx.w / 2, y = ctx.top + 8;
-  if (L.mode === "compact")
-    y = ctx.top + 56 + 6;
-  else if (L.mode === "tall")
-  {
-    x = L.colW / 2;
-    y = ctx.top + 56 + 12;
-  }
-  return h("div", { class: "panel notice", role: "status", style: `left:${x}px;top:${y}px;max-width:${(L.mode === "tall" ? L.colW : ctx.w) - 24}px` },
+  const upright = L.mode === "compact" || L.mode === "tall";
+  const y = upright ? ctx.top + 56 + 6 : ctx.top + 8;
+  // Sideways it stays clear of the corner controls.
+  const room = L.mode === "short" ? ctx.w - 2 * 190 : ctx.w - 24;
+  return h("div", { class: "panel notice", role: "status", style: `left:${ctx.w / 2}px;top:${y}px;max-width:${room}px` },
            icon(content.icon), h("span", null, content.text));
 }
 
@@ -921,25 +950,11 @@ function renderTable(ctx, t)
     app.append(roundBtn("history", "Round history", acts.history, `left:${mine.x - 62}px;top:${y}px;z-index:49`),
                roundBtn("last", "Last trick", acts.last, `left:${mine.x + mine.w + 14}px;top:${y}px;z-index:49`));
   }
-  if (!t.bare && L.mode === "compact")
-    app.append(h("div", { class: "trickline", style: `top:${ctx.top + 56 + 8}px` }, joinRows(t.info.rows ?? [])));
-  if (!t.bare && L.mode === "tall" && L.band)
-  {
-    app.append(h("div", { style: `position:absolute;left:12px;right:12px;top:${ctx.top + 56 + 12}px;height:${L.bandH}px;display:grid;grid-template-columns:minmax(0,0.85fr) minmax(0,1.15fr);gap:12px;z-index:20` },
-                 trickPanel(t, "rail", "position:relative;width:auto"), scoreboard(t, "rail wide", "position:relative;width:auto")));
-  }
-  else if (!t.bare && L.mode === "tall")
-  {
-    app.append(h("div", { style: `position:absolute;left:${L.colW + 2}px;top:${ctx.top + 56 + 12}px;width:${L.railW - 14}px;display:grid;gap:12px;z-index:20` },
-                 trickPanel(t, "rail", "position:relative;width:auto"), scoreboard(t, "rail", "position:relative;width:auto")));
-  }
   if (!t.bare && L.mode === "short")
   {
-    const railW = L.railW - 16;
-    app.append(h("div", { style: `position:absolute;left:8px;top:8px;width:${railW}px;z-index:20` }, trickPanel(t, "rail", "position:relative;width:auto")),
-               h("div", { style: `position:absolute;right:8px;top:8px;width:${railW}px;z-index:20` }, scoreboard(t, "rail", "position:relative;width:auto")),
-               h("div", { class: "railbtns", style: `right:8px;bottom:8px` },
-                 roundBtn(t.online ? "menu" : "pause", t.online ? "Menu" : "Pause", acts.menu),
+    app.append(roundBtn(t.online ? "menu" : "pause", t.online ? "Menu" : "Pause", acts.menu, "left:8px;top:8px"),
+               h("div", { style: "position:absolute;right:8px;top:8px;z-index:32" }, infoChip(t, acts.scores)),
+               h("div", { class: "railbtns", style: "right:8px;bottom:8px" },
                  roundBtn("history", "Round history", acts.history), roundBtn("last", "Last trick", acts.last)));
   }
   if (!t.bare && L.mode === "desk")
@@ -953,7 +968,7 @@ function renderTable(ctx, t)
                  h("button", { class: "panel tbtn", type: "button", onclick: acts.history }, icon("history"), "Round history"),
                  h("button", { class: "panel tbtn", type: "button", onclick: acts.last }, icon("last"), "Last trick")));
   }
-  const chip = promptChip(L, t, ctx);
+  const chip = promptChip(L, t);
   if (chip)
     app.append(chip);
   if (t.bid)
@@ -971,7 +986,8 @@ function renderTable(ctx, t)
 // A bottom sheet on a phone, the desktop client's centred sheet on anything bigger.
 function openSheet(ctx, spec)
 {
-  const bottom = ctx.mode === "compact" || ctx.mode === "short";
+  const side = ctx.mode === "short" && spec.peek;
+  const bottom = !side && (ctx.mode === "compact" || ctx.mode === "short");
   let layer = null;
   const close = () =>
   {
@@ -983,9 +999,15 @@ function openSheet(ctx, spec)
                  spec.title ? h("h2", null, spec.title) : null,
                  spec.meta ? h("div", { class: "meta" }, spec.meta) : null,
                  typeof spec.body === "function" ? spec.body(close) : spec.body,
-                 actions && !bottom ? h("div", { class: "actions" }, actions) : null);
+                 actions && !bottom && !side ? h("div", { class: "actions" }, actions) : null);
   let sheet;
-  if (bottom)
+  if (side)
+  {
+    sheet = h("div", { class: "panel sheet ssheet", role: "dialog", "aria-label": spec.label ?? spec.title,
+                       style: `width:${Math.min(420, Math.round(ctx.w * 0.46))}px` },
+              body, actions ? h("div", { class: "actions", style: "padding:10px 16px 12px;border-top:1px solid var(--line)" }, actions) : null);
+  }
+  else if (bottom)
   {
     sheet = h("div", { class: "panel sheet bsheet", role: "dialog", "aria-label": spec.label ?? spec.title,
                        style: `max-height:${ctx.h - ctx.top - 14}px` },
@@ -1037,19 +1059,25 @@ function historyTable()
 function openHistory(ctx)
 {
   openSheet(ctx, {
-    title: "Round history", meta: "Score per round, then taken/bid. Newest first.", width: 760,
+    title: "Round history", meta: "Score per round, then taken/bid. Newest first.", width: 760, peek: true,
     body: historyTable(),
     actions: close => [sbtn("Close", close, "primary")],
   });
 }
 
+function lastTrickBody()
+{
+  return h("div", { class: "lasttrick" }, LAST_TRICK.cards.map(([s, card, won]) => h("figure", { class: won ? "won" : null },
+    h("div", { class: "c" }, cardImg(card)), h("figcaption", null, s === 0 ? "You" : PEOPLE[s].name, won ? " ★" : ""))));
+}
+
+const lastTrickMeta = () => [`Trick ${LAST_TRICK.number} of 7 · Bogdan led `, suit("S"), " · Cyborg took it with the A", suit("S")];
+
 function openLastTrick(ctx)
 {
-  const figs = LAST_TRICK.cards.map(([s, card, won]) => h("figure", { class: won ? "won" : null },
-    h("div", { class: "c" }, cardImg(card)), h("figcaption", null, s === 0 ? "You" : PEOPLE[s].name, won ? " ★" : "")));
   openSheet(ctx, {
-    title: "Last trick", meta: [`Trick ${LAST_TRICK.number} of 7 · Bogdan led `, suit("S"), " · Cyborg took it with the A", suit("S")], width: 620,
-    body: h("div", { class: "lasttrick" }, figs),
+    title: "Last trick", meta: lastTrickMeta(), width: 620, peek: true,
+    body: lastTrickBody(),
     actions: close => [sbtn("Close", close, "primary")],
   });
 }
@@ -1060,10 +1088,11 @@ function scoresBody(t)
     h("div", { class: "grow" }, h("div", { class: "meta" }, fresh(t.score.tension)), h("div", { class: "score", style: "width:auto;padding:0;text-align:left" }, scoreTable(t.score.rows, { markYou: true }))),
     h("div", { class: "trumpbox" }, h("span", null, "Trump"), t.trump ? cardImg(t.trump) : h("b", null, "None")));
   const history = historyTable();
-  history.hidden = true;
+  const last = h("div", null, h("div", { class: "meta" }, lastTrickMeta()), lastTrickBody());
   const tabs = h("div", { class: "tabsbar", role: "tablist" });
-  const views = [card, history];
-  ["This round", "History"].forEach((label, i) =>
+  const views = [card, history, last];
+  views.forEach((view, j) => { view.hidden = j !== 0; });
+  ["Scores", "History", "Last trick"].forEach((label, i) =>
   {
     tabs.append(h("button", { class: i === 0 ? "on" : null, type: "button", role: "tab", onclick: e =>
     {
@@ -1071,14 +1100,16 @@ function scoresBody(t)
       views.forEach((view, j) => { view.hidden = j !== i; });
     } }, label));
   });
-  return h("div", null, tabs, h("div", { style: "margin-top:12px" }, views));
+  const trick = h("div", { class: "trickbox" }, h("b", null, t.info.title), (t.info.rows ?? []).map(row => h("div", null, fresh(row))),
+                  t.info.prompt ? h("div", { class: "p " + (t.info.tone ?? "") }, fresh(t.info.prompt)) : null);
+  return h("div", null, trick, tabs, h("div", { style: "margin-top:12px" }, views));
 }
 
 function openScores(ctx, t)
 {
   const r = t.round;
   openSheet(ctx, {
-    title: `Round ${r.index} of ${r.of}`, meta: `${r.cards} cards dealt · ${r.type} · ${t.info.title}`,
+    title: `Round ${r.index} of ${r.of}`, meta: `${r.cards} cards dealt · ${r.type}`, peek: true, width: 640,
     body: scoresBody(t),
     actions: close => [sbtn("Close", close, "primary")],
   });
@@ -1352,10 +1383,10 @@ function mountScores(ctx)
 {
   const t = trick3Base();
   renderTable(ctx, t);
-  if (ctx.mode === "compact" || ctx.mode === "short")
-    openScores(ctx, t);
-  else
+  if (ctx.mode === "desk")
     openHistory(ctx);
+  else
+    openScores(ctx, t);
 }
 
 function mountGameMenu(ctx)
@@ -1886,12 +1917,12 @@ const SCREENS = [
     tryText: "Tap a raised card twice, or swipe it up." },
   { id: "seating", tab: "2 to 6 players", mount: mountSeating, players: true,
     title: "Two to six players",
-    text: "The seats follow the desktop client's directions for each table size. Every name, its rack of cards and its played card lie on one line from the centre of the table, and every name sits the same distance from the wood. On a phone the table shrinks until the seats fit beside it, and the played cards grow to stay readable.",
+    text: "The seats follow the desktop client's directions for each table size, and every name, its rack of cards and its played card lie on one line from the centre. On a phone the players sit on the table's rim, so the table can take the screen's whole width, or its whole height when the phone is turned; their racks and played cards move in with them.",
     tryText: "Change the number of players, and the device." },
   { id: "scores", tab: "Scores", mount: mountScores,
     title: "Scores and the round history",
-    text: "A phone has no room for the scoreboard on the table, so it waits behind the trump card in the app bar and rises as a bottom sheet, with the round history on a second tab. On a tablet the scoreboard stays on the table, as on the desktop, and the history opens as the desktop client's sheet.",
-    tryText: "Switch to History. Tap outside the sheet to close it, then tap the trump card." },
+    text: "On a phone the table gets the space, and the scoreboard waits behind the trump card, one tap away. It rises as a sheet with this trick's details, the scores, the round history and the last trick. Held sideways, it slides in from the side and leaves the table in view. A tablet held sideways keeps the desktop's scoreboard on the table, since it fits there without shrinking anything.",
+    tryText: "Switch tabs, tap outside the sheet to close it, then tap the trump card to open it again." },
   { id: "round-over", tab: "End of a round", mount: mountRoundOver,
     title: "The end of a round",
     text: "The desktop client's round sheet. On a phone it rises from the bottom, so Continue sits under your thumb. It waits for you because “Wait for me after each round” is on.",

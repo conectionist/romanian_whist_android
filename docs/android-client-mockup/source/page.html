@@ -161,6 +161,7 @@ body
 {
   position: relative;
   overflow: hidden;
+  overflow: clip;
   background: radial-gradient(ellipse at 50% 42%, #3b2414 0%, #1c110a 58%, #0b0704 100%);
   font-family: var(--f-body);
   color: var(--cream);
@@ -170,6 +171,7 @@ body
 .glass *, .glass *::before, .glass *::after { box-sizing: border-box; }
 .glass button { font: inherit; color: inherit; }
 .app, .app-host, .overlay-host { position: absolute; inset: 0; }
+.app, .app-host { overflow: clip; }
 .overlay-host { z-index: 80; pointer-events: none; }
 .overlay-host .scrim, .overlay-host .sheet { pointer-events: auto; }
 
@@ -378,6 +380,16 @@ body
 }
 .seat .chipbadge svg { width: 17px; height: 17px; }
 .seat.badge .chipbadge { left: 39px; top: 40px; width: 24px; height: 24px; }
+
+/* sideways, the opponents' plates are flat, so they take little of the height */
+.seat.plate { width: 128px; height: 54px; display: flex; align-items: center; gap: 8px; padding: 4px 10px 4px 5px; }
+.seat.plate .portrait { width: 38px; height: 44px; border-radius: 6px; }
+.seat.plate .who { min-width: 0; display: grid; gap: 2px; }
+.seat.plate .name { font-size: 15px; line-height: 1.15; }
+.seat.plate.active .name::before { content: none; }
+.seat.plate .pill { padding: 0 8px; font-size: 13px; line-height: 17px; }
+.seat.plate .pill svg { width: 12px; height: 12px; }
+.seat.plate .chipbadge { left: 27px; top: 28px; width: 22px; height: 22px; }
 .seat.plaque .chipbadge { left: 70px; top: 82px; width: 30px; height: 30px; }
 .ring { position: absolute; overflow: visible; pointer-events: none; }
 .ring rect { fill: none; stroke-width: 3.5; stroke-linecap: round; }
@@ -486,15 +498,21 @@ body
 .trumpchip .lbl { font-size: 10.5px; font-weight: 700; letter-spacing: 0.16em; text-transform: uppercase; color: var(--muted); text-align: right; line-height: 1.25; }
 .trumpchip .lbl b { display: block; font-family: var(--f-head); font-weight: 400; letter-spacing: 0; text-transform: none; font-size: 15px; color: var(--cream); }
 .mini-card { width: 30px; height: 43.5px; border-radius: 3.5px; overflow: hidden; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.6); flex: none; }
-.trickline
+
+/* sideways: the round, the trick and the trump in one corner, opening the scoreboard */
+.infochip
 {
-  position: absolute; left: 12px; right: 12px;
-  text-align: center;
-  font-size: 14.5px; color: var(--muted);
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-  z-index: 20;
+  display: flex; align-items: center; gap: 10px;
+  padding: 6px 8px 6px 12px;
+  text-align: right;
+  cursor: pointer;
 }
-.trickline b { color: var(--cream); font-weight: 500; }
+.infochip .lines { display: grid; gap: 1px; }
+.infochip .l1 { font-family: var(--f-head); font-size: 15.5px; white-space: nowrap; }
+.infochip .l2 { font-size: 13px; color: var(--muted); white-space: nowrap; }
+.infochip .tr { display: grid; justify-items: center; gap: 2px; }
+.infochip .lbl { font-size: 9.5px; font-weight: 700; letter-spacing: 0.14em; margin-right: -0.14em; text-transform: uppercase; color: var(--muted); }
+.infochip .mini-card { width: 28px; height: 40.6px; }
 
 /* the line above your hand that says what to do */
 .promptchip
@@ -517,7 +535,11 @@ body
 /* bidding, the desktop client's BidStripItem */
 .bidpanel { position: absolute; z-index: 44; padding: 12px 12px 10px; text-align: center; }
 .bidpanel .q { font-family: var(--f-head); font-size: 18px; margin-bottom: 9px; }
-.bidrow { display: flex; gap: 5px; justify-content: center; }
+.bidrow { display: flex; flex-wrap: wrap; gap: 5px; justify-content: center; }
+.bidpanel.compact { padding: 9px 10px 8px; }
+.bidpanel.compact .q { font-size: 16px; margin-bottom: 6px; }
+.bidpanel.compact .bidbtn { flex: 1 0 44px; height: 44px; }
+.bidpanel.compact .note { font-size: 12.5px; margin-top: 6px; }
 .bidbtn
 {
   flex: 1 1 0; max-width: 52px; min-width: 0;
@@ -567,19 +589,6 @@ body
 .score .trumplabel { font-size: 17px; font-weight: 700; letter-spacing: 0.24em; margin-right: -0.24em; text-transform: uppercase; color: var(--muted); }
 .score .trump img { width: 122px; margin: 9px auto 2px; border-radius: 8px; display: block; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.55); }
 .score .none { font-family: var(--f-head); font-size: 18px; margin-top: 6px; }
-.score.rail .trump { display: flex; align-items: center; justify-content: center; gap: 12px; }
-.score.rail .trump img { width: 52px; margin: 0; border-radius: 5px; }
-.score.rail .trumplabel { font-size: 14px; }
-.score.wide { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 20px; align-content: start; text-align: left; }
-.score.wide > :not(.trump) { grid-column: 1; }
-.score.wide > .divider { display: none; }
-.score.wide > .trump { grid-column: 2; grid-row: 1 / span 4; align-self: center; display: grid; justify-items: center; gap: 8px; }
-.score.wide .trump img { width: 80px; }
-.trickinfo.rail { font-size: 14.5px; line-height: 1.45; padding: 9px 13px 10px; }
-.trickinfo.rail .title { font-size: 19px; }
-.score.rail { padding: 9px 10px 11px; }
-.score.rail .round { font-size: 19px; }
-.score.rail td { font-size: 14.5px; }
 
 /* the corner buttons, the desktop client's TableButtonItem */
 .tbtns { position: absolute; display: flex; gap: 14px; transform-origin: 0 100%; z-index: 20; }
@@ -614,11 +623,13 @@ body
   padding: 10px 18px 10px 14px;
   font-size: 15.5px; line-height: 1.3;
   z-index: 55;
-  animation: notice 0.45s ease-out both;
+  animation: notice 0.45s ease-out both, notice-out 0.4s ease-in 5s forwards;
 }
 .notice svg { width: 22px; height: 22px; color: var(--gold-bright); flex: none; }
 .notice b { font-weight: 500; color: var(--gold-bright); }
 @keyframes notice { from { opacity: 0; translate: 0 -10px; } to { opacity: 1; translate: 0 0; } }
+/* News, not a state: it gives the seats under it back after a few seconds. */
+@keyframes notice-out { to { opacity: 0; visibility: hidden; } }
 
 /* sheets: a bottom sheet on a phone, the desktop's centred sheet on a big screen */
 .scrim { position: absolute; inset: 0; background: var(--scrim); z-index: 70; animation: fade 0.25s ease-out both; }
@@ -635,6 +646,30 @@ body
   animation: rise 0.3s cubic-bezier(0.2, 0.8, 0.2, 1) both;
 }
 @keyframes rise { from { translate: 0 40%; opacity: 0.4; } to { translate: 0 0; opacity: 1; } }
+.ssheet
+{
+  position: absolute; top: 0; bottom: 0; right: 0;
+  display: flex; flex-direction: column;
+  border-radius: 18px 0 0 18px;
+  border-right: 0;
+  z-index: 71;
+  animation: slidein 0.28s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+@keyframes slidein { from { translate: 40% 0; opacity: 0.4; } to { translate: 0 0; opacity: 1; } }
+.ssheet .body { overflow-y: auto; overscroll-behavior: contain; padding: 16px 18px; }
+.ssheet .actions .sbtn { flex: 1 1 0; }
+.trickbox
+{
+  margin-top: 12px; padding: 9px 12px;
+  border: 1px solid var(--line); border-radius: 8px;
+  background: rgba(0, 0, 0, 0.2);
+  font-size: 15px; line-height: 1.45; color: var(--muted);
+}
+.trickbox > b { display: block; font-family: var(--f-head); font-weight: 400; font-size: 17px; color: var(--cream); }
+.trickbox div b { color: var(--cream); font-weight: 500; }
+.trickbox .p { margin-top: 4px; color: var(--cream); }
+.trickbox .p.turn { color: var(--gold-bright); }
+.trickbox .p.wait { color: var(--warn); }
 .bsheet .handle { flex: none; width: 36px; height: 4px; margin: 10px auto 2px; border-radius: 2px; background: rgba(241, 230, 204, 0.4); }
 .bsheet .body { overflow-y: auto; overscroll-behavior: contain; padding: 8px 18px 16px; }
 .dialog
@@ -1024,10 +1059,20 @@ body
   font-family: var(--f-head); font-size: 15px;
   cursor: pointer;
 }
+.realclose .x { display: none; }
+@media (orientation: landscape) and (max-height: 600px)
+{
+  .realview { flex-direction: row; }
+  .realbar { width: 40px; height: auto; flex-direction: column; justify-content: flex-start; padding: 8px 0; border-bottom: 0; border-right: 1px solid var(--panel-border); }
+  .realbar span { display: none; }
+  .realclose { width: 32px; padding: 0; }
+  .realclose .x { display: inline; }
+  .realclose .t { display: none; }
+}
 
 @media (prefers-reduced-motion: reduce)
 {
-  .notice, .bubble, .scrim, .bsheet, .dialog, .tcard.arrive { animation: none; }
+  .notice, .bubble, .scrim, .bsheet, .ssheet, .dialog, .tcard.arrive { animation: none; }
   .hcard, .hcard .face, .ring .left, .switch, .switch::after { transition: none; }
 }
 </style>
@@ -1071,6 +1116,6 @@ body
   </footer>
 </div>
 <div class="realview" id="realview" hidden>
-  <div class="realbar"><span id="realnote">This screen's size</span><button class="realclose" id="realclose" type="button">Close</button></div>
+  <div class="realbar"><span id="realnote">This screen's size</span><button class="realclose" id="realclose" type="button" aria-label="Close"><span class="x" aria-hidden="true">✕</span><span class="t">Close</span></button></div>
   <div class="glass" id="realglass"></div>
 </div>
