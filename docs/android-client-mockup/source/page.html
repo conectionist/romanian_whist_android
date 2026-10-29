@@ -189,6 +189,7 @@ body
 .statusbar .icons { display: flex; align-items: center; gap: 6px; }
 .statusbar svg { width: 16px; height: 16px; }
 .statusbar .hole { position: absolute; left: 50%; top: 50%; width: 12px; height: 12px; margin: -6px 0 0 -6px; border-radius: 50%; background: #050403; box-shadow: 0 0 0 1.5px #1b1510; }
+.cutout { position: absolute; left: 9px; top: 50%; width: 13px; height: 13px; margin-top: -6.5px; border-radius: 50%; background: #050403; box-shadow: 0 0 0 1.5px #1b1510; z-index: 95; pointer-events: none; }
 .gesturebar { position: absolute; left: 0; right: 0; bottom: 0; display: grid; place-items: center; pointer-events: none; z-index: 90; }
 .gesturebar span { width: 108px; height: 4px; border-radius: 2px; background: rgba(241, 230, 204, 0.62); }
 
@@ -286,6 +287,16 @@ body
 .tcard.winning .inner { box-shadow: 0 0 0 4px var(--gold-bright), 0 0 30px rgba(242, 211, 140, 0.6), 0 16px 24px rgba(0, 0, 0, 0.5); }
 .tcard.arrive { animation: arrive 0.42s cubic-bezier(0.25, 0.8, 0.3, 1) both; }
 @keyframes arrive { from { opacity: 0; translate: var(--from-x, 0) var(--from-y, 0); } to { opacity: 1; translate: 0 0; } }
+.tcard .winmark
+{
+  position: absolute; right: -16px; top: -16px;
+  width: 44px; height: 44px;
+  display: grid; place-items: center;
+  border-radius: 50%;
+  background: var(--gold-bright); color: var(--ink);
+  font-size: 30px; line-height: 1;
+  box-shadow: 0 0 0 3px rgba(18, 12, 7, 0.85), 0 4px 10px rgba(0, 0, 0, 0.5);
+}
 .leadpip
 {
   position: absolute; z-index: 4;
@@ -369,6 +380,20 @@ body
 .seat.mine .pill { padding: 0 9px; font-size: 13.5px; line-height: 18px; }
 
 /* presence, for online tables */
+.seat .turnmark
+{
+  position: absolute; left: 50%; top: -10px;
+  transform: translateX(-50%);
+  display: flex; align-items: center; gap: 3px;
+  height: 18px; padding: 0 8px;
+  border-radius: 99px;
+  background: var(--gold-bright);
+  box-shadow: 0 0 0 2px rgba(18, 12, 7, 0.85);
+}
+.seat .turnmark i { width: 4px; height: 4px; border-radius: 50%; background: var(--ink); animation: think 1.2s ease-in-out infinite; }
+.seat .turnmark i:nth-child(2) { animation-delay: 0.2s; }
+.seat .turnmark i:nth-child(3) { animation-delay: 0.4s; }
+@keyframes think { 0%, 60%, 100% { opacity: 0.35; } 30% { opacity: 1; } }
 .seat .chipbadge
 {
   position: absolute;
@@ -461,6 +486,9 @@ body
 }
 .hcard.legal:focus-visible .face { box-shadow: 0 0 0 2.5px var(--gold-bright), 0 10px 18px rgba(0, 0, 0, 0.5); }
 .hcard.illegal .face { filter: brightness(0.5) saturate(0.55); }
+.hcard.illegal { cursor: not-allowed; }
+.hcard.refuse .face { animation: refuse 0.36s ease-in-out; }
+@keyframes refuse { 20% { translate: -6px 0; } 40% { translate: 6px 0; } 60% { translate: -4px 0; } 80% { translate: 3px 0; } }
 .hcard.flying { transition: transform 0.46s cubic-bezier(0.3, 0.7, 0.2, 1); z-index: 46; }
 .hcard.flying .face { transform: none; box-shadow: 0 6px 14px rgba(0, 0, 0, 0.45); }
 
@@ -535,7 +563,7 @@ body
 /* bidding, the desktop client's BidStripItem */
 .bidpanel { position: absolute; z-index: 44; padding: 12px 12px 10px; text-align: center; }
 .bidpanel .q { font-family: var(--f-head); font-size: 18px; margin-bottom: 9px; }
-.bidrow { display: flex; flex-wrap: wrap; gap: 5px; justify-content: center; }
+.bidrow { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
 .bidpanel.compact { padding: 9px 10px 8px; }
 .bidpanel.compact .q { font-size: 16px; margin-bottom: 6px; }
 .bidpanel.compact .bidbtn { flex: 1 0 44px; height: 44px; }
@@ -723,6 +751,86 @@ body
 .sbtn svg { width: 20px; height: 20px; color: var(--gold-bright); }
 .sbtn.big { min-height: 56px; font-size: 20px !important; }
 
+/* radio buttons and checkboxes, for choices that take effect with the form's button */
+.radios { display: flex; flex-wrap: wrap; gap: 0 22px; }
+.radios.stack { flex-direction: column; }
+.radio, .checkrow
+{
+  display: inline-flex; align-items: center; gap: 12px;
+  min-height: 48px; padding: 0 2px;
+  border: 0; background: none;
+  font-size: 17px; text-align: left; line-height: 1.3;
+  cursor: pointer;
+}
+.checkrow { display: flex; width: 100%; gap: 14px; }
+.checkrow .grow { flex: 1; min-width: 0; }
+.checkrow small { display: block; color: var(--muted); font-size: 14px; }
+.dot-radio, .box
+{
+  width: 22px; height: 22px; flex: none;
+  border: 2px solid var(--btn-border); border-radius: 50%;
+  display: grid; place-items: center;
+}
+.box { border-radius: 5px; }
+.radio.on .dot-radio { border-color: var(--gold-bright); }
+.radio.on .dot-radio::after { content: ""; width: 10px; height: 10px; border-radius: 50%; background: var(--gold-bright); }
+.checkrow.on .box { background: var(--btn-top); border-color: var(--gold-bright); }
+.checkrow.on .box::after { content: ""; width: 6px; height: 11px; margin-top: -3px; border-right: 2.5px solid var(--gold-bright); border-bottom: 2.5px solid var(--gold-bright); transform: rotate(45deg); }
+.radio:focus-visible, .checkrow:focus-visible, .opp:focus-visible { outline: 2px solid var(--gold-bright); outline-offset: 2px; border-radius: 6px; }
+
+/* brief news about something you did; on the table it sits where the line above your hand does */
+.snackbar
+{
+  position: absolute; left: 50%;
+  transform: translateX(-50%);
+  display: flex; align-items: center; gap: 14px;
+  max-width: calc(100% - 24px);
+  padding: 8px 8px 8px 18px;
+  font-size: 16px;
+  z-index: 75;
+  pointer-events: auto;
+  overflow: hidden;
+  animation: notice 0.3s ease-out both;
+}
+.snackbar button
+{
+  min-height: 40px; padding: 0 14px;
+  border: 0; border-radius: 99px; background: rgba(242, 211, 140, 0.12);
+  color: var(--gold-bright); font-family: var(--f-head); font-size: 16px;
+  cursor: pointer;
+}
+.snackbar.ontable { z-index: 46; white-space: nowrap; }
+.snackbar .timebar { position: absolute; left: 0; bottom: 0; height: 3px; width: 100%; background: var(--gold-bright); transform-origin: 0 50%; animation: timebar 4s linear both; }
+@keyframes timebar { to { transform: scaleX(0); } }
+
+/* a condition that lasts until it is over */
+.banner
+{
+  position: absolute;
+  transform: translateX(-50%);
+  display: flex; align-items: center; gap: 12px;
+  padding: 8px 8px 8px 14px;
+  border-color: var(--warn);
+  font-size: 15px; line-height: 1.35;
+  z-index: 56;
+}
+.banner > svg { width: 22px; height: 22px; color: var(--warn); flex: none; }
+.banner .grow { flex: 1; min-width: 0; }
+.banner b { color: var(--warn); font-weight: 500; }
+.banner button
+{
+  flex: none; min-height: 48px; padding: 0 14px;
+  border: 1px solid var(--btn-border); border-radius: 8px; background: none;
+  font-family: var(--f-head); font-size: 16px; cursor: pointer;
+}
+
+/* asking for notifications where they start to matter */
+.optin { display: flex; align-items: center; gap: 12px; padding: 12px 12px 12px 14px; font-size: 14.5px; color: var(--muted); line-height: 1.35; }
+.optin > svg { width: 24px; height: 24px; color: var(--gold-bright); flex: none; }
+.optin .grow { flex: 1; min-width: 0; }
+.optin b { display: block; color: var(--cream); font-weight: 500; font-size: 16px; }
+.optin .sbtn { flex: none; }
+
 /* lists: the game menu, the lobby's seats */
 .list { display: grid; margin: 10px -6px 0; }
 .li
@@ -776,7 +884,7 @@ body
 .seg button
 {
   flex: 1 1 auto;
-  min-height: 44px; min-width: 52px; padding: 0 16px;
+  min-height: 48px; min-width: 52px; padding: 0 16px;
   border: 0; background: none;
   display: inline-flex; align-items: center; justify-content: center; gap: 6px;
   font-family: var(--f-head) !important; font-size: 16.5px !important;
@@ -824,10 +932,17 @@ body
 }
 .slider .ends { display: flex; justify-content: space-between; color: var(--muted); font-size: 14px; }
 .stepper { display: inline-flex; align-items: center; gap: 4px; border: 1px solid var(--btn-border); border-radius: 99px; padding: 2px; }
-.stepper button { width: 42px; height: 42px; border-radius: 50%; border: 0; background: none; display: grid; place-items: center; cursor: pointer; }
+.stepper button { width: 48px; height: 48px; border-radius: 50%; border: 0; background: none; display: grid; place-items: center; cursor: pointer; }
 .stepper button svg { width: 20px; height: 20px; color: var(--gold); }
 .stepper b { min-width: 28px; text-align: center; font-family: var(--f-head); font-weight: 400; font-size: 20px; }
-.opp { display: flex; align-items: center; gap: 12px; padding: 6px 0; }
+.opp
+{
+  display: flex; align-items: center; gap: 12px;
+  width: 100%; min-height: 60px; padding: 6px 0;
+  border: 0; border-bottom: 1px solid rgba(201, 164, 92, 0.12); background: none;
+  text-align: left; cursor: pointer;
+}
+.opp .chev { width: 18px; height: 18px; color: var(--muted); flex: none; }
 .opp .portrait { width: 44px; height: 50px; }
 .opp .grow { flex: 1; min-width: 0; }
 .opp .nm { font-family: var(--f-head); font-size: 18px; }
@@ -886,6 +1001,8 @@ body
   cursor: pointer;
 }
 .menubtn svg { width: 24px; height: 24px; color: var(--gold); flex: none; }
+.menubtn.primary { background: linear-gradient(180deg, var(--btn-top), var(--btn-bottom)); border-color: var(--gold); }
+.menubtn.primary svg { color: var(--gold-bright); }
 .menubtn small { margin-left: auto; font-family: var(--f-body); font-size: 14px; color: var(--muted); }
 .resume
 {
@@ -907,7 +1024,7 @@ body
 .menufoot button
 {
   display: inline-flex; align-items: center; gap: 7px;
-  min-height: 44px; padding: 0 12px;
+  min-height: 48px; padding: 0 12px;
   border: 0; border-radius: 99px; background: none;
   color: var(--muted); font-size: 15px;
   cursor: pointer;
@@ -936,7 +1053,7 @@ body
 .seatrow .smallbtn
 {
   display: inline-flex; align-items: center; gap: 6px;
-  min-height: 40px; padding: 0 12px;
+  min-height: 48px; padding: 0 12px;
   border-radius: 8px; border: 1px solid var(--btn-border);
   background: linear-gradient(180deg, var(--btn-top), var(--btn-bottom));
   font-size: 15px; white-space: nowrap; cursor: pointer;
@@ -962,6 +1079,12 @@ body
   font-family: var(--f-head); font-size: 30px; color: var(--gold-bright);
 }
 .found { display: flex; align-items: center; gap: 10px; color: var(--good); font-size: 15.5px; line-height: 1.35; }
+.found.looking { color: var(--muted); }
+.found.bad { color: var(--bad); align-items: flex-start; }
+.found.bad svg { margin-top: 1px; }
+.spinner { width: 18px; height: 18px; flex: none; border-radius: 50%; border: 2.5px solid rgba(242, 211, 140, 0.25); border-top-color: var(--gold-bright); animation: spin 0.9s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.codeboxes.bad span { border-color: var(--bad); }
 .found svg { width: 20px; height: 20px; flex: none; }
 .or { display: flex; align-items: center; gap: 12px; color: var(--muted); font-size: 14px; }
 .or::before, .or::after { content: ""; flex: 1; height: 1px; background: var(--line); }
@@ -982,7 +1105,7 @@ body
 .hist td .sub { font-size: 11.5px; }
 .hist td:first-child { color: var(--muted); }
 .tabsbar { display: flex; gap: 4px; margin-top: 12px; border-bottom: 1px solid var(--line); }
-.tabsbar button { flex: 1; min-height: 44px; border: 0; background: none; font-family: var(--f-head) !important; font-size: 17px !important; color: var(--muted) !important; border-bottom: 2.5px solid transparent; cursor: pointer; }
+.tabsbar button { flex: 1; min-height: 48px; border: 0; background: none; font-family: var(--f-head) !important; font-size: 17px !important; color: var(--muted) !important; border-bottom: 2.5px solid transparent; cursor: pointer; }
 .tabsbar button.on { color: var(--gold-bright) !important; border-bottom-color: var(--gold-bright); }
 .scorecard { display: flex; gap: 14px; align-items: flex-start; margin-top: 4px; }
 .scorecard .grow { flex: 1; min-width: 0; }
@@ -1072,7 +1195,9 @@ body
 
 @media (prefers-reduced-motion: reduce)
 {
-  .notice, .bubble, .scrim, .bsheet, .ssheet, .dialog, .tcard.arrive { animation: none; }
+  .notice, .bubble, .scrim, .bsheet, .ssheet, .dialog, .tcard.arrive, .snackbar, .hcard.refuse .face, .seat .turnmark i, .spinner { animation: none; }
+  .notice { animation: notice-out 0.01s linear 5s forwards; }
+  .snackbar .timebar { animation: timebar 4s linear both; }
   .hcard, .hcard .face, .ring .left, .switch, .switch::after { transition: none; }
 }
 </style>
@@ -1091,6 +1216,10 @@ body
     </div>
     <button class="realsize" id="realsize" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>Open at this screen's size</button>
     <nav class="tabs" id="tabs" aria-label="Screens"></nav>
+    <div class="chooser" id="variants-row" hidden>
+      <span class="label-row" id="variants-label">State</span>
+      <div class="devices" id="variants" role="radiogroup" aria-labelledby="variants-label"></div>
+    </div>
     <div class="chooser" id="players-row" hidden>
       <span class="label-row" id="players-label">Players at the table</span>
       <div class="devices" id="players" role="radiogroup" aria-labelledby="players-label"></div>

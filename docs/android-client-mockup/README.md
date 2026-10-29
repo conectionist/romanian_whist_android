@@ -72,6 +72,7 @@ size on each device.
   is sideways; **centred dialogs** on bigger screens.
 - **Back opens the pause menu** during a game, so the Back gesture never throws a game away. There
   is no Quit: Back or Home leaves the app, and a game in progress waits on the main menu.
+- **App shortcuts.** Long-pressing the app's icon offers Resume, New Game and Join a table.
 - **Two taps to play a card**, so a stray touch never plays one: the first lifts it, the second
   plays it. A flick upwards plays it at once. A setting allows one tap.
 - **Switches and segmented buttons** where the desktop has check boxes and radio buttons, and a
@@ -82,6 +83,54 @@ size on each device.
 - **Notifications** for your turn at an online table while the app is in the background, with the
   time left and an action to open the table.
 - **Vibration** when your turn comes, and keeping the screen on during a game, both settings.
+
+## States and feedback
+
+Each screen shows what is happening and answers every touch:
+
+- **Joining** has four designed states, chosen with the State buttons: the table found; being
+  looked up (the button waits and says so); a wrong code, where scanning the QR code becomes the
+  main way in; and a full table, where a game of your own becomes the main action.
+- **The main menu** on first launch has no game to resume, and New Game is its filled button.
+- **A bid** shows at once and can be taken back for four seconds before it goes to the table.
+- **A card you can't play** shakes, and the line above your hand says why.
+- **Losing your connection** at an online table brings a banner that stays until it is over:
+  your seat is kept for 30 seconds, with the time left and a Try now button. Upright it runs under
+  the app bar; sideways it sits over the spot your card will go, so no player is hidden.
+- **Other players' connections** (dropping, being replaced, coming back) appear as notices that
+  fade after five seconds, while the seat itself keeps the lasting state: away, with a countdown,
+  or a computer player's badge.
+- **Copy** confirms with a snackbar. **Turn notifications** are asked for in the lobby, after a
+  line saying what they are for, so Android's permission prompt never arrives unexplained.
+
+## Accessibility
+
+- Touch targets are at least 48 dp, with at least 8 dp between the bid buttons.
+- Nothing relies on colour alone: the winning card has a star as well as its light, the player
+  whose turn it is has a marker over their name, and a forbidden bid is struck through.
+- Every seat has a label for TalkBack: name, taken/bid, and whether they are playing, away or
+  replaced.
+- Every gesture has a tap: a card swiped up can also be tapped twice, and a sheet dragged down
+  can also be closed with Back or a tap outside.
+- Reduced motion turns the flights, sweeps, shakes and slides into instant changes.
+- Not yet: the text on the table does not grow with Android's font size. The proposal is that the
+  names and taken/bid grow with it up to 1.5 times, the table shrinking to make room, and that the
+  scoreboard sheet, which reflows at any size, carries the rest.
+
+## Self-review
+
+Scored with the review checklist of the Android UX skill used for this pass, before and after it.
+
+| Dimension | Before | After | Reason |
+|---|---|---|---|
+| Task focus | 7 | 8 | Bidding and playing at thumb height, one or two taps; a slipped bid can be undone |
+| Navigation | 7 | 8 | Back opens the pause menu; notifications and links open the table; launcher shortcuts for Resume, New Game and Join |
+| Layout and adaptivity | 7 | 8 | Table first in every size class; system bars and the sideways camera cutout kept clear |
+| Visual hierarchy | 6 | 8 | One filled button per screen; information sheets close with a quiet button |
+| Components | 5 | 8 | Checkboxes where the form applies on its button, switches only where settings apply at once, radio buttons for rarely changed choices, banners for lasting conditions, snackbars for brief news |
+| States and feedback | 4 | 7 | Joining, first launch, offline and refused moves designed; server errors and an empty history before the first round are not |
+| Accessibility | 5 | 6 | Targets, non-colour signals and labels done; the table's text does not follow the system font size yet |
+| Motion | 8 | 8 | Each movement says where a card went; reduced motion respected |
 
 ## What it follows
 

@@ -582,7 +582,10 @@ function tableEl(L, t, angles)
     const el = h("div", { class: "tcard" + (played.winning ? " winning" : "") + (played.arrive ? " arrive" : ""),
                           style: `left:${p.x}px;top:${p.y}px;width:${p.w}px;height:${p.h}px;transform:rotate(${p.rot}deg);` +
                                  `--from-x:${Math.cos(a) * 170}px;--from-y:${Math.sin(a) * 170}px` },
-                 h("div", { class: "inner" }, cardImg(played.card)));
+                 h("div", { class: "inner" }, cardImg(played.card)),
+                 played.winning ? h("span", { class: "winmark", "aria-hidden": "true" }, "★") : null);
+    if (played.winning)
+      el.setAttribute("aria-label", `${cardName(played.card)}, winning`);
     box.append(el);
   }
   if (t.lead !== null && t.lead !== undefined)
@@ -669,6 +672,23 @@ function countdown(left, outOf)
   return timer;
 }
 
+function seatLabel(seat)
+{
+  const p = seat.pill;
+  const parts = [seat.person.name];
+  if (p?.kind === "tb")
+    parts.push(`taken ${p.taken}, bid ${p.bid}`);
+  else if (p?.kind === "nobid")
+    parts.push("no bid yet");
+  if (seat.active)
+    parts.push("playing now");
+  if (seat.away)
+    parts.push("away");
+  if (seat.replaced)
+    parts.push("a computer player is playing for them");
+  return parts.join(", ");
+}
+
 function seatEl(seat, at)
 {
   const cls = ["panel", "seat", at.kind];
@@ -696,7 +716,9 @@ function seatEl(seat, at)
     el.append(h("span", { class: "chipbadge", title: "A computer player has this seat" }, icon("chip")));
   if (seat.countdown)
     el.append(...seat.countdown.make(at.kind));
-  el.setAttribute("aria-label", seat.person.name);
+  else if (seat.active && (at.kind === "badge" || at.kind === "plate"))
+    el.append(h("span", { class: "turnmark", "aria-hidden": "true" }, h("i"), h("i"), h("i")));
+  el.setAttribute("aria-label", seatLabel(seat));
   return el;
 }
 
@@ -717,7 +739,7 @@ function handEls(L, t)
 }
 
 // A first tap lifts a card and a second plays it; a flick upwards plays it at once.
-function wireHand(cards, { onSelect, onPlay })
+function wireHand(cards, { onSelect, onPlay, onRefuse })
 {
   let selected = null;
   const select = el =>
@@ -729,6 +751,17 @@ function wireHand(cards, { onSelect, onPlay })
   };
   for (const el of cards)
   {
+    if (el.classList.contains("illegal"))
+    {
+      el.addEventListener("click", () =>
+      {
+        el.classList.remove("refuse");
+        void el.offsetWidth;
+        el.classList.add("refuse");
+        onRefuse?.(el.dataset.card);
+      });
+      continue;
+    }
     if (!el.classList.contains("legal"))
       continue;
     let startY = null;
@@ -917,6 +950,19 @@ function noticeEl(ctx, L, content)
            icon(content.icon), h("span", null, content.text));
 }
 
+// A condition that lasts, such as being offline, stays on screen until it is over. Upright it
+// runs under the app bar; sideways, where the top holds players, it takes the place of the line
+// above your hand, over the spot your card will go.
+function bannerEl(ctx, L, { icon: name, text, action })
+{
+  const upright = L.mode === "compact" || L.mode === "tall";
+  const place = upright ? `left:${ctx.w / 2}px;top:${ctx.top + 56 + 6}px;width:${ctx.w - 16}px`
+                        : `left:${L.hand.cx}px;bottom:${ctx.h - L.hand.top + 2}px;width:${Math.min(ctx.w - 2 * 190, 440)}px`;
+  return h("div", { class: "panel banner", role: "status", style: place },
+           icon(name), h("span", { class: "grow" }, text),
+           action ? h("button", { type: "button", onclick: action.onclick }, action.label) : null);
+}
+
 // One table screen, in the layout this window's size calls for.
 function renderTable(ctx, t)
 {
@@ -968,9 +1014,11 @@ function renderTable(ctx, t)
                  h("button", { class: "panel tbtn", type: "button", onclick: acts.history }, icon("history"), "Round history"),
                  h("button", { class: "panel tbtn", type: "button", onclick: acts.last }, icon("last"), "Last trick")));
   }
-  const chip = promptChip(L, t);
+  const chip = t.banner && L.mode === "short" ? null : promptChip(L, t);
   if (chip)
     app.append(chip);
+  if (t.banner)
+    app.append(bannerEl(ctx, L, t.banner));
   if (t.bid)
     app.append(bidPanel(L, t.bid));
   if (t.notice)
@@ -1061,7 +1109,7 @@ function openHistory(ctx)
   openSheet(ctx, {
     title: "Round history", meta: "Score per round, then taken/bid. Newest first.", width: 760, peek: true,
     body: historyTable(),
-    actions: close => [sbtn("Close", close, "primary")],
+    actions: close => [sbtn("Close", close)],
   });
 }
 
@@ -1078,7 +1126,7 @@ function openLastTrick(ctx)
   openSheet(ctx, {
     title: "Last trick", meta: lastTrickMeta(), width: 620, peek: true,
     body: lastTrickBody(),
-    actions: close => [sbtn("Close", close, "primary")],
+    actions: close => [sbtn("Close", close)],
   });
 }
 
@@ -1111,7 +1159,7 @@ function openScores(ctx, t)
   openSheet(ctx, {
     title: `Round ${r.index} of ${r.of}`, meta: `${r.cards} cards dealt · ${r.type}`, peek: true, width: 640,
     body: scoresBody(t),
-    actions: close => [sbtn("Close", close, "primary")],
+    actions: close => [sbtn("Close", close)],
   });
 }
 
@@ -1154,6 +1202,34 @@ function slider(label, names, at, ends)
            h("div", { class: "ends" }, h("span", null, ends[0]), h("span", null, ends[1])));
 }
 
+// One of a few choices, rarely changed: radio buttons, as the desktop has them.
+function radios(labels, on, name, stack)
+{
+  const group = h("div", { class: "radios" + (stack ? " stack" : ""), role: "radiogroup", "aria-label": name });
+  labels.forEach((label, i) => group.append(h("button", { class: "radio" + (i === on ? " on" : ""), type: "button", role: "radio",
+                                                          "aria-checked": i === on ? "true" : "false", onclick: e =>
+  {
+    [...group.children].forEach(btn =>
+    {
+      btn.classList.toggle("on", btn === e.currentTarget);
+      btn.setAttribute("aria-checked", btn === e.currentTarget ? "true" : "false");
+    });
+  } }, h("span", { class: "dot-radio", "aria-hidden": "true" }), h("span", null, label))));
+  return group;
+}
+
+// An option that takes effect with the form's button, not at once: a checkbox, not a switch.
+function checkRow(label, sub, on)
+{
+  const row = h("button", { class: "checkrow" + (on ? " on" : ""), type: "button", role: "checkbox", "aria-checked": on ? "true" : "false", onclick: () =>
+  {
+    const now = !row.classList.contains("on");
+    row.classList.toggle("on", now);
+    row.setAttribute("aria-checked", now ? "true" : "false");
+  } }, h("span", { class: "box", "aria-hidden": "true" }), h("span", { class: "grow" }, label, sub ? h("small", null, sub) : null));
+  return row;
+}
+
 function seg(labels, on, cls)
 {
   const el = h("div", { class: "seg" + (cls ? " " + cls : ""), role: "radiogroup" });
@@ -1179,8 +1255,8 @@ function settingsBody()
     slider("Card animations", ANIMATION_SPEEDS, 2, ["Off", "Slow"]),
     switchRow("Wait for me after each round", null, true),
     h("div", { class: "section-label" }, "On this phone"),
-    h("div", { class: "frow" }, h("span", { class: "grow" }, "Play a card with"), seg(["Two taps", "One tap"], 0)),
-    h("div", { class: "hintline", style: "margin-top:-6px" }, "Swiping a card up plays it either way."),
+    h("div", null, h("div", null, "Play a card with"), radios(["Two taps", "One tap"], 0, "Play a card with"),
+      h("div", { class: "hintline" }, "Swiping a card up plays it either way.")),
     switchRow("Vibrate when it's my turn", null, true),
     switchRow("Keep the screen on during a game", null, true),
     switchRow("Notify me when it's my turn", "Online tables, while the app is in the background", true),
@@ -1210,7 +1286,7 @@ function openRules(ctx)
       h("p", null, "Follow suit if you can. If you can't, you must play a trump if you have one."),
       h("h3", null, "Scoring"),
       h("p", null, "An exact bid scores 5 + bid. A miss loses the difference. Five exact bids in a row earn +10, five misses cost 10; 1-card rounds neither add to a run nor break one.")),
-    actions: close => [sbtn("Close", close, "primary")],
+    actions: close => [sbtn("Close", close)],
   });
 }
 
@@ -1270,21 +1346,25 @@ function mountPlay(ctx, opts = {})
   const n = base.seats.length;
   let view = null;
 
+  // The line above the hand answers what you just touched.
+  const say = (text, tone) =>
+  {
+    const chip = view.app.querySelector(".promptchip");
+    const line = promptChip(view.L, { ...base, hint: text });
+    line.classList.remove("turn");
+    line.classList.add(tone);
+    if (chip)
+      chip.replaceWith(line);
+    else
+      view.app.append(line);
+  };
+
   const playing = () =>
   {
     view = renderTable(ctx, base);
     wireHand(view.cards, {
-      onSelect: card =>
-      {
-        base.hint = null;
-        const chip = view.app.querySelector(".promptchip");
-        const text = ["Tap the ", cardLabel(card), " again, or swipe it up, to play it."];
-        if (chip)
-          chip.replaceChildren(...text.flat());
-        else
-          view.app.append(promptChip(view.L, { ...base, hint: text }, ctx));
-        opts.onSelect?.();
-      },
+      onSelect: card => say(["Tap the ", cardLabel(card), " again, or swipe it up, to play it."], "turn"),
+      onRefuse: card => say(["You must follow ", suit("D"), ": the ", cardLabel(card), " stays in your hand."], "wait"),
       onPlay: el =>
       {
         stopLive();
@@ -1371,10 +1451,20 @@ function mountBidding(ctx)
           note: ["You bid last. ", b("2"), " would make the bids add up to 7, and somebody has to be wrong."] }
       : null,
   });
+  // The bid shows at once, and goes to the table when the four seconds are up; Undo takes it back.
   const placeBid = v =>
   {
-    const view = renderTable(ctx, state(v));
+    const pending = state(undefined);
+    pending.seats = seatsFor({ taken: [0, 0, 0, 0, 0], active: 0, cards: [7, 7, 7, 7, 7], bids: [v, 0, 2, 1, 2] });
+    pending.bid = null;
+    pending.info = { ...pending.info, prompt: null };
+    pending.extra = L => h("div", { class: "panel snackbar ontable", role: "status", style: `top:${L.chipY}px;left:${L.hand.cx}px` },
+      h("span", null, "You bid ", b(String(v)), "."),
+      h("button", { type: "button", onclick: () => { stopLive(); renderTable(ctx, state(undefined)); } }, "Undo"),
+      h("span", { class: "timebar", "aria-hidden": "true" }));
+    const view = renderTable(ctx, pending);
     bubble(view.app, view.L.seats[0], String(v));
+    later(4000, () => renderTable(ctx, state(v)));
   };
   renderTable(ctx, state(undefined));
 }
@@ -1481,6 +1571,34 @@ function mountSeating(ctx)
   });
 }
 
+// Online, your turn comes while your phone has no connection. The table keeps your seat and
+// says so, counting down; when the connection returns, the turn is yours again.
+function mountOffline(ctx)
+{
+  const base = { ...trick3Base(), online: true };
+  let left = 30;
+  const secs = h("b", null, "0:30");
+  const back = () =>
+  {
+    stopLive();
+    mountPlay(ctx, { base: { ...base, notice: { icon: "back", text: [b("You're back online."), " It's still your turn."] } } });
+  };
+  renderTable(ctx, {
+    ...base,
+    hand: HAND5.map(card => ({ card })),
+    info: { ...base.info, prompt: "Your move waits for the connection.", tone: "wait" },
+    banner: { icon: "away", action: { label: "Try now", onclick: back },
+              text: [b("No connection."), " Reconnecting… Your seat is kept for ", secs, ", then your computer player moves for you."] },
+  });
+  every(1000, () =>
+  {
+    left -= 1;
+    secs.textContent = `0:${String(left).padStart(2, "0")}`;
+    if (left === 21)
+      back();
+  });
+}
+
 // Online, trick 3: Bogdan drops on his turn. The table waits out his grace period, his
 // seat's computer player moves for him, and then the turn timer runs on yours.
 function mountDrop(ctx)
@@ -1547,12 +1665,14 @@ function menuPage(ctx)
   const logoScale = m === "short" ? 1.1 : m === "compact" ? 0.92 : 1.3;
   const size = 215 * logoScale;
   const logo = h("div", { class: "logo", style: `width:${size}px;height:${size}px` }, medal("", `transform:scale(${logoScale})`));
-  const button = (name, label, note, target) => h("button", { class: "panel menubtn", type: "button", onclick: () => go(target) }, icon(name), label, h("small", null, note));
-  const resume = h("div", { class: "panel resume" },
+  const first = current.screen === "menu" && current.variant === 1;
+  const button = (name, label, note, target, primary) => h("button", { class: "panel menubtn" + (primary ? " primary" : ""), type: "button", onclick: () => go(target) },
+                                                          icon(name), label, h("small", null, note));
+  const resume = first ? null : h("div", { class: "panel resume" },
     h("div", { class: "grow" }, h("div", { class: "rt" }, "Your game"), h("div", { class: "rs" }, "Round 11 of 29 · 4 computer players")),
     sbtn("Resume", () => go("play"), "primary"));
   const buttons = h("div", { class: "buttons" },
-    button("newGame", "New Game", "against the computer", "new-game"),
+    button("newGame", "New Game", "against the computer", "new-game", first),
     button("people", "Create a table", "online", "lobby"),
     button("link", "Join a table", "online", "join"));
   const foot = h("div", { class: "menufoot" },
@@ -1590,9 +1710,10 @@ function newGameForm(two)
   const draw = () =>
   {
     count.textContent = players;
-    list.replaceChildren(...OPPONENTS.slice(0, players - 1).map(o => h("div", { class: "opp" },
+    list.replaceChildren(...OPPONENTS.slice(0, players - 1).map(o => h("button", { class: "opp", type: "button", "aria-label": `${o.name}, ${o.level}. Change` },
       h("div", { class: "portrait" }, h("img", { src: AVATAR(o.avatar), alt: "" })),
-      h("div", { class: "grow" }, h("div", { class: "nm" }, o.name), h("span", { class: "lvl" }, icon("chip"), o.level)))));
+      h("div", { class: "grow" }, h("div", { class: "nm" }, o.name), h("span", { class: "lvl" }, icon("chip"), o.level)),
+      icon("chevron", "chev"))));
     const rounds = 3 * players + 14;
     summary.textContent = `${rounds} rounds · about ${Math.round(rounds / 2)} minutes`;
   };
@@ -1604,8 +1725,9 @@ function newGameForm(two)
 
   const you = [
     h("div", { class: "section-label" }, "You"),
-    seg(["I'm playing", "I'm watching"], 0, "full"),
-    h("div", { class: "frow" }, h("label", { class: "tfield grow" }, h("span", { class: "fl" }, "Your name"), "Andrei"), seg(["Man", "Woman"], 0)),
+    radios(["I'm playing", "I'm watching"], 0, "Playing or watching"),
+    h("label", { class: "tfield" }, h("span", { class: "fl" }, "Your name"), "Andrei"),
+    radios(["Man", "Woman"], 0, "Your name is a man's or a woman's"),
   ];
   const opponents = [
     h("div", { class: "section-label" }, "At the table"),
@@ -1615,16 +1737,16 @@ function newGameForm(two)
   ];
   const shape = [
     h("div", { class: "section-label" }, "The game"),
-    seg(["1-8-1", "8-1-8"], 0, "full"),
-    switchRow("End with a forehead and a hidden round", null, true),
-    switchRow("Every one-card round is a forehead round", null, false),
+    radios(["1-8-1: up from one card to eight, and back down", "8-1-8: the other way round"], 0, "The game's shape", true),
+    checkRow("End with a forehead and a hidden round", null, true),
+    checkRow("Every one-card round is a forehead round", null, false),
     summary,
   ];
   const pace = [
     h("div", { class: "section-label" }, "Pace"),
     slider("Bot speed", BOT_SPEEDS, 2, ["Slow", "Instant"]),
-    switchRow("Wait for me after each round", null, true),
-    switchRow("Fixed deal", "Deal from a seed, to play the same cards again", false),
+    checkRow("Wait for me after each round", null, true),
+    checkRow("Fixed deal", "Deal from a seed, to play the same cards again", false),
   ];
   if (two)
     return h("div", { class: "form", style: "grid-template-columns:1fr 1fr;column-gap:30px;align-items:start;margin-top:8px" },
@@ -1666,37 +1788,66 @@ function portraitStrip(chosen, gender)
   return strip;
 }
 
-function joinForm()
+const JOIN_STATES = ["Found", "Looking it up", "Wrong code", "Table full"];
+
+function joinForm(state)
 {
+  const code = state === 2 ? "K7QM4Q" : TABLE_CODE;
+  const status = [
+    h("div", { class: "found", role: "status" }, icon("check"), "Andrei's table · 4 of 5 seats taken · 1-8-1, 29 rounds"),
+    h("div", { class: "found looking", role: "status" }, h("span", { class: "spinner", "aria-hidden": "true" }), "Looking for the table…"),
+    h("div", { class: "found bad", role: "alert" }, icon("info"),
+      h("span", null, "No table has the code K7QM4Q. Check it with the host: it's on their screen, under Invite players.")),
+    h("div", { class: "found bad", role: "alert" }, icon("info"),
+      h("span", null, "Andrei's table is full: 5 of 5 seats are taken. Ask the host to open a seat, or start a game of your own.")),
+  ][state];
   return h("div", { class: "form" },
-    sbtn("Scan the table's QR code", null, "big", "scan"),
+    sbtn("Scan the table's QR code", null, state === 2 ? "big primary" : "big", "scan"),
     h("div", { class: "hintline", style: "text-align:center" }, "Point the camera at the code on the host's screen. A link the host sent opens this page with the code filled in."),
     h("div", { class: "or" }, "or type the code"),
-    h("div", { class: "codeboxes", "aria-label": "Code K7QM4P" }, [...TABLE_CODE].map(c => h("span", null, c))),
-    h("div", { class: "found" }, icon("check"), "Andrei's table · 4 of 5 seats taken · 1-8-1, 29 rounds"),
-    h("div", { class: "section-label" }, "You"),
-    h("div", { class: "frow" }, h("label", { class: "tfield focus grow" }, h("span", { class: "fl" }, "Your name"), "Bogdan"), seg(["Man", "Woman"], 0)),
-    portraitStrip("man-short-hair", "male"),
-    h("div", { class: "hintline" }, "Your name and portrait stay on this phone. There are no accounts or passwords."));
+    h("div", { class: "codeboxes" + (state === 2 ? " bad" : ""), "aria-label": `Code ${code}` }, [...code].map(c => h("span", null, c))),
+    status,
+    state === 3 ? null : [
+      h("div", { class: "section-label" }, "You"),
+      h("label", { class: "tfield" + (state === 0 ? " focus" : "") }, h("span", { class: "fl" }, "Your name"), "Bogdan"),
+      radios(["Man", "Woman"], 0, "Your name is a man's or a woman's"),
+      portraitStrip("man-short-hair", "male"),
+      h("div", { class: "hintline" }, "Your name and portrait stay on this phone. There are no accounts or passwords.")]);
+}
+
+// What the join page offers: a seat when the table is found, a game of your own when it is full.
+function joinAction(state)
+{
+  if (state === 3)
+    return { label: "New Game", go: "new-game" };
+  if (state === 0)
+    return { label: "Take a seat", go: "lobby" };
+  return null;
 }
 
 function mountJoin(ctx)
 {
+  const state = current.variant;
+  const act = joinAction(state);
+  // While the table is being looked up, the button waits with it and says so.
+  const button = big => act ? sbtn(act.label, () => go(act.go), big ? "primary big" : "primary")
+                            : state === 1 ? h("button", { class: "sbtn" + (big ? " big" : ""), type: "button", disabled: true }, "Looking…") : null;
   if (ctx.mode === "compact" || ctx.mode === "short")
   {
+    const main = button(true);
     ctx.root.replaceChildren(h("div", { class: "app" }, pageEl(ctx, {
       title: "Join a table", back: () => go("menu"), narrow: true,
-      content: joinForm(),
-      actions: [sbtn("Take a seat", () => go("lobby"), "primary big")],
-      barAction: { label: "Take a seat", onclick: () => go("lobby") },
+      content: joinForm(state),
+      actions: main ? [main] : null,
+      barAction: act ? { label: act.label, onclick: () => go(act.go) } : null,
     })));
     return;
   }
   mountMenu(ctx);
   openSheet(ctx, {
     title: "Join a table", width: 620, modal: true,
-    body: joinForm(),
-    actions: () => [sbtn("Cancel", () => go("menu")), sbtn("Take a seat", () => go("lobby"), "primary")],
+    body: joinForm(state),
+    actions: () => [sbtn("Cancel", () => go("menu")), button(false)].filter(Boolean),
   });
 }
 
@@ -1749,6 +1900,29 @@ function openShare(ctx)
   });
 }
 
+// Turn notifications are asked for where they start to matter, at the first online table, and
+// only after a tap, so Android's permission prompt never arrives unexplained.
+function notifyAsk()
+{
+  const box = h("div", { class: "panel optin" });
+  const ask = () => box.replaceChildren(icon("bell"),
+    h("div", { class: "grow" }, h("b", null, "Know when it's your turn"), h("div", null, "A notification tells you, even with the app closed.")),
+    sbtn("Turn on", () => box.replaceChildren(icon("check"), h("div", { class: "grow" }, h("b", null, "Notifications are on"),
+                                                h("div", null, "Turn them off in Settings at any time.")))));
+  ask();
+  return box;
+}
+
+// Brief news about something you did, with at most one action.
+function snackbar(ctx, text, action)
+{
+  ctx.overlay.querySelector(".snackbar")?.remove();
+  const el = h("div", { class: "panel snackbar", role: "status", style: `bottom:${ctx.bottom + (ctx.mode === "short" ? 16 : 96)}px` },
+               h("span", null, text), action ? h("button", { type: "button", onclick: action.onclick }, action.label) : null);
+  ctx.overlay.append(el);
+  later(4000, () => el.remove());
+}
+
 function lobbySeats(filled, onFill)
 {
   const row = (portrait, name, status, tail) => h("div", { class: "seatrow" }, portrait, h("div", { class: "grow" }, h("div", { class: "nm" }, name), h("div", { class: "st" }, status)), tail);
@@ -1784,16 +1958,18 @@ function mountLobby(ctx)
         h("div", { class: "grow" }, h("div", { class: "code", "aria-label": "Table code K 7 Q M 4 P" }, TABLE_CODE),
           h("p", null, "Scan it, or open ", h("span", { style: "color:var(--cream)" }, `whist.example/t/${TABLE_CODE}`)))),
       h("div", { class: "frow", style: "justify-content:center" },
-        sbtn("Share link", () => openShare(ctx), "primary", "share"), sbtn("Copy", null, null, "copy")));
+        sbtn("Share link", () => openShare(ctx), null, "share"), sbtn("Copy", () => snackbar(ctx, "Link copied"), null, "copy")));
     const seats = h("div", null, h("div", { class: "section-label" }, filled ? "Seats · 5 of 5 taken" : "Seats · 4 of 5 taken"),
                     lobbySeats(filled, v => { filled = v; draw(); }));
     const settings = h("div", null, h("div", { class: "section-label", style: "display:flex;justify-content:space-between;align-items:center" }, "Table settings",
-                                      h("button", { type: "button", style: "border:0;background:none;color:var(--gold-bright);font:15px var(--f-body);letter-spacing:0;text-transform:none;min-height:36px;cursor:pointer" }, "Change")),
+                                      h("button", { type: "button", style: "border:0;background:none;color:var(--gold-bright);font:15px var(--f-body);letter-spacing:0;text-transform:none;min-height:48px;padding:0 4px;cursor:pointer" }, "Change")),
                        h("dl", { class: "facts", style: "margin-top:8px" }, LOBBY_FACTS.map(([k, v]) => [h("dt", null, k), h("dd", null, v)])));
     const short = ctx.mode === "short";
+    if (short)
+      settings.append(notifyAsk());
     const content = short
       ? h("div", { style: "display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:22px;align-items:start" }, h("div", { style: "display:grid;gap:16px" }, invite, settings), seats)
-      : h("div", { style: "display:grid;gap:18px" }, invite, seats, settings);
+      : h("div", { style: "display:grid;gap:18px" }, invite, notifyAsk(), seats, settings);
     ctx.root.replaceChildren(h("div", { class: "app" }, pageEl(ctx, {
       title: ["Table ", h("span", { class: "code" }, TABLE_CODE)], back: () => go("menu"), narrow: !short,
       tail: iconBtn("more", "More"),
@@ -1840,7 +2016,7 @@ function mountLobbyTable(ctx)
             h("div", { class: "label" }, "Invite players"),
             h("div", { class: "qrrow" }, qrSvg(124),
               h("div", { class: "grow" }, h("div", { class: "code" }, TABLE_CODE), h("p", null, "Scan it, or open whist.example/t/" + TABLE_CODE))),
-            h("div", { class: "frow", style: "justify-content:center" }, sbtn("Share link", () => openShare(ctx), "primary", "share"), sbtn("Copy", null, null, "copy")),
+            h("div", { class: "frow", style: "justify-content:center" }, sbtn("Share link", () => openShare(ctx), null, "share"), sbtn("Copy", () => snackbar(ctx, "Link copied"), null, "copy")),
             h("div", { style: "height:1px;background:var(--line);margin:4px 0" }),
             sbtn("Start the game", () => go("bidding"), "primary big"),
             h("p", null, filled ? "Every seat is taken." : "4 of 5 seats taken. The open seat will get a computer player.")),
@@ -1891,30 +2067,30 @@ function mountNotification(ctx)
 // ---------- the viewer: devices, tabs, captions, scaling ----------
 
 const SCREENS = [
-  { id: "menu", group: "Before the game", tab: "Main menu", mount: mountMenu,
+  { id: "menu", group: "Before the game", tab: "Main menu", mount: mountMenu, variants: ["A game to resume", "First launch"],
     title: "The main menu",
-    text: "The desktop client's main menu, with the web client's two ways to play online. A game in progress waits on a card at the top, one tap from where it stopped. There is no Quit: on Android, Back or Home leaves the app.",
+    text: "The desktop client's main menu, with the web client's two ways to play online. A game in progress waits on a card at the top, one tap from where it stopped; on first launch there is none, and New Game becomes the one filled button. There is no Quit: on Android, Back or Home leaves the app. Long-pressing the app's icon offers the same three: Resume, New Game, Join a table.",
     tryText: "Tap Resume, New Game, Create a table or Join a table. Settings and Rules open sheets." },
   { id: "new-game", tab: "New Game", mount: mountNewGame,
     title: "New Game, against the computer",
     text: "The desktop client's New Game. On a phone it is a page of its own that scrolls, with Deal fixed at the bottom where a thumb reaches it. Check boxes become switches and radio buttons become segmented buttons, the controls Android users know. On a tablet it is the desktop's dialog, in two columns.",
     tryText: "Change the number of players, flip a switch, drag the speed, or tap Deal." },
-  { id: "join", tab: "Join a table", mount: mountJoin,
+  { id: "join", tab: "Join a table", mount: mountJoin, variants: JOIN_STATES,
     title: "Joining a table",
-    text: "Friends in the same room scan the host's QR code with the camera. A link sent by message opens the app straight at this page with the code filled in (an Android App Link), and the code can still be typed. Names and portraits stay on the phone: there are no accounts.",
-    tryText: "Pick a portrait, then tap Take a seat." },
+    text: "Friends in the same room scan the host's QR code with the camera. A link sent by message opens the app straight at this page with the code filled in (an Android App Link), and the code can still be typed. Each state of the page is designed: the table found, being looked up, a wrong code (the camera becomes the main way in), and a full table (a game of your own becomes the main action). Names and portraits stay on the phone: there are no accounts.",
+    tryText: "Switch between the states, pick a portrait, then tap Take a seat." },
   { id: "lobby", tab: "Lobby", mount: mountLobby,
     title: "The lobby",
-    text: "The table before the game, on the host's phone. Share link opens Android's share sheet, so the invitation goes out through any messaging app; the QR code is for people sitting nearby. On a phone the seats are a list; on a tablet they sit round the table, as in the web client.",
-    tryText: "Tap Share link, or Add computer on the open seat." },
+    text: "The table before the game, on the host's phone. Share link opens Android's share sheet, so the invitation goes out through any messaging app; the QR code is for people sitting nearby. This is also where the app asks about turn notifications, after saying what they are for, so Android's permission prompt never comes unexplained. On a phone the seats are a list; on a tablet they sit round the table, as in the web client.",
+    tryText: "Tap Share link, Copy, Turn on, or Add computer on the open seat." },
   { id: "bidding", group: "At the table", tab: "Bidding", mount: mountBidding,
     title: "Bidding",
-    text: "Your hand stays in view while the bid buttons sit just above it, at thumb height. You bid last, so the bid that would make the total come out even is struck through, and the line under the buttons says why, in the desktop client's words.",
-    tryText: "Tap a bid." },
+    text: "Your hand stays in view while the bid buttons sit just above it, at thumb height. You bid last, so the bid that would make the total come out even is struck through, and the line under the buttons says why, in the desktop client's words. A bid shows at once and can be taken back for four seconds before it goes to the table, so a slip of the thumb costs nothing.",
+    tryText: "Tap a bid, then Undo." },
   { id: "play", tab: "Your turn", mount: mountPlay,
     title: "Your turn",
-    text: "Cards you can't play are dimmed and the ones you can are raised, as on the desktop. A first tap lifts a card, so a stray touch never plays one; a second tap, or a flick upwards, plays it. The phone gives a short buzz when your turn comes.",
-    tryText: "Tap a raised card twice, or swipe it up." },
+    text: "Cards you can't play are dimmed and the ones you can are raised, as on the desktop. A first tap lifts a card, so a stray touch never plays one; a second tap, or a flick upwards, plays it. Tapping a dimmed card says why it can't be played. The winning card on the table has a star as well as its light, and the player whose turn it is has a marker over their name. The phone gives a short buzz when your turn comes.",
+    tryText: "Tap a dimmed card, then tap a raised card twice, or swipe it up." },
   { id: "seating", tab: "2 to 6 players", mount: mountSeating, players: true,
     title: "Two to six players",
     text: "The seats follow the desktop client's directions for each table size, and every name, its rack of cards and its played card lie on one line from the centre. On a phone the players sit on the table's rim, so the table can take the screen's whole width, or its whole height when the phone is turned; their racks and played cards move in with them.",
@@ -1939,7 +2115,11 @@ const SCREENS = [
     title: "Final results",
     text: "The desktop client's final results. Play again keeps the same players; online, the host starts the next game at the same table, so nobody needs a new link.",
     tryText: null },
-  { id: "online-drop", group: "Online, and outside the app", tab: "A player drops", mount: mountDrop,
+  { id: "offline", group: "Online, and outside the app", tab: "You lose the connection", mount: mountOffline,
+    title: "You lose the connection",
+    text: "Your phone loses its connection on your turn. A banner says what is happening and what will happen next, and stays until it is over: the table keeps your seat for 30 seconds, then your computer player moves for you. Your cards stay in view. When the connection returns, the banner goes and the turn is yours again.",
+    tryText: "Wait, or tap Try now." },
+  { id: "online-drop", tab: "A player drops", mount: mountDrop,
     title: "A player drops",
     text: "Bogdan's connection dropped on his turn. Everyone sees the countdown on his seat while the table waits up to 30 seconds. Then the computer player behind his seat moves for him, and the turn timer starts on yours. Phones lose their connection more than computers do, so this is drawn to be read at a glance.",
     tryText: "Wait for the countdown, then play a card before your own runs out." },
@@ -1976,7 +2156,7 @@ function store(key, value)
   try { localStorage.setItem(key, value); } catch (error) { /* only a convenience */ }
 }
 
-let current = { screen: "menu", device: DEVICES[stored("whist-android-device", "phone")] ? stored("whist-android-device", "phone") : "phone", real: false,
+let current = { screen: "menu", variant: 0, device: DEVICES[stored("whist-android-device", "phone")] ? stored("whist-android-device", "phone") : "phone", real: false,
                 players: clamp(Number(stored("whist-android-players", "6")) || 6, 2, 6) };
 
 const playersEl = document.getElementById("players");
@@ -2045,6 +2225,8 @@ function makeContext(host, w, hgt, top, bottom, bars)
     }
     if (bottom)
       host.append(h("div", { class: "gesturebar", style: `height:${bottom}px` }, h("span")));
+    if (bars.immersive)
+      host.append(h("span", { class: "cutout", "aria-hidden": "true" }));
   }
   return { w, h: hgt, top, bottom, mode: cls.mode, cls, root, overlay };
 }
@@ -2054,7 +2236,13 @@ function render()
   stopLive();
   const id = location.hash.slice(1);
   const screen = SCREENS.find(s => s.id === id) ?? SCREENS[0];
+  if (current.screen !== screen.id)
+    current.variant = 0;
   current.screen = screen.id;
+  const variantsEl = document.getElementById("variants");
+  document.getElementById("variants-row").hidden = !screen.variants;
+  variantsEl.replaceChildren(...(screen.variants ?? []).map((label, i) => h("button", { class: "dev", type: "button", role: "radio",
+    "aria-checked": i === current.variant ? "true" : "false", onclick: () => { current.variant = i; render(); } }, label)));
   for (const [key, button] of Object.entries(tabButtons))
     button.setAttribute("aria-current", key === screen.id ? "true" : "false");
   for (const [key, button] of Object.entries(deviceButtons))
