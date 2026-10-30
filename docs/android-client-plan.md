@@ -254,6 +254,9 @@ some never do. So:
 - **Kotlin and Jetpack Compose.** Material 3 supplies the controls, sheets and pages, themed with
   the desktop client's colours and fonts. The table itself is drawn on a Canvas
   ([§6.2](#62-canvas-and-composables)).
+- **No dynamic colour, and no light theme.** Android 12 and later would otherwise recolour
+  Material's controls from the wallpaper. The app keeps the desktop's dark design whatever the
+  wallpaper or the system's theme, as the desktop client's table does.
 - **AndroidX:**
   - Activity Compose and Navigation Compose;
   - Lifecycle and ViewModel;
@@ -364,6 +367,21 @@ This is the web plan's §8.4, unchanged in substance:
 - **Losing the connection while the app is visible** brings the mock-up's offline banner. It says
   the seat is kept for the server's grace period (30 s, web plan D8), counts down, and offers Try
   now.
+
+### 4.8 What the screens remember
+
+The game's state comes from the core or the server. What the player was doing on the screens must
+survive too, both when the window changes (rotating, unfolding, split screen, a new language) and
+when Android ends the app in the background:
+
+- the New Game form, half filled;
+- the code being typed on Join;
+- the open sheet, its tab, and where it was scrolled to;
+- the page the player was on.
+
+Navigation Compose restores the page. The rest is kept with `rememberSaveable`, or in a ViewModel's
+`SavedStateHandle`. A lifted card is not kept: the live prompt decides what the hand may do
+([§9.9](#99-state-restoration)).
 
 ---
 
@@ -707,6 +725,9 @@ app draws. Desktop paths are in the desktop repository.
   (`ShortcutManagerCompat`).
 - **A short buzz when your turn comes.** It is a setting, on by default.
 - **The screen stays on** during a game (`View.keepScreenOn`). It is a setting, on by default.
+- **A splash screen with the logo**, through AndroidX's SplashScreen library, so that Android 8 to
+  11 show the same as 12 and later. It stays until the saved solo game, if there is one, has been
+  read, so the main menu opens with its Resume card already in place.
 
 ---
 
@@ -767,7 +788,9 @@ submodule, with the app's own decoder. A field renamed on either side fails here
 
 ### 9.3 The store and the queue
 
-These run scripted sequences of fixtures. They check that:
+These run scripted sequences of fixtures, on kotlinx-coroutines-test's virtual time, with Turbine
+reading the flows. The four seconds of Undo, a turn timer's minute and the animations' timings then
+take no real time, and land on the exact millisecond. They check that:
 
 - snapshots apply in order;
 - each event is animated before its snapshot shows;
@@ -793,6 +816,11 @@ only when the owner asks ([§10](#10-building-and-running-locally)), and on CI b
 - **Roborazzi, on Robolectric's native graphics, renders each screen from fixtures**, with no
   device. It renders at the mock-up's devices (640 × 360, 915 × 412, 829 × 690, 960 × 600,
   1280 × 800, a phone held upright and split screen), at the default and 130 % text.
+- **The screens' previews are the screenshot tests.** Each screen has Compose previews at those
+  devices and text sizes, fed from fixtures. Roborazzi's preview support turns every preview into a
+  screenshot test, so a new screen gets its tests by getting its previews, which Android Studio
+  shows too. Tests that need a touch or a timing (a lifted card, a sheet half open) are written by
+  hand.
 - **Its pictures are committed as references, and CI checks every pull request against them**
   ([§11.2](#112-screenshot-references)). A change to how a screen looks shows up in the pull
   request as a changed picture.
@@ -826,6 +854,12 @@ missing labels. A failure fails the test, so [§8](#8-accessibility) stays true 
 ### 9.8 Performance
 
 [§11.6](#116-performance)'s budgets, measured with Macrobenchmark on the reference phone.
+
+### 9.9 State restoration
+
+Compose's `StateRestorationTester` checks [§4.8](#48-what-the-screens-remember) for each screen:
+what was typed, chosen, opened or scrolled is still there after the state is saved and restored.
+Phase 6's `am kill` test does the same for a whole solo game.
 
 ---
 
@@ -871,16 +905,26 @@ repositories do. `gh pr edit` fails on the owner's repositories with a "Projects
 - **One workflow runs on every pull request and every push to `master`:**
   - **formatting and static analysis:** ktlint and detekt for Kotlin, Android Lint with warnings as
     errors, and the Kotlin compiler's warnings as errors;
-  - **the debug and release builds.** The release build runs R8, so a missing keep rule (for
-    kotlinx.serialization or the JNI bridge) fails on CI, not on a phone;
+  - **the debug and release builds.** The release build runs R8 with resource shrinking, so a
+    missing keep rule (for kotlinx.serialization or the JNI bridge) fails on CI, not on a phone;
   - **the JVM tests:** layouts, protocol, store and queue, and the UI flows on Robolectric;
   - **the screenshot check** against the committed references ([§11.2](#112-screenshot-references));
   - **the size check** ([§11.6](#116-performance)) and **the licence check**
     ([§11.8](#118-licences)).
+- **What a run leaves behind:**
+  - **the debug app**, named after its branch and kept for 30 days. The owner can install a pull
+    request's build on a phone straight from GitHub, beside the Play version
+    ([§11.10](#1110-build-types));
+  - **on a failed screenshot check, Roborazzi's comparison pictures**: the reference, the new
+    picture and their difference;
+  - **the JVM tests' results, in the pull request's checks.** The one job that writes them gets
+    `checks: write`.
 - **Caches.** Gradle's caches through the official `gradle/actions/setup-gradle`, and the native
   build's output keyed by the web submodule's commit.
 - **The workflows are locked down.** Actions are pinned to commit SHAs, and the workflow token gets
   `contents: read` unless a job needs more.
+- **So is where libraries come from.** The build's projects may not add repositories of their own
+  (`FAIL_ON_PROJECT_REPOS`), and Google's repository serves only Google's and AndroidX's groups.
 - **`master` takes a pull request only when CI is green.** Branch protection, with the workflow as
   a required check, is set by the owner in GitHub's settings; phase 1 asks for it.
 - **Dependency updates come as pull requests** from Dependabot, weekly and grouped, for the version
@@ -927,8 +971,11 @@ repositories do. `gh pr edit` fails on the owner's repositories with a "Projects
   key, as GitHub secrets in a `release` environment that waits for the owner's approval. The Play
   service account's key is a secret there too. Nothing secret is ever in the repository. If the
   upload key leaks, Google Play can replace it.
+- **The Firebase configuration file, `google-services.json`, is committed.** It holds the
+  project's public identifiers, not secrets. The server's service-account key (W5) is the secret.
 - **Moving a release on** from internal to closed testing, and to production with a staged
-  rollout, is the owner's, in the Play Console.
+  rollout, is the owner's, in the Play Console. A rollout widens only while Android vitals stay
+  within [§11.6](#116-performance)'s targets.
 - **`assetlinks.json`** (W5) names the app signing certificate's fingerprint, which the Play
   Console shows once the app is set up.
 
@@ -952,6 +999,8 @@ Budgets, measured on the reference phone ([D21](#14-decisions-with-defaults)):
 | A trick's animations: a card's flight, the sweep | No dropped frames at the screen's rate |
 | Download from Google Play | Under 15 MB |
 | A paused solo game | No CPU used: the core's thread waits, it does not poll |
+| Crashes, in Android vitals' user-perceived crash rate | Under 0.5 %. Google Play's threshold for bad behaviour is 1.09 % |
+| Freezes, in Android vitals' user-perceived ANR rate | Under 0.1 %. Google Play's threshold is 0.47 % |
 
 - **Macrobenchmark** measures the start and a scripted trick's frame times
   (`StartupTimingMetric`, `FrameTimingMetric`). It runs on a real phone, when the owner asks and
@@ -992,6 +1041,33 @@ Budgets, measured on the reference phone ([D21](#14-decisions-with-defaults)):
 - **`.gitignore`**, and **a pull request template:** what changed, how it was checked, and the
   comparisons for a visual change.
 - **`CHANGELOG.md`**, from the first release.
+- **`.claude/commands/`:** the jobs that recur, as commands an agent runs the same way every time.
+  They cover building under the machine rules, recording and checking the screenshots, making the
+  side-by-side comparisons, and running the managed devices.
+
+### 11.10 Build types
+
+- **Debug** has its own application id (`.debug` on the end) and its own name and icon, so it
+  installs beside the Play version and is never mistaken for it. Its server address comes from
+  `local.properties` when that names one, such as a local copy of the web server at `10.0.2.2`
+  from the emulator. Otherwise it is the real server ([D30](#14-decisions-with-defaults)).
+- **Release** is built only on CI, signed with the upload key, with R8 and resource shrinking. Its
+  server address is fixed at the real server.
+- **No product flavours yet.** FCM stays behind one small interface, so a build without it, which
+  F-Droid would need ([D17](#14-decisions-with-defaults)), would be a flavour rather than a
+  rewrite.
+
+### 11.11 Network and backups
+
+- **The network security configuration allows only HTTPS in a release build.** The debug source
+  set has its own configuration, which allows plain connections to the local hosts the debug
+  server may be on (`10.0.2.2` and `localhost`), and trusts user-installed certificates for a
+  debugging proxy. A release build never contains it.
+- **Backups follow explicit rules,** `dataExtractionRules` for Android 12 and later and
+  `fullBackupContent` before that. Google's cloud backup and the transfer to a new phone both
+  carry the settings, the identity (name, gender, portrait and the server's token) and the solo
+  record ([D31](#14-decisions-with-defaults)). Nothing else is stored to back up: the art ships in
+  the app.
 
 ---
 
@@ -1014,17 +1090,23 @@ as those exist. Phase 6 waits for W2 and W3, phase 7 for W1, W4 and W6, and phas
     request template ([§11.9](#119-the-repository));
   - CI ([§11.1](#111-continuous-integration)): formatting, static analysis, lint, both builds, the
     JVM tests, the screenshot check, the size and licence checks; Dependabot;
-  - Roborazzi, with the first references: the rotate and too-small pages
+  - Roborazzi and its preview support, with the first references: the rotate and too-small pages
     ([§11.2](#112-screenshot-references));
+  - the build types, the network security configuration and the backup rules
+    ([§11.10](#1110-build-types), [§11.11](#1111-network-and-backups));
+  - the splash screen;
+  - the agent commands ([§11.9](#119-the-repository));
   - the hand-written fixtures, under `app/src/test/resources/fixtures/`;
   - `tools/import_assets.py`, and the imported art, fonts and catalogues;
-  - the theme: colours, fonts and panels from the desktop client's `Theme.cpp` and `Panel.cpp`;
+  - the theme: colours, fonts and panels from the desktop client's `Theme.cpp` and `Panel.cpp`,
+    dark only and without dynamic colour ([§4.2](#42-technology));
   - a script that takes the mock-up's pictures of every screen on every device, and the pictures;
   - one activity, landscape, edge to edge and immersive on phones, with the rotate and too-small
     pages.
 - **Done when:**
   - it builds and tests under the machine rules, on the owner's machine and on CI;
   - CI is green on this phase's pull request, and `master` requires it (the owner sets this);
+  - the debug app from this phase's pull request installs on a phone from GitHub;
   - on a phone, the app shows the rotate page held upright, and the too-small page in a small
     split-screen window.
 
@@ -1049,7 +1131,9 @@ as those exist. Phase 6 waits for W2 and W3, phase 7 for W1, W4 and W6, and phas
   - the plates and your plate, and the hand: fan, lift and dimming;
   - the round chip, the side panels and the corner buttons;
   - the desk's plaques and corner panels;
-  - the bid strip, the line above your hand, notices and the offline banner.
+  - the bid strip, the line above your hand, notices and the offline banner;
+  - previews of each, at the mock-up's devices and text sizes, which are the screenshot tests
+    ([§9.5](#95-the-look)).
 - **Done when:**
   - the comparisons are linked, at every device size:
     - with the mock-up's table screens (bidding, your turn, 2 to 6 players, offline, a player
@@ -1062,7 +1146,7 @@ as those exist. Phase 6 waits for W2 and W3, phase 7 for W1, W4 and W6, and phas
 
 - **Work:**
   - the store and the playback queue ([§4.5](#45-the-store-and-the-playback-queue)), on scripted
-    fixture sequences;
+    fixture sequences, tested on virtual time ([§9.3](#93-the-store-and-the-queue));
   - motion ([§6.3](#63-motion-and-touch));
   - the hand's gestures: two taps, the flick, the lock, primary pointers only, refused cards;
   - bidding with Undo;
@@ -1083,10 +1167,12 @@ as those exist. Phase 6 waits for W2 and W3, phase 7 for W1, W4 and W6, and phas
     results, all from the store;
   - the sheet stack and Back ([§7.3](#73-back));
   - the desk's centred dialogs;
-  - Material 3's controls.
+  - Material 3's controls;
+  - what the screens remember ([§4.8](#48-what-the-screens-remember)).
 - **Done when:**
   - the comparisons with the mock-up's pages and sheets are linked;
   - Back does what [§7.3](#73-back) says on every screen;
+  - [§9.9](#99-state-restoration)'s tests pass for every page and sheet;
   - the owner approves.
 
 ### Phase 6: solo on the phone — M (needs W2 and W3)
@@ -1153,7 +1239,8 @@ as those exist. Phase 6 waits for W2 and W3, phase 7 for W1, W4 and W6, and phas
     upload key in a protected environment, Gradle Play Publisher, R8's mapping and the native
     symbols;
   - the managed devices on CI ([§11.3](#113-emulators-when-wanted));
-  - Macrobenchmark, the Baseline Profile, and [§11.6](#116-performance)'s budgets;
+  - Macrobenchmark, the Baseline Profile, and [§11.6](#116-performance)'s budgets and vitals
+    targets;
   - the privacy policy and the data safety form: no accounts, a display name, the FCM token, and no
     data collected beyond Google Play's own reports;
   - the About screen's link to the source, and the open-source licences screen
@@ -1186,6 +1273,7 @@ as those exist. Phase 6 waits for W2 and W3, phase 7 for W1, W4 and W6, and phas
 | The upload key leaks | It lives only in a protected GitHub environment. Google Play holds the signing key and can replace the upload key |
 | A dependency update breaks the app | Dependabot's pull requests pass CI before they merge |
 | A crash nobody can read | R8's mapping and the native symbols go up with every release ([§11.7](#117-crash-and-freeze-reports)) |
+| A debug-only allowance reaches a release build | Plain connections and the configurable server address live in the debug source set and build type only ([§11.10](#1110-build-types), [§11.11](#1111-network-and-backups)) |
 
 ---
 
@@ -1224,6 +1312,9 @@ The plan assumes each default until the owner decides otherwise.
 | D27 | Versions | Tags `vX.Y.Z` on `master`. `versionCode` = X × 10 000 + Y × 100 + Z |
 | D28 | Performance budgets | [§11.6](#116-performance)'s: start under 2 s, no dropped frames in a trick, a download under 15 MB |
 | D29 | The licences screen | AboutLibraries, with a licence check on CI |
+| D30 | The debug build's server | The real server, unless `local.properties` names another, such as a local copy at `10.0.2.2` |
+| D31 | What is backed up | The settings, the identity and the solo record, to Google's backup and to a new phone |
+| D32 | Crash and freeze targets | [§11.6](#116-performance)'s: crashes under 0.5 % and freezes under 0.1 %, in Android vitals. A rollout widens only within them |
 
 ---
 
