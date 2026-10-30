@@ -11,7 +11,7 @@
 This plan is for whoever builds it: the owner, or an agent picking the work up cold. It says what
 to build, which existing code each part comes from, in what order, and how to tell each phase is
 done. Decisions that are still the owner's are collected in
-[section 13](#13-decisions-with-defaults), each with the default this plan assumes until the owner
+[section 14](#14-decisions-with-defaults), each with the default this plan assumes until the owner
 decides otherwise. When a phase is finished, its outcome is written under it, as the desktop
 client's redesign plan does.
 
@@ -51,10 +51,11 @@ client's redesign plan does.
 8. [Accessibility](#8-accessibility)
 9. [Testing](#9-testing)
 10. [Building and running locally](#10-building-and-running-locally)
-11. [Phases](#11-phases)
-12. [Risks](#12-risks)
-13. [Decisions, with defaults](#13-decisions-with-defaults)
-14. [References](#14-references)
+11. [CI, releases and the project around the app](#11-ci-releases-and-the-project-around-the-app)
+12. [Phases](#12-phases)
+13. [Risks](#13-risks)
+14. [Decisions, with defaults](#14-decisions-with-defaults)
+15. [References](#15-references)
 
 ---
 
@@ -103,7 +104,7 @@ what the player may do, come from the core.
 the web repository builds its server (phases 1–5). Then solo games on the phone, once `server/core`
 builds for Android (phase 6). Then online tables (phase 7), notifications and the rest of the
 system's pieces (phase 8), Romanian and accessibility (phase 9), and the release (phase 10).
-[Section 11](#11-phases) has the phases.
+[Section 12](#12-phases) has the phases.
 
 ---
 
@@ -150,13 +151,13 @@ system's pieces (phase 8), Romanian and accessibility (phase 9), and the release
   web.
 - **Wear OS, Android TV and an iPhone app.** ChromeOS runs the phone and tablet layouts in a
   window, which the layouts already handle.
-- **Distribution outside Google Play** ([D17](#13-decisions-with-defaults)).
+- **Distribution outside Google Play** ([D17](#14-decisions-with-defaults)).
 
 ---
 
 ## 3. Phase 0: what the other repositories provide
 
-The app needs five things it does not build itself. Each one is a phase, or part of one, in the
+The app needs six things it does not build itself. Each one is a phase, or part of one, in the
 web repository. This plan's phases 1–5 need none of them.
 
 | # | What | Where it is planned | Blocks |
@@ -166,6 +167,7 @@ web repository. This plan's phases 1–5 need none of them.
 | W3 | Game records and replay in `server/core` | Web plan phase 11, optional there and needed here ([§4.6](#46-a-solo-game-survives-the-app-being-killed)) | Phase 6 |
 | W4 | The server deployed, with online tables, drops and replacement | Web plan phases 4, 5 and 9 | Phase 7 |
 | W5 | The server's Android pieces: push, `delegate`, `appState`, `assetlinks.json` | New: not in the web plan yet ([§3.3](#33-w5-what-the-server-adds-for-android)) | Phase 8, and phase 7's App Links |
+| W6 | The server accepts the app's previous protocol version as well as its current one | New: the web plan's §6.8 assumes every client is as new as the server ([§3.4](#34-w6-old-app-versions)) | Phase 7, and every release after the first |
 
 ### 3.1 W2: the core on the phone
 
@@ -189,7 +191,7 @@ emulator):
 
 The core's tests stay in the web repository, as its §10.2 says. This repository tests the bridge.
 An NDK build in the web repository's CI keeps the core building for Android
-([§12](#12-risks)).
+([§13](#13-risks)).
 
 ### 3.2 W3: records and replay
 
@@ -215,6 +217,21 @@ The core hands the record to the app as it grows, and takes it back to resume. F
   `https://<host>/t/<code>` opens the app ([§7.5](#75-links-qr-codes-and-sharing)).
 - **A Firebase project and its service-account key** on the server. The key is a secret, kept out
   of every repository.
+
+### 3.4 W6: old app versions
+
+The web page always matches its server, because the server serves it: on a mismatch, the web plan's
+§6.8 has the page reload itself. An app cannot do that. People update apps days or months late, and
+some never do. So:
+
+- **The server accepts two protocol versions:** its current one and the one before. A change to the
+  protocol is made so that the previous version still works, or it waits for a second change.
+- **Anything older gets `error {code: "version"}`**, which the app shows as an "Update needed" page
+  with Google Play's in-app update ([§11.5](#115-old-app-versions-and-the-server)).
+- **A server deploy that drops a protocol version waits** until the app release that speaks the
+  newer one is published on Google Play.
+- **Solo games never depend on this.** The core ships inside the app, so its protocol always
+  matches.
 
 ---
 
@@ -251,7 +268,7 @@ The core hands the record to the app as it grows, and takes it back to resume. F
 - **Tests:** JUnit, Robolectric, Compose's UI tests, and Roborazzi for screenshots.
 - **Versions:** the current stable releases when phase 1 starts, pinned in
   `gradle/libs.versions.toml`.
-- **SDK levels:** `minSdk` 26 ([D3](#13-decisions-with-defaults)). `targetSdk` is the level
+- **SDK levels:** `minSdk` 26 ([D3](#14-decisions-with-defaults)). `targetSdk` is the level
   Google Play requires when the app ships, 36 as this is written.
 
 ### 4.3 Repository layout
@@ -300,7 +317,7 @@ the desktop client. The About screen links to the source at the release's commit
 - **Ending a game** calls `whist_local_destroy`, which joins the game thread. That can wait for a
   computer player's decision, so it never runs on the UI thread.
 - **Cost.** Reckoner Gamma and Delta think hardest. Phase 6 measures their decisions on the
-  reference phone ([D21](#13-decisions-with-defaults)) and writes the numbers into its outcome.
+  reference phone ([D21](#14-decisions-with-defaults)) and writes the numbers into its outcome.
 
 ### 4.5 The store and the playback queue
 
@@ -318,7 +335,7 @@ This is the web plan's §8.4, unchanged in substance:
   animating it again.
 - **A bid shows at once and goes to the table after four seconds**, unless Undo takes it back (the
   mock-up). With a turn timer, a bid made with less than six seconds left goes at once
-  ([D18](#13-decisions-with-defaults)). The four seconds wait while a solo game is paused.
+  ([D18](#14-decisions-with-defaults)). The four seconds wait while a solo game is paused.
 - **The last trick** comes from the sync and from each `trickWon`, kept across rounds, as on the
   desktop. **The round history** comes from the sync and each `roundScored`. The mock-up showed
   fixed ones.
@@ -342,7 +359,7 @@ This is the web plan's §8.4, unchanged in substance:
   `appState {foreground: false}` (W5) and keeps the socket for as long as Android lets it. If its
   turn comes, the server sends the push ([§7.6](#76-turn-notifications)).
 - **No foreground service.** Android restricts them, and holding a game's connection is not what
-  they are for ([D4](#13-decisions-with-defaults)).
+  they are for ([D4](#14-decisions-with-defaults)).
 - **Back in the foreground**, the app reconnects if it must, says `hello`, and renders the `sync`.
 - **Losing the connection while the app is visible** brings the mock-up's offline banner. It says
   the seat is kept for the server's grace period (30 s, web plan D8), counts down, and offers Try
@@ -450,7 +467,7 @@ Every number here is the mock-up's. Line numbers are those of
   beside it allow.
 - **Notices** (connection news at an online table) sit at the top centre, at most
   `w` − 2 × (172 + 18) wide, and fade after five seconds. On phones they briefly cover the top
-  players' plates ([D11](#13-decisions-with-defaults)).
+  players' plates ([D11](#14-decisions-with-defaults)).
 
 ### 5.4 The desktop layout
 
@@ -768,13 +785,17 @@ check the bridge:
 - destroying a game joins its thread;
 - a record replays to the same snapshot it was taken at.
 
-The emulator runs only when the owner asks ([§10](#10-building-and-running-locally)).
+They run on Gradle's managed devices ([§11.3](#113-emulators-when-wanted)): on the owner's machine
+only when the owner asks ([§10](#10-building-and-running-locally)), and on CI before a release.
 
 ### 9.5 The look
 
 - **Roborazzi, on Robolectric's native graphics, renders each screen from fixtures**, with no
   device. It renders at the mock-up's devices (640 × 360, 915 × 412, 829 × 690, 960 × 600,
   1280 × 800, a phone held upright and split screen), at the default and 130 % text.
+- **Its pictures are committed as references, and CI checks every pull request against them**
+  ([§11.2](#112-screenshot-references)). A change to how a screen looks shows up in the pull
+  request as a changed picture.
 - **The mock-up's pictures of the same screens are the reference** for where things go. Phase 1
   commits a script that takes them, and the pictures, under `docs/android-client-mockup/`. A
   script pairs each of the app's shots with its namesake as
@@ -796,6 +817,15 @@ The emulator runs only when the owner asks ([§10](#10-building-and-running-loca
 - **Phase 8:** the turn notification, against a test Firebase project.
 - **On a real phone, once per phase from phase 6:** the developer option "Don't keep activities"
   and `adb shell am kill` during a solo game; the game must resume at the same trick.
+
+### 9.7 Accessibility checks
+
+The UI tests run with Android's Accessibility Test Framework checks on: touch targets, contrast and
+missing labels. A failure fails the test, so [§8](#8-accessibility) stays true as screens change.
+
+### 9.8 Performance
+
+[§11.6](#116-performance)'s budgets, measured with Macrobenchmark on the reference phone.
 
 ---
 
@@ -824,16 +854,148 @@ The comment rules in the desktop and engine repositories' `CLAUDE.md` go in too.
 - an NDK, and the SDK's CMake;
 - an x86_64 emulator image.
 
-**CI** is one Linux job with fixed worker counts. It builds the debug app, runs the JVM tests
-(layouts, protocol, store and queue) and runs lint. Screenshot comparisons and instrumented tests
-run locally, at the end of a phase.
+**CI** runs on GitHub's machines, never on the owner's ([§11.1](#111-continuous-integration)).
 
 **Pull requests:** change a PR's title or description through the REST API, as the other
 repositories do. `gh pr edit` fails on the owner's repositories with a "Projects (classic)" error.
 
 ---
 
-## 11. Phases
+## 11. CI, releases and the project around the app
+
+### 11.1 Continuous integration
+
+- **GitHub's own Linux runners, and no self-hosted ones** (the owner's call, 2026-10-30). CI never
+  runs on the owner's machine, so the machine rules do not bind it, but it keeps fixed worker counts
+  so that its runs are predictable.
+- **One workflow runs on every pull request and every push to `master`:**
+  - **formatting and static analysis:** ktlint and detekt for Kotlin, Android Lint with warnings as
+    errors, and the Kotlin compiler's warnings as errors;
+  - **the debug and release builds.** The release build runs R8, so a missing keep rule (for
+    kotlinx.serialization or the JNI bridge) fails on CI, not on a phone;
+  - **the JVM tests:** layouts, protocol, store and queue, and the UI flows on Robolectric;
+  - **the screenshot check** against the committed references ([§11.2](#112-screenshot-references));
+  - **the size check** ([§11.6](#116-performance)) and **the licence check**
+    ([§11.8](#118-licences)).
+- **Caches.** Gradle's caches through the official `gradle/actions/setup-gradle`, and the native
+  build's output keyed by the web submodule's commit.
+- **The workflows are locked down.** Actions are pinned to commit SHAs, and the workflow token gets
+  `contents: read` unless a job needs more.
+- **`master` takes a pull request only when CI is green.** Branch protection, with the workflow as
+  a required check, is set by the owner in GitHub's settings; phase 1 asks for it.
+- **Dependency updates come as pull requests** from Dependabot, weekly and grouped, for the version
+  catalog, the Gradle wrapper and the workflows' actions. Each must pass CI like any other pull
+  request.
+
+### 11.2 Screenshot references
+
+- **Roborazzi's reference pictures are committed to git directly, not to Git LFS** (the owner's
+  call, 2026-10-30), under `app/src/test/screenshots/`.
+- **They are recorded and checked on Linux only**, by Robolectric's native graphics with the app's
+  own bundled fonts. CI and the owner's machine then render the same pixels, where a Mac or another
+  font would not.
+- **A reference changes only on purpose:** in a pull request that means to change how a screen
+  looks, in a commit of its own, recorded with Roborazzi's record task. The reviewer sees the old
+  and new pictures in the diff.
+- **The mock-up's pictures are not CI's references.** They stand beside the app's in the side-by-side
+  comparisons of [§9.5](#95-the-look), which a person judges.
+- **Size.** A few hundred pictures of tens of kilobytes each. Every re-recording adds to the
+  history, which is why references change only on purpose.
+
+### 11.3 Emulators, when wanted
+
+- **Gradle's managed devices** declare two headless emulators in the build: Android 8.0 (the
+  oldest, [D3](#14-decisions-with-defaults)) and the newest, both phone-sized and held sideways.
+  One Gradle task starts them, runs the instrumented tests ([§9.4](#94-the-core-on-the-phone)) and
+  stops them.
+- **On the owner's machine** they run only when the owner asks, as the machine rules say.
+- **On CI** they run in a workflow started by hand, and in the release workflow. GitHub's Linux
+  runners have the hardware acceleration the emulator needs.
+
+### 11.4 Releases
+
+- **Versions come from tags.** A tag `vX.Y.Z` on `master` names the release. `versionName` is
+  `X.Y.Z`, and `versionCode` is X × 10 000 + Y × 100 + Z, so it only ever grows. Each release has
+  an entry in `CHANGELOG.md`.
+- **The tag starts the release workflow**, which:
+  - builds the signed App Bundle;
+  - uploads it to Google Play's internal testing track, with Gradle Play Publisher, along with R8's
+    mapping and the native debug symbols ([§11.7](#117-crash-and-freeze-reports));
+  - runs the instrumented tests on the managed devices first, and stops if they fail;
+  - attaches the bundle to a GitHub release.
+- **Signing.** Google Play holds the app's signing key (Play App Signing). CI holds only the upload
+  key, as GitHub secrets in a `release` environment that waits for the owner's approval. The Play
+  service account's key is a secret there too. Nothing secret is ever in the repository. If the
+  upload key leaks, Google Play can replace it.
+- **Moving a release on** from internal to closed testing, and to production with a staged
+  rollout, is the owner's, in the Play Console.
+- **`assetlinks.json`** (W5) names the app signing certificate's fingerprint, which the Play
+  Console shows once the app is set up.
+
+### 11.5 Old app versions and the server
+
+- **The app sends its protocol version in `hello`.** The server accepts the current and the
+  previous one (W6, [§3.4](#34-w6-old-app-versions)).
+- **An app too old for the server shows an "Update needed" page** instead of the lobby, with
+  Google Play's in-app update (the immediate flow). Solo games still work on it.
+- **The order of a change to the protocol:** the server learns the new version while keeping the
+  old one; the app release that speaks the new one is published; only then may a later deploy drop
+  the old one.
+
+### 11.6 Performance
+
+Budgets, measured on the reference phone ([D21](#14-decisions-with-defaults)):
+
+| What | Budget |
+|---|---|
+| Cold start to the main menu | Under 2 s |
+| A trick's animations: a card's flight, the sweep | No dropped frames at the screen's rate |
+| Download from Google Play | Under 15 MB |
+| A paused solo game | No CPU used: the core's thread waits, it does not poll |
+
+- **Macrobenchmark** measures the start and a scripted trick's frame times
+  (`StartupTimingMetric`, `FrameTimingMetric`). It runs on a real phone, when the owner asks and
+  before each release.
+- **A Baseline Profile** recorded from the same journeys ships in the app. It makes Compose's first
+  frames faster.
+- **CI checks the download size** with bundletool's size estimate for a reference phone, and fails
+  above the budget.
+
+### 11.7 Crash and freeze reports
+
+- **Google Play's own reports only** (Android vitals): crashes and freezes from players who allow
+  their phones to send them. No crash reporting library, and nothing else that sends data
+  (the owner's call, 2026-10-30).
+- **Each release uploads R8's mapping and the native debug symbols** (`debugSymbolLevel` set to
+  `FULL`), so a crash in Kotlin or in the core reads as source lines in the Play Console.
+- **The app logs nothing personal**, and its logs never leave the phone.
+
+### 11.8 Licences
+
+- **The app is GPL-3.0.** The About screen links to its source at the release's commit
+  ([§4.3](#43-repository-layout)).
+- **An open-source licences screen** lists every library and font with its licence text. It is
+  generated at build time with AboutLibraries. The fonts (OFL), the engine and `server/core`
+  (AGPL-3.0-or-later) are not Gradle dependencies, so they are added to it by hand.
+- **CI fails on a dependency whose licence is missing or not on the allowed list**, so a new library
+  is a decision, not an accident.
+
+### 11.9 The repository
+
+- **`CLAUDE.md`:** the machine rules and their Android equivalents
+  ([§10](#10-building-and-running-locally)), the comment rules, and how to edit a pull request.
+- **`README.md`:** what the app is, how to build, run and test it, how to record screenshots, and
+  links to this plan and the mock-up.
+- **`.editorconfig`:** Kotlin in Kotlin's own style, which ktlint enforces. C++ in `src/main/cpp/`
+  in the owner's house style, with Allman braces, as in the desktop client
+  ([D26](#14-decisions-with-defaults)).
+- **`.gitignore`**, and **a pull request template:** what changed, how it was checked, and the
+  comparisons for a visual change.
+- **`CHANGELOG.md`**, from the first release.
+
+---
+
+## 12. Phases
 
 Each phase is a branch and a pull request. Its outcome is written under it when it closes: what
 was built, what the owner decided, and where the build departed from this plan. Sizes are
@@ -841,15 +1003,19 @@ relative: S, M, L.
 
 Phases 1–5 need nothing from the web repository. They run on hand-written fixtures in the
 protocol's shape (web plan §6.5 and §6.6), replaced by the web repository's own fixtures as soon
-as those exist. Phase 6 waits for W2 and W3, phase 7 for W1 and W4, and phase 8 for W5
+as those exist. Phase 6 waits for W2 and W3, phase 7 for W1, W4 and W6, and phase 8 for W5
 ([§3](#3-phase-0-what-the-other-repositories-provide)).
 
 ### Phase 1: skeleton — S
 
 - **Work:**
   - the Gradle project, with one app module and the version catalog;
-  - `CLAUDE.md`, with the machine rules and the comment rules ([§10](#10-building-and-running-locally));
-  - CI;
+  - the repository's files: `CLAUDE.md`, `README.md`, `.editorconfig`, `.gitignore` and the pull
+    request template ([§11.9](#119-the-repository));
+  - CI ([§11.1](#111-continuous-integration)): formatting, static analysis, lint, both builds, the
+    JVM tests, the screenshot check, the size and licence checks; Dependabot;
+  - Roborazzi, with the first references: the rotate and too-small pages
+    ([§11.2](#112-screenshot-references));
   - the hand-written fixtures, under `app/src/test/resources/fixtures/`;
   - `tools/import_assets.py`, and the imported art, fonts and catalogues;
   - the theme: colours, fonts and panels from the desktop client's `Theme.cpp` and `Panel.cpp`;
@@ -858,6 +1024,7 @@ as those exist. Phase 6 waits for W2 and W3, phase 7 for W1 and W4, and phase 8 
     pages.
 - **Done when:**
   - it builds and tests under the machine rules, on the owner's machine and on CI;
+  - CI is green on this phase's pull request, and `master` requires it (the owner sets this);
   - on a phone, the app shows the rotate page held upright, and the too-small page in a small
     split-screen window.
 
@@ -937,16 +1104,18 @@ as those exist. Phase 6 waits for W2 and W3, phase 7 for W1 and W4, and phase 8 
   - Reckoner Gamma and Delta's decision times on the reference phone are written into the
     outcome.
 
-### Phase 7: online tables — L (needs W1 and W4)
+### Phase 7: online tables — L (needs W1, W4 and W6)
 
 - **Work:**
   - `RemoteLink`: `hello`, the token, `sync` and reconnection;
+  - the "Update needed" page and the in-app update ([§11.5](#115-old-app-versions-and-the-server));
   - creating and joining tables, and the lobby;
   - App Links, QR codes and the share sheet;
   - presence, drops and returns, the turn timer, the round hold and the offline banner;
   - going to the background and coming back.
 - **Done when:**
   - two phones and a browser finish a game at the deployed server;
+  - an app speaking an older protocol than the server accepts shows "Update needed";
   - a phone sent to the background mid-game and brought back carries on;
   - a link and a QR code each open Join with the code filled in.
 
@@ -979,34 +1148,48 @@ as those exist. Phase 6 waits for W2 and W3, phase 7 for W1 and W4, and phase 8 
 ### Phase 10: release — M
 
 - **Work:**
-  - the Play Console listing, the App Bundle and Play App Signing;
-  - version codes;
-  - the privacy policy and the data safety form: no accounts, a display name, the FCM token;
-  - the About screen's link to the source at the release's commit;
+  - the Play Console listing, and Play App Signing;
+  - the release workflow ([§11.4](#114-releases)): versions from tags, the signed App Bundle, the
+    upload key in a protected environment, Gradle Play Publisher, R8's mapping and the native
+    symbols;
+  - the managed devices on CI ([§11.3](#113-emulators-when-wanted));
+  - Macrobenchmark, the Baseline Profile, and [§11.6](#116-performance)'s budgets;
+  - the privacy policy and the data safety form: no accounts, a display name, the FCM token, and no
+    data collected beyond Google Play's own reports;
+  - the About screen's link to the source, and the open-source licences screen
+    ([§11.8](#118-licences));
   - internal testing, then closed testing, and the pre-launch report.
-- **Done when:** the app is on Google Play's closed testing track, and the pre-launch report has no
-  crashes.
+- **Done when:**
+  - a tag on `master` puts a signed bundle on the internal testing track, through CI alone;
+  - the budgets are met on the reference phone;
+  - the app is on the closed testing track, and the pre-launch report has no crashes.
 
 ---
 
-## 12. Risks
+## 13. Risks
 
 | Risk | What keeps it small |
 |---|---|
 | The web server and protocol are not built yet | Phases 1–5 need nothing from them. Fixtures in the protocol's shape stand in, and [§3](#3-phase-0-what-the-other-repositories-provide) says what blocks what |
 | The core stops building for Android as the web repository changes | `server/core` is Drogon-free by design (web plan §4.3). An NDK build in the web repository's CI catches a regression where it is made |
 | Android kills a solo game | Records and replay ([§4.6](#46-a-solo-game-survives-the-app-being-killed)), tested with `am kill` from phase 6 on |
-| Reckoners think slowly on old phones | Measured in phase 6. The strategy list can say which players think longest ([D21](#13-decisions-with-defaults)) |
+| Reckoners think slowly on old phones | Measured in phase 6. The strategy list can say which players think longest ([D21](#14-decisions-with-defaults)) |
 | An overlap at a size nobody tried | [§9.1](#91-the-layouts)'s tests over every window, table size and font scale, as the mock-up's checker did |
 | The scaled density surprises Compose (text rendering, touch slop, ripples) | Phase 2's debug screen shows it early. The fallback is `graphicsLayer` scaling for the table alone |
 | Turn notifications arrive late or never (Doze, makers' battery savers) | High-priority FCM data messages. The server's grace period and the computer player are the safety net: a missed notification costs a move, not the game |
-| Phone connections drop more than computers' | The web plan's grace period. Phase 7 measures how often switching apps trips it ([D13](#13-decisions-with-defaults)) |
+| Phone connections drop more than computers' | The web plan's grace period. Phase 7 measures how often switching apps trips it ([D13](#14-decisions-with-defaults)) |
 | The mock-up's approximations ported as if they were final | [§6.1](#61-who-decides-what)'s rule, and [§6.4](#64-from-the-mock-ups-script)'s last column |
 | The look takes longer than planned | Phases 3 and 5 are sized L. Comparisons close every visual phase |
+| An old app meets a newer server | The server accepts the previous protocol version too (W6), and the app asks to be updated past that ([§11.5](#115-old-app-versions-and-the-server)) |
+| Screenshots differ between machines, and the check fails for no reason | References are recorded and checked on Linux only, with the app's own fonts ([§11.2](#112-screenshot-references)) |
+| The repository grows with every re-recorded screenshot | References change only on purpose, in commits of their own. Git LFS was considered and declined (D24) |
+| The upload key leaks | It lives only in a protected GitHub environment. Google Play holds the signing key and can replace the upload key |
+| A dependency update breaks the app | Dependabot's pull requests pass CI before they merge |
+| A crash nobody can read | R8's mapping and the native symbols go up with every release ([§11.7](#117-crash-and-freeze-reports)) |
 
 ---
 
-## 13. Decisions, with defaults
+## 14. Decisions, with defaults
 
 The plan assumes each default until the owner decides otherwise.
 
@@ -1033,10 +1216,18 @@ The plan assumes each default until the owner decides otherwise.
 | D19 | Playing a card | Two taps, or a flick. One tap is a setting |
 | D20 | Languages | English and Romanian, as Android's per-app language |
 | D21 | The reference phone | The slowest phone at hand with a 360 dp short side and Android 8 or later. Phase 6 measures the Reckoners on it |
+| D22 | Crash reports | **Decided by the owner, 2026-10-30:** Google Play's own reports only |
+| D23 | Where CI runs | **Decided by the owner, 2026-10-30:** GitHub's own runners, no self-hosted ones |
+| D24 | Where the screenshot references live | **Decided by the owner, 2026-10-30:** in git directly, not Git LFS |
+| D25 | Dependency updates | Dependabot, weekly and grouped |
+| D26 | Code style | Kotlin in Kotlin's own style, enforced by ktlint. C++ in the owner's house style, with Allman braces, as in the desktop client |
+| D27 | Versions | Tags `vX.Y.Z` on `master`. `versionCode` = X × 10 000 + Y × 100 + Z |
+| D28 | Performance budgets | [§11.6](#116-performance)'s: start under 2 s, no dropped frames in a trick, a download under 15 MB |
+| D29 | The licences screen | AboutLibraries, with a licence check on CI |
 
 ---
 
-## 14. References
+## 15. References
 
 **This repository**
 
