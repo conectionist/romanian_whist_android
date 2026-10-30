@@ -174,7 +174,9 @@ body
 }
 .glass *, .glass *::before, .glass *::after { box-sizing: border-box; }
 .glass button { font: inherit; color: inherit; }
-.app, .app-host, .overlay-host { position: absolute; inset: 0; }
+.app { position: absolute; inset: 0; }
+/* The screens draw in the game's own units; below the big layout, these scale them up whole. */
+.app-host, .overlay-host { position: absolute; left: 0; top: 0; width: 100%; height: 100%; transform-origin: 0 0; }
 .app, .app-host { overflow: clip; }
 .overlay-host { z-index: 80; pointer-events: none; }
 .overlay-host .scrim, .overlay-host .sheet { pointer-events: auto; }
@@ -322,7 +324,7 @@ body
 }
 .red { color: var(--red-suit); }
 
-/* name panels, three shapes: the desktop's plaque, a phone's upright badge, and your own slim plaque */
+/* name panels, three shapes: the desktop's plaque, an opponent's flat plate, and your own slim plaque */
 .seat { position: absolute; transform-origin: 0 0; z-index: 30; }
 .portrait
 {
@@ -368,15 +370,7 @@ body
 .seat.plaque .pill { padding: 2px 12px; font-size: 19px; }
 .seat.plaque .pill svg { width: 17px; height: 17px; }
 
-/* a phone's badge: the same panel, upright and narrow, so the seats fit round the table */
-.seat.badge { width: 64px; height: 104px; display: grid; justify-items: center; align-content: start; gap: 2px; padding: 6px 3px 5px; text-align: center; }
-.seat.badge .portrait { width: 48px; height: 54px; border-radius: 6px; }
-.seat.badge .name { max-width: 58px; font-size: 13.5px; line-height: 1.2; }
-.seat.badge.active .name::before { content: none; }
-.seat.badge .pill { min-width: 40px; padding: 0 7px; font-size: 12.5px; line-height: 17px; }
-.seat.badge .pill svg { width: 12px; height: 12px; }
-
-/* your own seat on a phone: slim, so the hand above it keeps the room */
+/* your own seat below the desktop size: slim, so the hand beside it keeps the room */
 .seat.mine { width: 186px; height: 58px; display: flex; align-items: center; gap: 10px; padding: 5px 12px 5px 6px; }
 .seat.mine .portrait { width: 42px; height: 48px; border-radius: 6px; }
 .seat.mine .who { min-width: 0; display: grid; gap: 2px; }
@@ -408,9 +402,8 @@ body
   box-shadow: 0 0 0 2px rgba(18, 12, 7, 0.85), 0 3px 8px rgba(0, 0, 0, 0.6);
 }
 .seat .chipbadge svg { width: 17px; height: 17px; }
-.seat.badge .chipbadge { left: 39px; top: 40px; width: 24px; height: 24px; }
 
-/* sideways, the opponents' plates are flat, so they take little of the height */
+/* the opponents' plates are flat, so they take little of the table's height */
 .seat.plate { width: 128px; height: 54px; display: flex; align-items: center; gap: 8px; padding: 4px 10px 4px 5px; }
 .seat.plate .portrait { width: 38px; height: 44px; border-radius: 6px; }
 .seat.plate .who { min-width: 0; display: grid; gap: 2px; }
@@ -496,17 +489,6 @@ body
 .hcard.flying { transition: transform 0.46s cubic-bezier(0.3, 0.7, 0.2, 1); z-index: 46; }
 .hcard.flying .face { transform: none; box-shadow: 0 6px 14px rgba(0, 0, 0, 0.45); }
 
-/* the phone's top bar: the desktop's menu bar, turned into an Android app bar that runs under the status bar */
-.topbar
-{
-  position: absolute; left: 0; right: 0; top: 0;
-  display: flex; align-items: center; gap: 2px;
-  padding-left: 4px; padding-right: 6px;
-  background: linear-gradient(180deg, #2e1c10, #1a1009);
-  border-bottom: 1px solid var(--panel-border);
-  box-shadow: 0 1px 0 rgba(201, 164, 92, 0.22), 0 6px 16px rgba(0, 0, 0, 0.45);
-  z-index: 50;
-}
 .iconbtn
 {
   width: 48px; height: 48px; flex: none;
@@ -516,22 +498,9 @@ body
 }
 .iconbtn svg { width: 24px; height: 24px; color: var(--gold); }
 .iconbtn:active { background: rgba(242, 211, 140, 0.12); }
-.tb-title { flex: 1; min-width: 0; padding: 0 4px; }
-.tb-title .t1 { font-family: var(--f-head); font-size: 19px; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.tb-title .t2 { font-size: 13.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.trumpchip
-{
-  flex: none;
-  display: flex; align-items: center; gap: 8px;
-  height: 48px; padding: 0 6px 0 10px;
-  border: 0; border-radius: 10px; background: none;
-  cursor: pointer;
-}
-.trumpchip .lbl { font-size: 10.5px; font-weight: 700; letter-spacing: 0.16em; text-transform: uppercase; color: var(--muted); text-align: right; line-height: 1.25; }
-.trumpchip .lbl b { display: block; font-family: var(--f-head); font-weight: 400; letter-spacing: 0; text-transform: none; font-size: 15px; color: var(--cream); }
 .mini-card { width: 30px; height: 43.5px; border-radius: 3.5px; overflow: hidden; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.6); flex: none; }
 
-/* sideways: the round, the trick and the trump in one corner, opening the scoreboard */
+/* the round, the trick and the trump in one corner, opening the scoreboard */
 .infochip
 {
   display: flex; align-items: center; gap: 10px;
@@ -553,9 +522,10 @@ body
   transform: translateX(-50%);
   max-width: calc(100% - 24px);
   padding: 7px 16px;
-  border-radius: 99px;
+  border-radius: 18px;
   font-size: 16px; line-height: 1.25;
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  width: max-content;
+  text-align: center; text-wrap: balance;
   z-index: 44;
 }
 .promptchip.turn { color: var(--gold-bright); }
@@ -568,10 +538,12 @@ body
 .bidpanel { position: absolute; z-index: 44; padding: 12px 12px 10px; text-align: center; }
 .bidpanel .q { font-family: var(--f-head); font-size: 18px; margin-bottom: 9px; }
 .bidrow { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
-.bidpanel.compact { padding: 9px 10px 8px; }
-.bidpanel.compact .q { font-size: 16px; margin-bottom: 6px; }
-.bidpanel.compact .bidbtn { flex: 1 0 44px; height: 44px; }
-.bidpanel.compact .note { font-size: 12.5px; margin-top: 6px; }
+.bidpanel.compact { padding: 8px 12px 7px; }
+.bidpanel.compact .bidline { display: flex; align-items: center; justify-content: center; gap: 12px; }
+.bidpanel.compact .q { font-size: 17px; margin: 0; white-space: nowrap; }
+.bidpanel.compact .bidrow { flex: 0 1 auto; }
+.bidpanel.compact .bidbtn { flex: 0 0 48px; height: 46px; }
+.bidpanel.compact .note { font-size: 13px; margin-top: 5px; }
 .bidbtn
 {
   flex: 1 1 0; max-width: 52px; min-width: 0;
@@ -663,7 +635,7 @@ body
 /* News, not a state: it gives the seats under it back after a few seconds. */
 @keyframes notice-out { to { opacity: 0; visibility: hidden; } }
 
-/* sheets: a bottom sheet on a phone, the desktop's centred sheet on a big screen */
+/* sheets: a bottom sheet below the desktop size, the desktop's centred sheet above it */
 .scrim { position: absolute; inset: 0; background: var(--scrim); z-index: 70; animation: fade 0.25s ease-out both; }
 @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
 .bsheet
@@ -965,7 +937,7 @@ body
 .portraits .pic.on { opacity: 1; box-shadow: 0 0 0 3px var(--gold-bright), 0 0 14px rgba(242, 211, 140, 0.5); }
 .summary { text-align: center; color: var(--muted); font-size: 15px; }
 
-/* full-screen pages on a phone: an app bar, content that scrolls, an action bar that stays */
+/* full-screen pages below the desktop size: an app bar, content that scrolls, an action bar that stays */
 .page { position: absolute; inset: 0; display: flex; flex-direction: column; background: radial-gradient(ellipse at 50% 0%, #2a190d 0%, #150d07 55%, #0b0704 100%); }
 .appbar
 {
@@ -980,6 +952,8 @@ body
 .appbar h1 { flex: 1; min-width: 0; margin: 0 4px; font-family: var(--f-head); font-weight: 400; font-size: 22px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .appbar .code { font-family: var(--f-head); color: var(--gold-bright); letter-spacing: 0.08em; }
 .page .content { flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: 18px 18px 24px; }
+/* Larger system text: the pages and sheets reflow, so they take it in full. */
+.page .content, .sheet .body { zoom: var(--text, 1); }
 .page .content.narrow > * { max-width: 560px; margin-left: auto; margin-right: auto; }
 .actionbar
 {
@@ -1042,6 +1016,13 @@ body
 .invite .qrrow { display: flex; gap: 14px; align-items: center; justify-content: center; }
 .invite .qrrow .grow { display: grid; gap: 8px; min-width: 0; }
 .invite p { margin: 0; color: var(--muted); font-size: 14.5px; line-height: 1.4; text-wrap: balance; }
+.page .invite { container-type: inline-size; }
+@container (max-width: 420px)
+{
+  .invite .qrrow { flex-direction: column; }
+  .invite .code { font-size: 32px; }
+  .invite .frow { flex-wrap: wrap; }
+}
 .qr { flex: none; padding: 7px; border-radius: 8px; background: #f1e6cc; line-height: 0; }
 .qr svg { display: block; }
 .seatrow { display: flex; align-items: center; gap: 12px; padding: 8px 0; border-top: 1px solid rgba(201, 164, 92, 0.12); min-height: 66px; }
@@ -1158,6 +1139,13 @@ body
 .launcher .ico { width: 64px; height: 64px; border-radius: 50%; overflow: hidden; position: relative; background: radial-gradient(ellipse at 50% 40%, #2a6142 0%, #17402a 70%, #0f2c1d 100%); box-shadow: 0 6px 14px rgba(0, 0, 0, 0.6); }
 .launcher .ico .medal { left: -75.5px; top: -75.5px; transform: scale(0.42); }
 
+/* a window taller than wide, or too small */
+.turnpage { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 14px; text-align: center; }
+.turnpage svg.turn { width: 72px; height: 72px; color: var(--gold-bright); }
+.turnpage h2 { margin: 0; font-family: var(--f-head); font-weight: 400; font-size: 24px; line-height: 1.2; text-wrap: balance; }
+.turnpage p { margin: 0; max-width: 34ch; color: var(--cream); font-size: 16.5px; line-height: 1.45; }
+.turnpage p.small { color: var(--muted); font-size: 15px; }
+
 /* the real-size view: this screen, less a thin bar to leave it by */
 .realview
 {
@@ -1218,6 +1206,10 @@ body
       <span class="label-row" id="device-label">Device</span>
       <div class="devices" id="devices" role="radiogroup" aria-labelledby="device-label"></div>
     </div>
+    <div class="chooser">
+      <span class="label-row" id="text-label">System text size</span>
+      <div class="devices" id="textsize" role="radiogroup" aria-labelledby="text-label"></div>
+    </div>
     <button class="realsize" id="realsize" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>Open at this screen's size</button>
     <nav class="tabs" id="tabs" aria-label="Screens"></nav>
     <div class="chooser" id="variants-row" hidden>
@@ -1241,10 +1233,12 @@ body
     </div>
   </div>
   <footer class="notes">
-    <p>Sizes are in dp, as Android measures them, and each device is drawn at its own: a 412 × 915 phone, a
-      690 × 829 foldable opened, a 1280 × 800 tablet. The client chooses its layout from Android's window size classes
-      (compact, medium, expanded), so the same screen can be tried on each. The table, seat places, hand fan, played
-      cards and corner panels follow the desktop client's source, and the colours and fonts its theme. The address
+    <p>Sizes are in dp, as Android measures them, and each device is drawn at its own, held sideways: a 640 × 360
+      small phone, a 915 × 412 phone, an 829 × 690 foldable opened, a 960 × 600 small tablet, a 1280 × 800 tablet.
+      The game is drawn once at 640 × 360 dp, the least it needs, and scaled up to fill bigger windows, so a bigger
+      screen gets bigger cards and text. From 1100 × 740 dp it has room for the desktop client's layout, scoreboard
+      included. A larger system text size counts as a smaller screen. The table, seat places, hand fan, played cards
+      and corner panels follow the desktop client's source, and the colours and fonts its theme. The address
       <code>whist.example</code> stands in for the real host.</p>
   </footer>
 </div>
@@ -1336,6 +1330,7 @@ const ICONS = {
   mail: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>',
   nearby: '<circle cx="12" cy="12" r="2"/><path d="M7.8 7.8a6 6 0 0 0 0 8.4M16.2 7.8a6 6 0 0 1 0 8.4M5 5a10 10 0 0 0 0 14M19 5a10 10 0 0 1 0 14"/>',
   dots: '<path d="M5.5 12h.01M12 12h.01M18.5 12h.01" stroke-width="3"/>',
+  turn: '<rect x="7" y="2.5" width="10" height="17" rx="2"/><path d="M11 16.5h2"/><path d="M19.5 13a8 8 0 0 1-3 7.5"/><path d="M16 22l.6-1.6L15 19.7"/>',
   vibrate: '<rect x="8" y="4" width="8" height="16" rx="1.5"/><path d="M4.5 9v6M19.5 9v6"/>',
   screen: '<rect x="6" y="3" width="12" height="18" rx="2"/><path d="M10 18h4"/>',
   bell: '<path d="M6 16v-5a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/>',
@@ -1393,39 +1388,48 @@ function backSvg()
   return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
 }
 
-// ---------- devices and size classes ----------
+// ---------- devices and layouts ----------
 
-// Sizes in dp. status and nav are the system bars the app draws under.
+// Sizes in dp. status and nav are the system bars the app draws under; a phone held sideways
+// hides them while a game is on.
 const DEVICES = {
-  phone: { label: "Phone", w: 412, h: 915, status: 32, nav: 24, radius: 48, hole: true },
-  "phone-land": { label: "Phone sideways", w: 915, h: 412, status: 0, nav: 0, radius: 48, immersive: true },
-  fold: { label: "Foldable", w: 690, h: 829, status: 28, nav: 20, radius: 30, hole: true },
+  "phone-small": { label: "Small phone", w: 640, h: 360, status: 0, nav: 0, radius: 40, immersive: true },
+  phone: { label: "Phone", w: 915, h: 412, status: 0, nav: 0, radius: 48, immersive: true },
+  fold: { label: "Foldable", w: 829, h: 690, status: 24, nav: 20, radius: 30 },
+  "tablet-small": { label: "Small tablet", w: 960, h: 600, status: 24, nav: 20, radius: 28 },
   tablet: { label: "Tablet", w: 1280, h: 800, status: 24, nav: 20, radius: 30 },
-  "tablet-up": { label: "Tablet upright", w: 800, h: 1280, status: 24, nav: 20, radius: 30 },
+  "phone-up": { label: "Phone upright", w: 412, h: 915, status: 32, nav: 24, radius: 48, hole: true },
+  split: { label: "Split screen", w: 456, h: 412, status: 0, nav: 0, radius: 48, immersive: true, noCutout: true },
 };
 
-// Android's window size classes, and the layout this client draws for each.
-function sizeClass(w, hgt)
+// The game is drawn once at this size, the smallest that shows every card and name readably,
+// and scaled up whole to fit bigger windows. Below it the table can't be read.
+const BASE_W = 640, BASE_H = 360;
+
+// From this size up, the desktop's corner panels fit beside the table with readable text, so the
+// game uses the desktop's layout and they stay on screen.
+const BIG_W = 1100, BIG_H = 740;
+
+// Larger system text counts as a smaller window: the layout is chosen as if the window were
+// smaller by the same factor, so the panels go back behind a tap sooner.
+function chooseLayout(w, hgt, textScale, real)
 {
-  const width = w < 600 ? "compact" : w < 840 ? "medium" : "expanded";
-  const height = hgt < 480 ? "compact" : hgt < 900 ? "medium" : "expanded";
-  let mode;
-  if (hgt < 480)
-    mode = "short";
-  else if (w < 600)
-    mode = "compact";
-  else if (w / hgt >= 1.25)
-    mode = "desk";
-  else
-    mode = "tall";
-  return { width, height, mode };
+  if (hgt > w)
+    return { mode: "portrait", scale: 1, size: "Upright" };
+  if (w / textScale >= BIG_W && hgt / textScale >= BIG_H)
+    return { mode: "desk", scale: 1, size: "Big" };
+  const scale = Math.min(w / BASE_W, hgt / BASE_H);
+  // A browser around the real-size view takes some of the height an app would have.
+  if (scale < 1 && !(real && scale >= 0.8))
+    return { mode: "tiny", scale: 1, size: "Too small" };
+  return { mode: "scaled", scale, size: scale < 1.25 ? "Small" : "Medium" };
 }
 
 const MODE_TEXT = {
-  compact: "Compact width: the phone held upright. The table takes the whole width and the players sit on its rim; your hand is at the bottom, where your thumb is. The scoreboard and the trick's details wait behind the trump card in the app bar.",
-  short: "Compact height: the phone held sideways goes full screen and the table takes the whole height. Only the round, the trump and what you must do stay on screen; tap the trump and the scoreboard slides in from the side.",
-  tall: "Medium width, taller than wide: the phone's layout, larger. The table still comes first, and the scoreboard waits behind the trump card.",
-  desk: "Expanded width: the desktop client's own layout. A tablet held sideways has room for the corner panels without shrinking the table.",
+  portrait: "Taller than wide. The game is played sideways, so a native app opens it in landscape; this page covers what that can't, such as a window in split screen or a foldable's narrow screen.",
+  tiny: `Smaller than ${BASE_W} × ${BASE_H} dp, the least that shows every card and name readably. Rather than a cramped table, the app asks for a bigger window.`,
+  scaled: `The game drawn at ${BASE_W} × ${BASE_H} dp and scaled up to fit, text and all. The table and cards take the screen; the scores and the trick's details are one tap away, behind the round chip in the corner.`,
+  desk: "Big enough for the desktop client's own layout: its corner panels stay on screen beside the table, with readable text.",
 };
 
 // ---------- the sample game: round 11 of 29, seven cards, trump the 7 of hearts ----------
@@ -1544,7 +1548,7 @@ function seatsFor({ taken, active = null, cards, bids = BIDS, replaced = [], awa
 // The wood's box in the desktop's table space: 1020 units across, the logo's rim at 107.5,
 // the racks on the rim at 452, the lead mark at 416.
 const BOX = 1020, BOX_C = 510, RIM_R = 452, LOGO_R = 107.5, LEAD_R = 416;
-const NATIVE = { plaque: [259, 118], badge: [64, 104], plate: [128, 54], mine: [186, 58] };
+const NATIVE = { plaque: [259, 118], plate: [128, 54], mine: [186, 58] };
 
 // src/table/TableSpace.h: the box the desktop client fits to its window, panels included.
 const FIT = { x: -172, y: -150, w: 1880, h: 1324 };
@@ -1576,7 +1580,7 @@ const DIRECTIONS = Object.fromEntries(Object.entries(CORNERS).map(([n, corners])
 // wood's rim at 510, whichever way they face.
 const SEAT_CLEARANCE = 533 / 510;
 
-// On a phone the seats come in over the wood, as far as this share of its radius, so that the
+// Below the desktop size the seats come in over the wood, as far as this share of its radius, so that the
 // table can fill the screen's narrow side. Their racks and played cards move in with them.
 const SEAT_INSET = 0.62;
 
@@ -1596,7 +1600,9 @@ const place = (kind, x, y, scale) => ({ kind, x, y, scale, w: NATIVE[kind][0] * 
 // from the desktop's clearance (seats outside it) to SEAT_INSET (seats over it). cardMax is the
 // lowest your played card may reach, seatMax the lowest any seat may, woodBelow the lowest the
 // wood may run (under your hand, if need be).
-function seatRing({ x0, x1, y0, n, bw, bh, woodTop, woodMaxR, woodBelow, cardMax, seatMax })
+// avoid holds the corner controls: a seat under one of the top ones must sit below it, a seat
+// over one of the bottom ones above it.
+function seatRing({ x0, x1, y0, n, bw, bh, woodTop, woodMaxR, woodBelow, cardMax, seatMax, avoid = [] })
 {
   const cx = (x0 + x1) / 2, halfW = (x1 - x0) / 2;
   const dirs = DIRECTIONS[n];
@@ -1611,8 +1617,19 @@ function seatRing({ x0, x1, y0, n, bw, bh, woodTop, woodMaxR, woodBelow, cardMax
       const d = rIn + reach(a, bw, bh);
       if (Math.abs(Math.cos(a)) * d + bw / 2 > halfW)
         return null;
-      lo = Math.max(lo, y0 + bh / 2 - Math.sin(a) * d);
-      hi = Math.min(hi, seatMax - bh / 2 - Math.sin(a) * d);
+      const dy = Math.sin(a) * d;
+      lo = Math.max(lo, y0 + bh / 2 - dy);
+      hi = Math.min(hi, seatMax - bh / 2 - dy);
+      const x = cx + Math.cos(a) * d - bw / 2;
+      for (const r of avoid)
+      {
+        if (x >= r.x + r.w || x + bw <= r.x)
+          continue;
+        if (r.y <= y0)
+          lo = Math.max(lo, r.y + r.h + bh / 2 - dy);
+        else
+          hi = Math.min(hi, r.y - bh / 2 - dy);
+      }
     }
     return lo <= hi ? [lo, hi] : null;
   };
@@ -1657,73 +1674,69 @@ function trickScale(R, rIn, angles, n, capPx)
   return { rackR, pipR: (logo + hgt + rackR - 9) / 2, logoK: logo / LOGO_R, boost: hgt / base };
 }
 
-// The phone held upright (compact), and medium screens taller than wide (tall): the table across
-// the whole width, the players on its rim, your hand and your plaque at the bottom.
-function layoutUpright(ctx, n)
+// The table layout, in the window's own units once it is scaled: at least 640 x 360, with the
+// table across the whole height. The round table leaves the four corners free, and they hold the
+// few controls, so the seats keep out of them.
+function layoutScaled(ctx, n)
 {
   const { w, h: hgt, top, bottom, mode } = ctx;
-  const tall = mode === "tall";
-  const k = tall ? clamp(Math.min(w / 412, hgt / 915), 1, 1.25) : 1;
-  const barBottom = top + 56;
-  const bw = NATIVE.badge[0] * k, bh = NATIVE.badge[1] * k;
-  const cw = Math.round(tall ? clamp(Math.min(w * 0.16, hgt * 0.115), 92, 124) : clamp(w * 0.205, 70, 90));
-  const ch = cw * 726 / 500;
-  const mine = place("mine", 0, 0, k);
-  const mineY = hgt - bottom - mine.h - 10;
-  const handTop = mineY + 8 - ch;
-  const liftLegal = Math.round(ch * 0.1), liftSel = Math.round(ch * 0.24);
-  const chipY = handTop - liftSel - 46;
-
-  const ring = seatRing({ x0: 4, x1: w - 4, y0: barBottom + 6, n, bw, bh, woodTop: barBottom + 2, woodMaxR: w / 2 - 4,
-                          woodBelow: chipY + 24, cardMax: chipY - 6, seatMax: chipY - 4 });
-  const { cx, cy, R } = ring;
-  const seats = [{ ...mine, x: cx - mine.w / 2, y: mineY }, ...ring.seats.map(p => place("badge", p.x, p.y, k))];
-  const bidW = Math.min(w - 16, 470);
-  return {
-    mode,
-    table: { cx, cy, R },
-    seats,
-    angles: ring.angles,
-    ...trickScale(R, ring.rIn, ring.angles, n, ch),
-    hand: { cx, top: handTop, cw, ch, maxStep: cw * 0.6, maxSpan: w - 44, arc: 0.9 * cw / 84, rot: 2, liftLegal, liftSel },
-    chipY,
-    bid: { x: (w - bidW) / 2, y: handTop - 12 - 156, w: bidW, scale: 1 },
-  };
-}
-
-// The phone held sideways (compact height): full screen, the table across the whole height. The
-// round table leaves the four corners free, and they hold the few controls.
-function layoutSideways(ctx, n)
-{
-  const { w, h: hgt, mode } = ctx;
   const [bw, bh] = NATIVE.plate;
   const cw = Math.round(clamp(hgt * 0.2, 62, 92));
   const ch = cw * 726 / 500;
-  const handTop = hgt - ch * 0.64;
+  const handTop = hgt - bottom - ch * 0.64;
   const liftSel = Math.round(ch * 0.28);
+  const chipY = handTop - liftSel - 44;
+  const avoid = [
+    { x: 0, y: 0, w: 64, h: top + 64 },
+    { x: w - CHIP_W - 14, y: 0, w: CHIP_W + 14, h: top + 82 },
+    { x: 0, y: hgt - bottom - 70, w: 186, h: bottom + 70 },
+    { x: w - 124, y: hgt - bottom - 64, w: 124, h: bottom + 64 },
+  ];
   // The hand may cover the wood's near edge, as on the desktop, but never your played card.
-  const ring = seatRing({ x0: 8, x1: w - 8, y0: 4, n, bw, bh, woodTop: 0, woodMaxR: hgt, woodBelow: hgt + 40,
-                          cardMax: handTop - 6, seatMax: handTop - 2 });
+  const ring = seatRing({ x0: 8, x1: w - 8, y0: top + 4, n, bw, bh, woodTop: top, woodMaxR: hgt, woodBelow: hgt + 40,
+                          cardMax: handTop - 6, seatMax: handTop - 2, avoid });
   const { cx, cy, R } = ring;
   const mineScale = 0.9;
-  const seats = [place("mine", 8, hgt - 8 - 58 * mineScale, mineScale), ...ring.seats.map(p => place("plate", p.x, p.y, 1))];
-  const bidW = clamp(2 * ring.rIn - 12, 220, 440);
+  const seats = [place("mine", 8, hgt - bottom - 8 - 58 * mineScale, mineScale), ...ring.seats.map(p => place("plate", p.x, p.y, 1))];
+  // The band across the table between the players above it and those beside or below: nothing
+  // is played there while you bid or wait for a connection, so the bid buttons and the banner go
+  // there, as wide as the window allows.
+  let bandTop = top + 4, bandBottom = handTop - 4;
+  for (const seat of ring.seats)
+  {
+    if (seat.y + bh / 2 < cy)
+      bandTop = Math.max(bandTop, seat.y + bh + 4);
+    else
+      bandBottom = Math.min(bandBottom, seat.y - 4);
+  }
+  const band = { mid: (bandTop + bandBottom) / 2, w: Math.min(w - 48, 600) };
+  // The line above your hand fits between the seats beside it, on two lines if it must.
+  let half = w / 2 - 190;
+  for (const seat of ring.seats)
+  {
+    if (seat.y < chipY + 52 && seat.y + bh > chipY - 4)
+      half = Math.min(half, seat.x > cx ? seat.x - cx - 6 : cx - (seat.x + bw) - 6);
+  }
   return {
     mode,
     table: { cx, cy, R },
     seats,
     angles: ring.angles,
     ...trickScale(R, ring.rIn, ring.angles, n, ch * 1.1),
-    hand: { cx, top: handTop, cw, ch, maxStep: cw * 0.62, maxSpan: Math.min(w * 0.5, 2 * ring.rIn), arc: 0.7, rot: 2.2,
+    hand: { cx, top: handTop, cw, ch, maxStep: cw * 0.62, maxSpan: Math.max(240, Math.min(w - 392, 520)), arc: 0.7, rot: 2.2,
             liftLegal: Math.round(ch * 0.12), liftSel },
-    chipY: handTop - liftSel - 44,
-    bid: { x: cx - bidW / 2, y: cy + 8, w: bidW, scale: 1, centred: true },
+    chipY,
+    lineW: Math.max(170, 2 * half),
+    band,
+    bid: { x: cx - band.w / 2, y: band.mid, w: band.w, scale: 1, centred: true },
   };
 }
 
-// The tablet held sideways (expanded width): the desktop client's own table space, fitted to the
-// window uniformly and centred, as its TableView::fitTable() does. A tablet has room for the
-// corner panels without shrinking the table.
+// The width the round chip in the top corner takes.
+const CHIP_W = 172;
+
+// A big window: the desktop client's own table space, fitted to the window uniformly and centred,
+// as its TableView::fitTable() does, with its corner panels.
 function layoutDesk(ctx, n)
 {
   const { w, h: hgt, top, mode } = ctx;
@@ -1759,11 +1772,7 @@ function layoutDesk(ctx, n)
 
 function layoutFor(ctx, n)
 {
-  if (ctx.mode === "desk")
-    return layoutDesk(ctx, n);
-  if (ctx.mode === "short")
-    return layoutSideways(ctx, n);
-  return layoutUpright(ctx, n);
+  return ctx.mode === "desk" ? layoutDesk(ctx, n) : layoutScaled(ctx, n);
 }
 
 // src/table/TrickItem.cpp: each played card touches the logo's rim, turned to its owner.
@@ -1870,7 +1879,7 @@ function pillEl(p, kind)
 {
   if (!p)
     return null;
-  const short = kind === "badge" || kind === "plate";
+  const short = kind === "plate";
   switch (p.kind)
   {
     case "tb":
@@ -1969,15 +1978,12 @@ function seatEl(seat, at)
   const pic = h("div", { class: "portrait" }, h("img", { src: AVATAR(seat.person.avatar), alt: "" }));
   const name = h("div", { class: "name" }, seat.person.name);
   const pill = pillEl(seat.pill, at.kind);
-  if (at.kind === "badge")
-    el.append(pic, name, pill);
-  else
-    el.append(pic, h("div", { class: "who" }, name, pill));
+  el.append(pic, h("div", { class: "who" }, name, pill));
   if (seat.replaced)
     el.append(h("span", { class: "chipbadge", title: "A computer player has this seat" }, icon("chip")));
   if (seat.countdown)
     el.append(...seat.countdown.make(at.kind));
-  else if (seat.active && (at.kind === "badge" || at.kind === "plate"))
+  else if (seat.active && at.kind === "plate")
     el.append(h("span", { class: "turnmark", "aria-hidden": "true" }, h("i"), h("i"), h("i")));
   el.setAttribute("aria-label", seatLabel(seat));
   return el;
@@ -2135,24 +2141,6 @@ function trickPanel(t, cls, style)
            info.prompt ? h("div", { class: "prompt" + (info.tone ? " " + info.tone : "") }, fresh(info.prompt)) : null);
 }
 
-function topBar(ctx, L, t, acts)
-{
-  const r = t.round;
-  const bar = h("header", { class: "topbar", style: `height:${ctx.top + 56}px;padding-top:${ctx.top}px` },
-                iconBtn(t.online ? "menu" : "pause", t.online ? "Menu" : "Pause", acts.menu),
-                h("div", { class: "tb-title" },
-                  h("div", { class: "t1" }, `Round ${r.index} of ${r.of}`),
-                  h("div", { class: "t2" }, `${t.info.title} · ${r.cards} ${r.cards === 1 ? "card" : "cards"} · ${r.type}`)));
-  if (L.mode === "compact" || L.mode === "tall")
-  {
-    bar.append(h("button", { class: "trumpchip", type: "button", onclick: acts.scores, "aria-label": "Trump and scores" },
-                 h("span", { class: "lbl" }, "Trump", h("b", null, t.trump ? cardLabel(t.trump) : "None")),
-                 t.trump ? h("span", { class: "mini-card" }, cardImg(t.trump)) : null),
-               iconBtn("scores", "Scores", acts.scores));
-  }
-  return bar;
-}
-
 function infoChip(t, onclick)
 {
   const r = t.round;
@@ -2162,18 +2150,19 @@ function infoChip(t, onclick)
              t.trump ? h("span", { class: "mini-card" }, cardImg(t.trump)) : h("span", { class: "l1" }, "None")));
 }
 
-// The line above your hand. Upright it always says what is happening; sideways it appears only
-// when you have something to do, since the table already shows whose turn it is.
+// The line above your hand appears only when you have something to do: the table already shows
+// whose turn it is.
 function promptChip(L, t)
 {
   const hint = t.hint;
   const tone = hint ? "turn" : t.info.tone ?? "quiet";
   let content = hint ?? (L.mode === "desk" ? null : t.info.prompt);
-  if (!hint && L.mode === "short" && !["turn", "wait", "stand"].includes(tone))
+  if (!hint && L.mode === "scaled" && !["turn", "wait", "stand"].includes(tone))
     content = null;
   if (!content || t.bid)
     return null;
-  return h("div", { class: "panel promptchip " + tone, role: "status", style: `top:${L.chipY}px;left:${L.hand.cx}px` }, fresh(content));
+  return h("div", { class: "panel promptchip " + tone, role: "status", style: `top:${L.chipY}px;left:${L.hand.cx}px` + (L.lineW ? `;max-width:${L.lineW}px` : "") },
+           fresh(content));
 }
 
 function bidPanel(L, bid)
@@ -2184,9 +2173,9 @@ function bidPanel(L, bid)
   {
     // When the bids need two rows, split them evenly.
     const count = bid.max + 1;
-    const fit = Math.max(1, Math.floor((B.w - 20 + 5) / 49));
+    const fit = Math.max(1, Math.floor((B.w - 120 + 8) / 56));
     const cols = Math.ceil(count / Math.ceil(count / fit));
-    row.style.cssText = `max-width:${cols * 49 - 5}px;margin:0 auto`;
+    row.style.cssText = `max-width:${cols * 56 - 8}px`;
   }
   for (let v = 0; v <= bid.max; v++)
   {
@@ -2198,27 +2187,25 @@ function bidPanel(L, bid)
   }
   return h("div", { class: "panel bidpanel" + (B.centred ? " compact" : ""), role: "group", "aria-label": "Your bid",
                     style: `left:${B.x}px;top:${B.y}px;width:${B.w}px;transform:${B.centred ? "translateY(-50%) " : ""}scale(${B.scale});transform-origin:0 0` },
-           h("div", { class: "q" }, "How many tricks will you take?"), row, h("div", { class: "note" }, fresh(bid.note)));
+           B.centred ? h("div", { class: "bidline" }, h("div", { class: "q" }, "Your bid"), row) : [h("div", { class: "q" }, "How many tricks will you take?"), row],
+           h("div", { class: "note" }, fresh(bid.note)));
 }
 
 function noticeEl(ctx, L, content)
 {
-  const upright = L.mode === "compact" || L.mode === "tall";
-  const y = upright ? ctx.top + 56 + 6 : ctx.top + 8;
-  // Sideways it stays clear of the corner controls.
-  const room = L.mode === "short" ? ctx.w - 2 * 190 : ctx.w - 24;
+  const y = ctx.top + 8;
+  // It stays clear of the corner controls, or of the desktop's corner panels.
+  const room = L.mode === "scaled" ? ctx.w - 2 * (CHIP_W + 18) : ctx.w - 2 * 290;
   return h("div", { class: "panel notice", role: "status", style: `left:${ctx.w / 2}px;top:${y}px;max-width:${room}px` },
            icon(content.icon), h("span", null, content.text));
 }
 
-// A condition that lasts, such as being offline, stays on screen until it is over. Upright it
-// runs under the app bar; sideways, where the top holds players, it takes the place of the line
-// above your hand, over the spot your card will go.
+// A condition that lasts, such as being offline, stays on screen until it is over, across the
+// middle of the table: the game waits while it lasts, so it hides nothing that moves.
 function bannerEl(ctx, L, { icon: name, text, action })
 {
-  const upright = L.mode === "compact" || L.mode === "tall";
-  const place = upright ? `left:${ctx.w / 2}px;top:${ctx.top + 56 + 6}px;width:${ctx.w - 16}px`
-                        : `left:${L.hand.cx}px;bottom:${ctx.h - L.hand.top + 2}px;width:${Math.min(ctx.w - 2 * 190, 440)}px`;
+  const place = L.band ? `left:${L.table.cx}px;top:${L.band.mid}px;width:${Math.min(L.band.w, 560)}px;transform:translate(-50%,-50%)`
+                       : `left:${L.hand.cx}px;bottom:${ctx.h - L.hand.top + 2}px;width:${Math.min(ctx.w - 2 * 190, 440)}px`;
   return h("div", { class: "panel banner", role: "status", style: place },
            icon(name), h("span", { class: "grow" }, text),
            action ? h("button", { type: "button", onclick: action.onclick }, action.label) : null);
@@ -2249,19 +2236,11 @@ function renderTable(ctx, t)
   const cards = handEls(L, t);
   app.append(...cards);
 
-  if (!t.bare && (L.mode === "compact" || L.mode === "tall"))
+  if (!t.bare && L.mode === "scaled")
   {
-    app.append(topBar(ctx, L, t, acts));
-    const mine = L.seats[0];
-    const y = mine.y + mine.h / 2 - 24;
-    app.append(roundBtn("history", "Round history", acts.history, `left:${mine.x - 62}px;top:${y}px;z-index:49`),
-               roundBtn("last", "Last trick", acts.last, `left:${mine.x + mine.w + 14}px;top:${y}px;z-index:49`));
-  }
-  if (!t.bare && L.mode === "short")
-  {
-    app.append(roundBtn(t.online ? "menu" : "pause", t.online ? "Menu" : "Pause", acts.menu, "left:8px;top:8px"),
-               h("div", { style: "position:absolute;right:8px;top:8px;z-index:32" }, infoChip(t, acts.scores)),
-               h("div", { class: "railbtns", style: "right:8px;bottom:8px" },
+    app.append(roundBtn(t.online ? "menu" : "pause", t.online ? "Menu" : "Pause", acts.menu, `left:8px;top:${ctx.top + 8}px`),
+               h("div", { style: `position:absolute;right:8px;top:${ctx.top + 8}px;z-index:32` }, infoChip(t, acts.scores)),
+               h("div", { class: "railbtns", style: `right:8px;bottom:${ctx.bottom + 8}px` },
                  roundBtn("history", "Round history", acts.history), roundBtn("last", "Last trick", acts.last)));
   }
   if (!t.bare && L.mode === "desk")
@@ -2275,7 +2254,7 @@ function renderTable(ctx, t)
                  h("button", { class: "panel tbtn", type: "button", onclick: acts.history }, icon("history"), "Round history"),
                  h("button", { class: "panel tbtn", type: "button", onclick: acts.last }, icon("last"), "Last trick")));
   }
-  const chip = t.banner && L.mode === "short" ? null : promptChip(L, t);
+  const chip = t.banner ? null : promptChip(L, t);
   if (chip)
     app.append(chip);
   if (t.banner)
@@ -2292,11 +2271,12 @@ function renderTable(ctx, t)
 
 // ---------- sheets ----------
 
-// A bottom sheet on a phone, the desktop client's centred sheet on anything bigger.
+// A bottom sheet, or a side sheet for a quick look, below the big layout; the desktop client's
+// centred sheet in it.
 function openSheet(ctx, spec)
 {
-  const side = ctx.mode === "short" && spec.peek;
-  const bottom = !side && (ctx.mode === "compact" || ctx.mode === "short");
+  const side = ctx.mode === "scaled" && spec.peek;
+  const bottom = !side && ctx.mode === "scaled";
   let layer = null;
   const close = () =>
   {
@@ -2719,7 +2699,8 @@ function mountBidding(ctx)
     pending.seats = seatsFor({ taken: [0, 0, 0, 0, 0], active: 0, cards: [7, 7, 7, 7, 7], bids: [v, 0, 2, 1, 2] });
     pending.bid = null;
     pending.info = { ...pending.info, prompt: null };
-    pending.extra = L => h("div", { class: "panel snackbar ontable", role: "status", style: `top:${L.chipY}px;left:${L.hand.cx}px` },
+    pending.extra = L => h("div", { class: "panel snackbar ontable", role: "status",
+                                    style: L.band ? `top:${L.band.mid}px;left:${L.table.cx}px;transform:translate(-50%,-50%)` : `top:${L.chipY}px;left:${L.hand.cx}px` },
       h("span", null, "You bid ", b(String(v)), "."),
       h("button", { type: "button", onclick: () => { stopLive(); renderTable(ctx, state(undefined)); } }, "Undo"),
       h("span", { class: "timebar", "aria-hidden": "true" }));
@@ -2912,7 +2893,7 @@ function mountDrop(ctx)
 
 function pageEl(ctx, { title, back, content, actions, narrow, tail, contentClass, barAction })
 {
-  const inBar = ctx.mode === "short" && barAction;
+  const inBar = ctx.mode === "scaled" && barAction;
   return h("div", { class: "page" },
     h("header", { class: "appbar", style: `padding-top:${ctx.top}px;height:${ctx.top + 64}px` }, iconBtn("arrowBack", "Back", back), h("h1", null, title),
       inBar ? sbtn(barAction.label, barAction.onclick, "primary", null) : null, tail ?? null),
@@ -2923,7 +2904,7 @@ function pageEl(ctx, { title, back, content, actions, narrow, tail, contentClass
 function menuPage(ctx)
 {
   const m = ctx.mode;
-  const logoScale = m === "short" ? 1.1 : m === "compact" ? 0.92 : 1.3;
+  const logoScale = m === "scaled" ? Math.min(1.1, (ctx.h - 110) / 215, (ctx.w - 472) / 215) : 1.3;
   const size = 215 * logoScale;
   const logo = h("div", { class: "logo", style: `width:${size}px;height:${size}px` }, medal("", `transform:scale(${logoScale})`));
   const first = current.screen === "menu" && current.variant === 1;
@@ -2941,10 +2922,11 @@ function menuPage(ctx)
     h("button", { type: "button", onclick: () => openRules(ctx) }, icon("rules"), "Rules"),
     h("button", { type: "button" }, icon("globe"), "English"),
     h("button", { type: "button" }, icon("info"), "About"));
-  if (m === "short")
+  if (m === "scaled")
   {
-    return h("div", { class: "menupage short", style: "flex-direction:row;gap:56px" }, logo,
-             h("div", { style: "display:grid;gap:10px;justify-items:center;width:390px" }, resume, buttons, foot));
+    const column = Math.min(390, ctx.w - size - 88);
+    return h("div", { class: "menupage short", style: `flex-direction:row;gap:${Math.min(56, ctx.w - size - column - 40)}px` }, logo,
+             h("div", { style: `display:grid;grid-template-columns:minmax(0,1fr);gap:10px;justify-items:center;width:${column}px` }, resume, buttons, foot));
   }
   return h("div", { class: "menupage", style: `padding-top:${ctx.top}px;padding-bottom:${ctx.bottom}px` }, logo, resume, buttons, foot);
 }
@@ -3017,7 +2999,7 @@ function newGameForm(two)
 
 function mountNewGame(ctx)
 {
-  if (ctx.mode === "compact" || ctx.mode === "short")
+  if (ctx.mode === "scaled")
   {
     ctx.root.replaceChildren(h("div", { class: "app" }, pageEl(ctx, {
       title: "New Game", back: () => go("menu"), narrow: true,
@@ -3093,7 +3075,7 @@ function mountJoin(ctx)
   // While the table is being looked up, the button waits with it and says so.
   const button = big => act ? sbtn(act.label, () => go(act.go), big ? "primary big" : "primary")
                             : state === 1 ? h("button", { class: "sbtn" + (big ? " big" : ""), type: "button", disabled: true }, "Looking…") : null;
-  if (ctx.mode === "compact" || ctx.mode === "short")
+  if (ctx.mode === "scaled")
   {
     const main = button(true);
     ctx.root.replaceChildren(h("div", { class: "app" }, pageEl(ctx, {
@@ -3178,7 +3160,7 @@ function notifyAsk()
 function snackbar(ctx, text, action)
 {
   ctx.overlay.querySelector(".snackbar")?.remove();
-  const el = h("div", { class: "panel snackbar", role: "status", style: `bottom:${ctx.bottom + (ctx.mode === "short" ? 16 : 96)}px` },
+  const el = h("div", { class: "panel snackbar", role: "status", style: `bottom:${ctx.bottom + 16}px` },
                h("span", null, text), action ? h("button", { type: "button", onclick: action.onclick }, action.label) : null);
   ctx.overlay.append(el);
   later(4000, () => el.remove());
@@ -3225,14 +3207,11 @@ function mountLobby(ctx)
     const settings = h("div", null, h("div", { class: "section-label", style: "display:flex;justify-content:space-between;align-items:center" }, "Table settings",
                                       h("button", { type: "button", style: "border:0;background:none;color:var(--gold-bright);font:15px var(--f-body);letter-spacing:0;text-transform:none;min-height:48px;padding:0 4px;cursor:pointer" }, "Change")),
                        h("dl", { class: "facts", style: "margin-top:8px" }, LOBBY_FACTS.map(([k, v]) => [h("dt", null, k), h("dd", null, v)])));
-    const short = ctx.mode === "short";
-    if (short)
-      settings.append(notifyAsk());
-    const content = short
-      ? h("div", { style: "display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:22px;align-items:start" }, h("div", { style: "display:grid;gap:16px" }, invite, settings), seats)
-      : h("div", { style: "display:grid;gap:18px" }, invite, notifyAsk(), seats, settings);
+    settings.append(notifyAsk());
+    const content = h("div", { style: "display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:22px;align-items:start" },
+                      h("div", { style: "display:grid;gap:16px" }, invite, settings), seats);
     ctx.root.replaceChildren(h("div", { class: "app" }, pageEl(ctx, {
-      title: ["Table ", h("span", { class: "code" }, TABLE_CODE)], back: () => go("menu"), narrow: !short,
+      title: ["Table ", h("span", { class: "code" }, TABLE_CODE)], back: () => go("menu"),
       tail: iconBtn("more", "More"),
       content,
       actions: [h("div", { style: "flex:1;display:grid;gap:6px" },
@@ -3244,7 +3223,7 @@ function mountLobby(ctx)
   draw();
 }
 
-// The lobby on a tablet: the seats round the table, as the web client draws it.
+// The lobby at the desktop size: the seats round the table, as the web client draws it.
 function mountLobbyTable(ctx)
 {
   let filled = false;
@@ -3294,23 +3273,24 @@ function mountLobbyTable(ctx)
 // Outside the app: the lock screen, with the turn notification.
 function mountNotification(ctx)
 {
-  const big = ctx.mode === "desk" || ctx.mode === "tall";
-  const clockTop = ctx.top + (ctx.mode === "short" ? 30 : Math.round(ctx.h * 0.1));
-  const cardTop = clockTop + (ctx.mode === "short" ? 120 : 150);
+  const big = ctx.mode === "desk";
+  const clockTop = ctx.top + 30;
+  const cardTop = clockTop;
   const bar = h("div", { style: "width:75%" });
-  const notif = h("div", { class: "notif", style: `top:${cardTop}px` + (ctx.mode === "short" ? ";left:auto;right:24px;transform:none;width:420px" : "") },
+  const notifW = Math.min(420, ctx.w - 290);
+  const notif = h("div", { class: "notif", style: `top:${cardTop}px;left:auto;right:24px;transform:none;width:${notifW}px` },
     h("div", { class: "top" }, h("span", { class: "appicon" }, icon("people")), "Romanian Whist · Andrei's table · now"),
     h("div", { class: "row" },
       h("div", { class: "grow" }, h("div", { class: "ti" }, "Your turn"),
         h("div", { class: "tx" }, "Trick 3 of 7. You must follow diamonds. 45 seconds left, then your computer player moves for you."))),
     h("div", { class: "bar" }, bar),
     h("div", { class: "acts" }, h("button", { type: "button", onclick: () => go("play") }, "Open"), h("button", { type: "button" }, "Let the computer play")));
-  const second = h("div", { class: "notif collapsed", style: `top:${cardTop + 200}px` + (ctx.mode === "short" ? ";left:auto;right:24px;transform:none;width:420px" : "") },
+  const second = h("div", { class: "notif collapsed", style: `top:${cardTop + 200}px;left:auto;right:24px;transform:none;width:${notifW}px` },
     h("div", { class: "top" }, h("span", { class: "appicon" }, icon("people")), "Romanian Whist · 2 min ago"),
     h("div", { class: "row", style: "margin-top:4px" }, h("div", { class: "grow" }, h("div", { class: "ti", style: "font-size:14.5px" }, "Bogdan is back at the table"))));
   const lock = h("div", { class: "lock" },
-    h("div", { class: "clock", style: `top:${clockTop}px` + (ctx.mode === "short" ? ";left:40px;right:auto;text-align:left" : "") },
-      h("div", { class: "t", style: big ? "font-size:104px" : null }, "12:30"), h("div", { class: "d" }, "Wednesday, 28 October")),
+    h("div", { class: "clock", style: `top:${clockTop}px;left:40px;right:auto;text-align:left` },
+      h("div", { class: "t", style: big ? "font-size:104px" : ctx.w < 760 ? "font-size:68px" : null }, "12:30"), h("div", { class: "d" }, "Wednesday, 28 October")),
     notif, second,
     h("div", { class: "unlock", style: `bottom:${ctx.bottom + 18}px` }, "Swipe up to open"));
   ctx.root.replaceChildren(h("div", { class: "app" }, lock));
@@ -3334,7 +3314,7 @@ const SCREENS = [
     tryText: "Tap Resume, New Game, Create a table or Join a table. Settings and Rules open sheets." },
   { id: "new-game", tab: "New Game", mount: mountNewGame,
     title: "New Game, against the computer",
-    text: "The desktop client's New Game. On a phone it is a page of its own that scrolls, with Deal fixed at the bottom where a thumb reaches it. Check boxes become switches and radio buttons become segmented buttons, the controls Android users know. On a tablet it is the desktop's dialog, in two columns.",
+    text: "The desktop client's New Game. Below the desktop size it is a page of its own that scrolls, with Deal in the app bar, always in reach. Check boxes stay check boxes, since the form applies only when you tap Deal. On a big tablet it is the desktop's dialog, in two columns.",
     tryText: "Change the number of players, flip a switch, drag the speed, or tap Deal." },
   { id: "join", tab: "Join a table", mount: mountJoin, variants: JOIN_STATES,
     title: "Joining a table",
@@ -3342,11 +3322,11 @@ const SCREENS = [
     tryText: "Switch between the states, pick a portrait, then tap Take a seat." },
   { id: "lobby", tab: "Lobby", mount: mountLobby,
     title: "The lobby",
-    text: "The table before the game, on the host's phone. Share link opens Android's share sheet, so the invitation goes out through any messaging app; the QR code is for people sitting nearby. This is also where the app asks about turn notifications, after saying what they are for, so Android's permission prompt never comes unexplained. On a phone the seats are a list; on a tablet they sit round the table, as in the web client.",
+    text: "The table before the game, on the host's phone. Share link opens Android's share sheet, so the invitation goes out through any messaging app; the QR code is for people sitting nearby. This is also where the app asks about turn notifications, after saying what they are for, so Android's permission prompt never comes unexplained. Below the desktop size the seats are a list beside the invitation; on a big tablet they sit round the table, as in the web client.",
     tryText: "Tap Share link, Copy, Turn on, or Add computer on the open seat." },
   { id: "bidding", group: "At the table", tab: "Bidding", mount: mountBidding,
     title: "Bidding",
-    text: "Your hand stays in view while the bid buttons sit just above it, at thumb height. You bid last, so the bid that would make the total come out even is struck through, and the line under the buttons says why, in the desktop client's words. A bid shows at once and can be taken back for four seconds before it goes to the table, so a slip of the thumb costs nothing.",
+    text: "Your hand stays in view and the bid buttons run in one row across the table, between the players, where nothing needs to be seen while you bid. You bid last, so the bid that would make the total come out even is struck through, and the line under the buttons says why, in the desktop client's words. A bid shows at once and can be taken back for four seconds before it goes to the table, so a slip of the thumb costs nothing.",
     tryText: "Tap a bid, then Undo." },
   { id: "play", tab: "Your turn", mount: mountPlay,
     title: "Your turn",
@@ -3354,19 +3334,19 @@ const SCREENS = [
     tryText: "Tap a dimmed card, then tap a raised card twice, or swipe it up." },
   { id: "seating", tab: "2 to 6 players", mount: mountSeating, players: true,
     title: "Two to six players",
-    text: "The seats follow the desktop client's directions for each table size, and every name, its rack of cards and its played card lie on one line from the centre. On a phone the players sit on the table's rim, so the table can take the screen's whole width, or its whole height when the phone is turned; their racks and played cards move in with them.",
+    text: "The seats follow the desktop client's directions for each table size, and every name, its rack of cards and its played card lie on one line from the centre. Below the desktop size the players sit on the table's rim, so the table can take the screen's whole height; their racks and played cards move in with them. The smallest screen, 640 × 360 dp, with six players, is the hardest case.",
     tryText: "Change the number of players, and the device." },
   { id: "scores", tab: "Scores", mount: mountScores,
     title: "Scores and the round history",
-    text: "On a phone the table gets the space, and the scoreboard waits behind the trump card, one tap away. It rises as a sheet with this trick's details, the scores, the round history and the last trick. Held sideways, it slides in from the side and leaves the table in view. A tablet held sideways keeps the desktop's scoreboard on the table, since it fits there without shrinking anything.",
-    tryText: "Switch tabs, tap outside the sheet to close it, then tap the trump card to open it again." },
+    text: "Below the desktop size the table gets the space, and the scoreboard waits behind the round chip in the corner, one tap away. It slides in from the side with this trick's details, the scores, the round history and the last trick, and leaves the table in view. From 1100 × 740 dp the desktop's scoreboard stays on the table, since it fits there without shrinking anything.",
+    tryText: "Switch tabs, tap outside the sheet to close it, then tap the round chip to open it again." },
   { id: "round-over", tab: "End of a round", mount: mountRoundOver,
     title: "The end of a round",
-    text: "The desktop client's round sheet. On a phone it rises from the bottom, so Continue sits under your thumb. It waits for you because “Wait for me after each round” is on.",
+    text: "The desktop client's round sheet. Below the desktop size it rises from the bottom, so Continue sits under your thumb. It waits for you because “Wait for me after each round” is on.",
     tryText: "Tap Continue." },
   { id: "game-menu", tab: "Pause menu", mount: mountGameMenu,
     title: "Pause and the game menu",
-    text: "The desktop's menu bar has no room on a phone, so its items move into the pause menu. The pause button at the top left opens it, and so does Android's Back gesture, so Back never throws a game away. A solo game waits while it is open.",
+    text: "The desktop's menu bar has no room on a phone or a small tablet, so its items move into the pause menu. The pause button at the top left opens it, and so does Android's Back gesture, so Back never throws a game away. A solo game waits while it is open.",
     tryText: "Open Round history, Last trick, Settings or Rules from the list." },
   { id: "options", tab: "Settings", mount: mountOptions,
     title: "Settings",
@@ -3420,6 +3400,21 @@ function store(key, value)
 let current = { screen: "menu", variant: 0, device: DEVICES[stored("whist-android-device", "phone")] ? stored("whist-android-device", "phone") : "phone", real: false,
                 players: clamp(Number(stored("whist-android-players", "6")) || 6, 2, 6) };
 
+current.textScale = stored("whist-android-text", "1") === "1.3" ? 1.3 : 1;
+const textEl = document.getElementById("textsize");
+const textButtons = {};
+for (const [scale, label] of [[1, "Default"], [1.3, "Large (130%)"]])
+{
+  const button = h("button", { class: "dev", type: "button", role: "radio", onclick: () =>
+  {
+    current.textScale = scale;
+    store("whist-android-text", String(scale));
+    render();
+  } }, label);
+  textButtons[scale] = button;
+  textEl.append(button);
+}
+
 const playersEl = document.getElementById("players");
 const playerButtons = {};
 for (let n = 2; n <= 6; n++)
@@ -3470,11 +3465,15 @@ function go(id)
 }
 
 // The context a screen draws in: its size in dp, its system bars, its layout, and two layers.
-function makeContext(host, w, hgt, top, bottom, bars)
+// The window the screens draw in. Below the big layout it is the game's base design scaled up
+// whole, so a screen sees a window of at least 640 x 360 and every size grows with it.
+function makeContext(host, w, hgt, top, bottom, bars, real)
 {
-  const cls = sizeClass(w, hgt);
-  const root = h("div", { class: "app-host" });
-  const overlay = h("div", { class: "overlay-host" });
+  const layout = chooseLayout(w, hgt, current.textScale, real);
+  const s = layout.mode === "scaled" ? layout.scale : 1;
+  const frame = `width:${w / s}px;height:${hgt / s}px;transform:scale(${s});--text:${current.textScale}`;
+  const root = h("div", { class: "app-host", style: frame });
+  const overlay = h("div", { class: "overlay-host", style: frame });
   host.replaceChildren(root, overlay);
   if (bars)
   {
@@ -3486,10 +3485,30 @@ function makeContext(host, w, hgt, top, bottom, bars)
     }
     if (bottom)
       host.append(h("div", { class: "gesturebar", style: `height:${bottom}px` }, h("span")));
-    if (bars.immersive)
+    if (bars.immersive && !bars.noCutout)
       host.append(h("span", { class: "cutout", "aria-hidden": "true" }));
   }
-  return { w, h: hgt, top, bottom, mode: cls.mode, cls, root, overlay };
+  return { w: w / s, h: hgt / s, top: top / s, bottom: bottom / s, mode: layout.mode, layout, realW: w, realH: hgt, root, overlay };
+}
+
+// A window taller than wide: the game is played sideways.
+function mountRotate(ctx)
+{
+  ctx.root.replaceChildren(h("div", { class: "app" }, h("div", { class: "turnpage", style: `padding:${ctx.top + 24}px 28px ${ctx.bottom + 24}px` },
+    icon("turn", "turn"),
+    h("h2", null, "Turn your phone sideways"),
+    h("p", null, "Romanian Whist is played with the screen held sideways, so the table has room for every card and name."),
+    h("p", { class: "small" }, "In split screen, make the window wider than it is tall."))));
+}
+
+// A window too small for the base design: a cramped table helps nobody.
+function mountTooSmall(ctx)
+{
+  ctx.root.replaceChildren(h("div", { class: "app" }, h("div", { class: "turnpage", style: `padding:${ctx.top + 20}px 24px ${ctx.bottom + 20}px` },
+    icon("screen", "turn"),
+    h("h2", null, "This window is too small for the table"),
+    h("p", null, `The game needs at least ${BASE_W} × ${BASE_H} dp to show every card and name readably. This window is ${ctx.realW} × ${ctx.realH}.`),
+    h("p", { class: "small" }, "Leave split screen, or make the window bigger."))));
 }
 
 function render()
@@ -3508,6 +3527,8 @@ function render()
     button.setAttribute("aria-current", key === screen.id ? "true" : "false");
   for (const [key, button] of Object.entries(deviceButtons))
     button.setAttribute("aria-checked", key === current.device ? "true" : "false");
+  for (const [key, button] of Object.entries(textButtons))
+    button.setAttribute("aria-checked", Number(key) === current.textScale ? "true" : "false");
   for (const [key, button] of Object.entries(playerButtons))
     button.setAttribute("aria-checked", Number(key) === current.players ? "true" : "false");
   document.getElementById("players-row").hidden = !screen.players;
@@ -3516,8 +3537,8 @@ function render()
   if (current.real)
   {
     const w = Math.round(realglass.clientWidth), hgt = Math.round(realglass.clientHeight);
-    ctx = makeContext(realglass, w, hgt, 0, 0, null);
-    document.getElementById("realnote").textContent = `${w} × ${hgt} dp, ${ctx.cls.width} width. Turn the phone to change layout.`;
+    ctx = makeContext(realglass, w, hgt, 0, 0, null, true);
+    document.getElementById("realnote").textContent = `${w} × ${hgt} dp: ${ctx.layout.size.toLowerCase()}. Turn the phone to change it.`;
   }
   else
   {
@@ -3529,7 +3550,12 @@ function render()
     ctx = makeContext(glass, dev.w, dev.h, dev.status, dev.nav, dev);
     fit();
   }
-  screen.mount(ctx);
+  if (ctx.mode === "portrait")
+    mountRotate(ctx);
+  else if (ctx.mode === "tiny")
+    mountTooSmall(ctx);
+  else
+    screen.mount(ctx);
 
   document.getElementById("cap-title").textContent = screen.title;
   document.getElementById("cap-text").textContent = screen.text;
@@ -3537,8 +3563,9 @@ function render()
   tryLine.hidden = !screen.tryText;
   tryLine.textContent = screen.tryText ? `Try: ${screen.tryText}` : "";
   const label = current.real ? "This screen" : DEVICES[current.device].label;
-  document.getElementById("cap-size").replaceChildren(b(`${label}, ${ctx.w} × ${ctx.h} dp`),
-    ` · ${ctx.cls.width} width, ${ctx.cls.height} height. ${MODE_TEXT[ctx.mode]}`);
+  const scaled = ctx.mode === "scaled" ? ` · drawn at ${Math.round(ctx.w)} × ${Math.round(ctx.h)}, scaled ×${ctx.layout.scale.toFixed(2)}` : "";
+  const text = current.textScale > 1 ? ` · large text, laid out as if ${Math.round(ctx.realW / current.textScale)} × ${Math.round(ctx.realH / current.textScale)}` : "";
+  document.getElementById("cap-size").replaceChildren(b(`${label}, ${ctx.realW} × ${ctx.realH} dp: ${ctx.layout.size}`), scaled, text, `. ${MODE_TEXT[ctx.mode]}`);
 }
 
 function fit()

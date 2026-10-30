@@ -170,7 +170,9 @@ body
 }
 .glass *, .glass *::before, .glass *::after { box-sizing: border-box; }
 .glass button { font: inherit; color: inherit; }
-.app, .app-host, .overlay-host { position: absolute; inset: 0; }
+.app { position: absolute; inset: 0; }
+/* The screens draw in the game's own units; below the big layout, these scale them up whole. */
+.app-host, .overlay-host { position: absolute; left: 0; top: 0; width: 100%; height: 100%; transform-origin: 0 0; }
 .app, .app-host { overflow: clip; }
 .overlay-host { z-index: 80; pointer-events: none; }
 .overlay-host .scrim, .overlay-host .sheet { pointer-events: auto; }
@@ -318,7 +320,7 @@ body
 }
 .red { color: var(--red-suit); }
 
-/* name panels, three shapes: the desktop's plaque, a phone's upright badge, and your own slim plaque */
+/* name panels, three shapes: the desktop's plaque, an opponent's flat plate, and your own slim plaque */
 .seat { position: absolute; transform-origin: 0 0; z-index: 30; }
 .portrait
 {
@@ -364,15 +366,7 @@ body
 .seat.plaque .pill { padding: 2px 12px; font-size: 19px; }
 .seat.plaque .pill svg { width: 17px; height: 17px; }
 
-/* a phone's badge: the same panel, upright and narrow, so the seats fit round the table */
-.seat.badge { width: 64px; height: 104px; display: grid; justify-items: center; align-content: start; gap: 2px; padding: 6px 3px 5px; text-align: center; }
-.seat.badge .portrait { width: 48px; height: 54px; border-radius: 6px; }
-.seat.badge .name { max-width: 58px; font-size: 13.5px; line-height: 1.2; }
-.seat.badge.active .name::before { content: none; }
-.seat.badge .pill { min-width: 40px; padding: 0 7px; font-size: 12.5px; line-height: 17px; }
-.seat.badge .pill svg { width: 12px; height: 12px; }
-
-/* your own seat on a phone: slim, so the hand above it keeps the room */
+/* your own seat below the desktop size: slim, so the hand beside it keeps the room */
 .seat.mine { width: 186px; height: 58px; display: flex; align-items: center; gap: 10px; padding: 5px 12px 5px 6px; }
 .seat.mine .portrait { width: 42px; height: 48px; border-radius: 6px; }
 .seat.mine .who { min-width: 0; display: grid; gap: 2px; }
@@ -404,9 +398,8 @@ body
   box-shadow: 0 0 0 2px rgba(18, 12, 7, 0.85), 0 3px 8px rgba(0, 0, 0, 0.6);
 }
 .seat .chipbadge svg { width: 17px; height: 17px; }
-.seat.badge .chipbadge { left: 39px; top: 40px; width: 24px; height: 24px; }
 
-/* sideways, the opponents' plates are flat, so they take little of the height */
+/* the opponents' plates are flat, so they take little of the table's height */
 .seat.plate { width: 128px; height: 54px; display: flex; align-items: center; gap: 8px; padding: 4px 10px 4px 5px; }
 .seat.plate .portrait { width: 38px; height: 44px; border-radius: 6px; }
 .seat.plate .who { min-width: 0; display: grid; gap: 2px; }
@@ -492,17 +485,6 @@ body
 .hcard.flying { transition: transform 0.46s cubic-bezier(0.3, 0.7, 0.2, 1); z-index: 46; }
 .hcard.flying .face { transform: none; box-shadow: 0 6px 14px rgba(0, 0, 0, 0.45); }
 
-/* the phone's top bar: the desktop's menu bar, turned into an Android app bar that runs under the status bar */
-.topbar
-{
-  position: absolute; left: 0; right: 0; top: 0;
-  display: flex; align-items: center; gap: 2px;
-  padding-left: 4px; padding-right: 6px;
-  background: linear-gradient(180deg, #2e1c10, #1a1009);
-  border-bottom: 1px solid var(--panel-border);
-  box-shadow: 0 1px 0 rgba(201, 164, 92, 0.22), 0 6px 16px rgba(0, 0, 0, 0.45);
-  z-index: 50;
-}
 .iconbtn
 {
   width: 48px; height: 48px; flex: none;
@@ -512,22 +494,9 @@ body
 }
 .iconbtn svg { width: 24px; height: 24px; color: var(--gold); }
 .iconbtn:active { background: rgba(242, 211, 140, 0.12); }
-.tb-title { flex: 1; min-width: 0; padding: 0 4px; }
-.tb-title .t1 { font-family: var(--f-head); font-size: 19px; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.tb-title .t2 { font-size: 13.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.trumpchip
-{
-  flex: none;
-  display: flex; align-items: center; gap: 8px;
-  height: 48px; padding: 0 6px 0 10px;
-  border: 0; border-radius: 10px; background: none;
-  cursor: pointer;
-}
-.trumpchip .lbl { font-size: 10.5px; font-weight: 700; letter-spacing: 0.16em; text-transform: uppercase; color: var(--muted); text-align: right; line-height: 1.25; }
-.trumpchip .lbl b { display: block; font-family: var(--f-head); font-weight: 400; letter-spacing: 0; text-transform: none; font-size: 15px; color: var(--cream); }
 .mini-card { width: 30px; height: 43.5px; border-radius: 3.5px; overflow: hidden; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.6); flex: none; }
 
-/* sideways: the round, the trick and the trump in one corner, opening the scoreboard */
+/* the round, the trick and the trump in one corner, opening the scoreboard */
 .infochip
 {
   display: flex; align-items: center; gap: 10px;
@@ -549,9 +518,10 @@ body
   transform: translateX(-50%);
   max-width: calc(100% - 24px);
   padding: 7px 16px;
-  border-radius: 99px;
+  border-radius: 18px;
   font-size: 16px; line-height: 1.25;
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  width: max-content;
+  text-align: center; text-wrap: balance;
   z-index: 44;
 }
 .promptchip.turn { color: var(--gold-bright); }
@@ -564,10 +534,12 @@ body
 .bidpanel { position: absolute; z-index: 44; padding: 12px 12px 10px; text-align: center; }
 .bidpanel .q { font-family: var(--f-head); font-size: 18px; margin-bottom: 9px; }
 .bidrow { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
-.bidpanel.compact { padding: 9px 10px 8px; }
-.bidpanel.compact .q { font-size: 16px; margin-bottom: 6px; }
-.bidpanel.compact .bidbtn { flex: 1 0 44px; height: 44px; }
-.bidpanel.compact .note { font-size: 12.5px; margin-top: 6px; }
+.bidpanel.compact { padding: 8px 12px 7px; }
+.bidpanel.compact .bidline { display: flex; align-items: center; justify-content: center; gap: 12px; }
+.bidpanel.compact .q { font-size: 17px; margin: 0; white-space: nowrap; }
+.bidpanel.compact .bidrow { flex: 0 1 auto; }
+.bidpanel.compact .bidbtn { flex: 0 0 48px; height: 46px; }
+.bidpanel.compact .note { font-size: 13px; margin-top: 5px; }
 .bidbtn
 {
   flex: 1 1 0; max-width: 52px; min-width: 0;
@@ -659,7 +631,7 @@ body
 /* News, not a state: it gives the seats under it back after a few seconds. */
 @keyframes notice-out { to { opacity: 0; visibility: hidden; } }
 
-/* sheets: a bottom sheet on a phone, the desktop's centred sheet on a big screen */
+/* sheets: a bottom sheet below the desktop size, the desktop's centred sheet above it */
 .scrim { position: absolute; inset: 0; background: var(--scrim); z-index: 70; animation: fade 0.25s ease-out both; }
 @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
 .bsheet
@@ -961,7 +933,7 @@ body
 .portraits .pic.on { opacity: 1; box-shadow: 0 0 0 3px var(--gold-bright), 0 0 14px rgba(242, 211, 140, 0.5); }
 .summary { text-align: center; color: var(--muted); font-size: 15px; }
 
-/* full-screen pages on a phone: an app bar, content that scrolls, an action bar that stays */
+/* full-screen pages below the desktop size: an app bar, content that scrolls, an action bar that stays */
 .page { position: absolute; inset: 0; display: flex; flex-direction: column; background: radial-gradient(ellipse at 50% 0%, #2a190d 0%, #150d07 55%, #0b0704 100%); }
 .appbar
 {
@@ -976,6 +948,8 @@ body
 .appbar h1 { flex: 1; min-width: 0; margin: 0 4px; font-family: var(--f-head); font-weight: 400; font-size: 22px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .appbar .code { font-family: var(--f-head); color: var(--gold-bright); letter-spacing: 0.08em; }
 .page .content { flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: 18px 18px 24px; }
+/* Larger system text: the pages and sheets reflow, so they take it in full. */
+.page .content, .sheet .body { zoom: var(--text, 1); }
 .page .content.narrow > * { max-width: 560px; margin-left: auto; margin-right: auto; }
 .actionbar
 {
@@ -1038,6 +1012,13 @@ body
 .invite .qrrow { display: flex; gap: 14px; align-items: center; justify-content: center; }
 .invite .qrrow .grow { display: grid; gap: 8px; min-width: 0; }
 .invite p { margin: 0; color: var(--muted); font-size: 14.5px; line-height: 1.4; text-wrap: balance; }
+.page .invite { container-type: inline-size; }
+@container (max-width: 420px)
+{
+  .invite .qrrow { flex-direction: column; }
+  .invite .code { font-size: 32px; }
+  .invite .frow { flex-wrap: wrap; }
+}
 .qr { flex: none; padding: 7px; border-radius: 8px; background: #f1e6cc; line-height: 0; }
 .qr svg { display: block; }
 .seatrow { display: flex; align-items: center; gap: 12px; padding: 8px 0; border-top: 1px solid rgba(201, 164, 92, 0.12); min-height: 66px; }
@@ -1154,6 +1135,13 @@ body
 .launcher .ico { width: 64px; height: 64px; border-radius: 50%; overflow: hidden; position: relative; background: radial-gradient(ellipse at 50% 40%, #2a6142 0%, #17402a 70%, #0f2c1d 100%); box-shadow: 0 6px 14px rgba(0, 0, 0, 0.6); }
 .launcher .ico .medal { left: -75.5px; top: -75.5px; transform: scale(0.42); }
 
+/* a window taller than wide, or too small */
+.turnpage { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 14px; text-align: center; }
+.turnpage svg.turn { width: 72px; height: 72px; color: var(--gold-bright); }
+.turnpage h2 { margin: 0; font-family: var(--f-head); font-weight: 400; font-size: 24px; line-height: 1.2; text-wrap: balance; }
+.turnpage p { margin: 0; max-width: 34ch; color: var(--cream); font-size: 16.5px; line-height: 1.45; }
+.turnpage p.small { color: var(--muted); font-size: 15px; }
+
 /* the real-size view: this screen, less a thin bar to leave it by */
 .realview
 {
@@ -1214,6 +1202,10 @@ body
       <span class="label-row" id="device-label">Device</span>
       <div class="devices" id="devices" role="radiogroup" aria-labelledby="device-label"></div>
     </div>
+    <div class="chooser">
+      <span class="label-row" id="text-label">System text size</span>
+      <div class="devices" id="textsize" role="radiogroup" aria-labelledby="text-label"></div>
+    </div>
     <button class="realsize" id="realsize" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>Open at this screen's size</button>
     <nav class="tabs" id="tabs" aria-label="Screens"></nav>
     <div class="chooser" id="variants-row" hidden>
@@ -1237,10 +1229,12 @@ body
     </div>
   </div>
   <footer class="notes">
-    <p>Sizes are in dp, as Android measures them, and each device is drawn at its own: a 412 × 915 phone, a
-      690 × 829 foldable opened, a 1280 × 800 tablet. The client chooses its layout from Android's window size classes
-      (compact, medium, expanded), so the same screen can be tried on each. The table, seat places, hand fan, played
-      cards and corner panels follow the desktop client's source, and the colours and fonts its theme. The address
+    <p>Sizes are in dp, as Android measures them, and each device is drawn at its own, held sideways: a 640 × 360
+      small phone, a 915 × 412 phone, an 829 × 690 foldable opened, a 960 × 600 small tablet, a 1280 × 800 tablet.
+      The game is drawn once at 640 × 360 dp, the least it needs, and scaled up to fill bigger windows, so a bigger
+      screen gets bigger cards and text. From 1100 × 740 dp it has room for the desktop client's layout, scoreboard
+      included. A larger system text size counts as a smaller screen. The table, seat places, hand fan, played cards
+      and corner panels follow the desktop client's source, and the colours and fonts its theme. The address
       <code>whist.example</code> stands in for the real host.</p>
   </footer>
 </div>

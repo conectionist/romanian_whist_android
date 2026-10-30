@@ -7,76 +7,93 @@ browser. It needs a connection only for its fonts.
 
 Pick a device, then a screen. The same screen can be tried on each device, because the client
 chooses its layout from the size of its window, as an Android app does. "Open at this screen's
-size" runs it full screen on whatever is showing it: on a phone, that is the phone layout at real
-size, and turning the phone switches to the sideways one.
+size" runs it full screen on whatever is showing it.
 
-## The devices
+## One design, scaled to the screen
 
-Sizes are in dp, Android's unit, and each device is drawn at its own size.
+The game is played sideways. A native app asks Android for landscape; when it gets a window taller
+than wide anyway (split screen, a foldable's outer screen), it asks to be turned rather than
+squeezing the table.
 
-| Device | Size | Window size class | Layout |
+The game is drawn once, at 640 × 360 dp, the least room that shows every card, name and number
+readably. That is the smallest common phone held sideways: a 16:9 screen with a 360 dp short
+side. Phones today are 360 to 412 dp on that side and longer on the other. A window smaller than
+640 × 360 gets a page asking for a bigger one, since a cramped table is worse than none. Every
+bigger window gets the same drawing scaled up to fill it, so a bigger screen shows bigger cards
+and bigger text rather than more of the page. The scoreboard and the trick's details stay
+one tap away, behind the round chip in the corner, until the screen reaches 1100 × 740 dp. From
+there it has room for the desktop client's own layout, with its scoreboard and round panel always
+on the table, at a smaller scale.
+
+Android's system text size counts as a smaller screen when the client decides whether the
+desktop layout fits: a player who sets 130 % text on a large tablet gets the scaled layout at
+× 2.00, rather than the desktop layout with its small panel text. Below the desktop size the
+table's text grows with the screen, so from a × 1.30 screen (a foldable) up it is at least 130 %
+of the smallest; on a phone it is as large as the screen allows. Pages and sheets follow the text
+size directly.
+
+| Device | Size | Scale | Layout |
 |---|---|---|---|
-| Phone | 412 × 915 | compact width | Upright |
-| Phone sideways | 915 × 412 | compact height | Sideways |
-| Foldable, open | 690 × 829 | medium width | Upright |
-| Tablet | 1280 × 800 | expanded width | Desktop |
-| Tablet upright | 800 × 1280 | medium width | Upright |
+| Small phone | 640 × 360 | × 1.00 | Small: table first, panels on demand |
+| Phone | 915 × 412 | × 1.14 | Small |
+| Foldable, open | 829 × 690 | × 1.30 | Medium: the same, bigger |
+| Small tablet | 960 × 600 | × 1.50 | Medium |
+| Tablet | 1280 × 800 | | Desktop: panels always on the table |
+| Phone upright | 412 × 915 | | Asks to be turned |
+| Split screen | 456 × 412 | | Asks for a bigger window |
 
 ## What comes first
 
 A phone is short of room, so the client puts first what a player needs to see all the time: the
 table, the cards played to it, their own hand, the other players with their taken/bid, the trump,
 and what they must do now. The scoreboard and the trick's details (who led, what is winning) are
-looked at now and then, so on a phone they wait behind the trump card, one tap away, and the
-table gets their space. The table already shows most of the trick's details: the lead mark beside
-the leader's card, and the winning card lit.
+looked at now and then, so below the desktop size they wait behind the round chip, one tap away,
+and the table gets their space. The table already shows most of the trick's details: the lead
+mark beside the leader's card, and the winning card lit.
 
 Every layout seats the players as the desktop client does. Each opponent has the desktop's
 direction from the table's centre for that number of players, and their name, their rack of
-cards and their played card lie along it, every name the same distance from the centre. On a
-desktop or a tablet the names sit just outside the wood. On a phone they come in over its rim, so
-that the table can take the screen's whole width, or its whole height when the phone is turned;
-the racks and the played cards move in with them. The "2 to 6 players" screen shows each table
-size on each device.
+cards and their played card lie along it, every name the same distance from the centre. At the
+desktop size the names sit just outside the wood. Below it they come in over its rim, so that the
+table can take the screen's whole height; the racks and the played cards move in with them. The
+"2 to 6 players" screen shows each table size on each device.
 
-## The three layouts
+## The layouts
 
-- **Upright** (a phone held normally, a foldable opened, a tablet held upright). An app bar runs
-  under the status bar, with the pause button, the round and trick, and the trump card, which
-  opens the scoreboard. The table takes the whole width, with the opponents on its rim in narrow
-  upright badges: portrait, name and taken/bid. Your hand is at the bottom, above your own
-  plaque, where a thumb reaches, and the line above it says what to do; the bid buttons sit just
-  above the hand. Bigger screens get the same arrangement, larger. The scoreboard, round history,
-  last trick and menus rise as bottom sheets on a phone and open as dialogs on bigger screens.
-- **Sideways** (a phone held sideways). Full screen, with no system bars, and the table takes the
-  whole height. The opponents' plates are flat, so they take little of it. The round table leaves
-  the screen's four corners free, and they hold everything else: the pause button, a chip with
-  the round, the trick and the trump, your own plate, and the history and last trick buttons. The
-  line above your hand appears only when you have something to do. Tapping the chip slides the
+- **Small and medium** (phones, foldables, small tablets). Full screen; on a phone the system
+  bars are hidden during a game. The table takes the whole height, and the opponents' plates are flat, so they
+  take little of it. The round table leaves the screen's four corners free, and they hold
+  everything else: the pause button, a chip with the round, the trick and the trump, your own
+  plate, and the history and last trick buttons. The line on the table says what to do only when
+  you have something to do. The bid buttons run in one row across the table between the players,
+  and the offline banner and the bid's undo bar take the same place. Tapping the chip slides the
   scoreboard in from the side, leaving the table in view. The hand runs off the bottom edge, as in
-  most card games on a phone.
-- **Desktop** (a tablet held sideways). The desktop client's own table space, fitted to the window
-  as the desktop client fits it, with its corner panels and name plaques: there the panels sit in
-  corners the round table cannot use, so they cost it nothing. The plaques are drawn a little
-  larger than the desktop's, and the corner buttons are touch-sized. Sheets are the desktop's
-  centred dialogs.
+  most card games on a phone. Menus and forms are pages with the action in the app bar; the round
+  end, settings and the pause menu rise as bottom sheets.
+- **Desktop** (from 1100 × 740 dp, a 10-inch tablet or bigger). The desktop client's own table
+  space, fitted to the window as the desktop client fits it, with its corner panels and name
+  plaques: there the panels sit in corners the round table cannot use, so they cost it nothing.
+  The plaques are drawn a little larger than the desktop's, and the corner buttons are
+  touch-sized. Sheets are the desktop's centred dialogs.
 
 ## Android patterns it uses
 
-- **Window size classes** decide the layout, so foldables, split screen and rotation need no
-  special cases.
-- **Edge to edge.** The app draws under the status bar and the gesture bar; sideways, the game
-  hides them.
-- **Bottom sheets** on phones for the scoreboard, history, last trick, round end, settings and the
-  pause menu, with the actions at the bottom; a **side sheet** for the scoreboard when the phone
-  is sideways; **centred dialogs** on bigger screens.
+- **The window's size** decides the layout and the scale, so foldables, split screen and
+  rotation need no special cases. Games are exempt from Android 16's rule that large screens
+  ignore an app's orientation, so the landscape request holds on tablets too.
+- **Edge to edge.** The app draws under the status bar and the gesture bar; on a phone the game
+  hides them, and keeps its controls clear of the camera cutout.
+- **A side sheet** for the scoreboard, history and last trick, leaving the table in view;
+  **bottom sheets** for the round end, settings and the pause menu, with the actions at the
+  bottom; **centred dialogs** at the desktop size.
 - **Back opens the pause menu** during a game, so the Back gesture never throws a game away. There
   is no Quit: Back or Home leaves the app, and a game in progress waits on the main menu.
 - **App shortcuts.** Long-pressing the app's icon offers Resume, New Game and Join a table.
 - **Two taps to play a card**, so a stray touch never plays one: the first lifts it, the second
   plays it. A flick upwards plays it at once. A setting allows one tap.
-- **Switches and segmented buttons** where the desktop has check boxes and radio buttons, and a
-  fixed action bar under a scrolling form. Sideways, the form's action moves into the app bar.
+- **Check boxes** where a form applies on its button, **switches** only where a setting applies
+  at once, and **radio buttons** for rarely changed choices. A form's action sits in its app bar,
+  always in reach above the scrolling form.
 - **The share sheet** sends an online table's link through any messaging app, and a **QR code**
   lets people in the same room join with the camera. The link is an App Link: on a phone with the
   app, it opens the app at the table.
@@ -95,8 +112,8 @@ Each screen shows what is happening and answers every touch:
 - **A bid** shows at once and can be taken back for four seconds before it goes to the table.
 - **A card you can't play** shakes, and the line above your hand says why.
 - **Losing your connection** at an online table brings a banner that stays until it is over:
-  your seat is kept for 30 seconds, with the time left and a Try now button. Upright it runs under
-  the app bar; sideways it sits over the spot your card will go, so no player is hidden.
+  your seat is kept for 30 seconds, with the time left and a Try now button. It runs across the
+  table between the players, so no player is hidden.
 - **Other players' connections** (dropping, being replaced, coming back) appear as notices that
   fade after five seconds, while the seat itself keeps the lasting state: away, with a countdown,
   or a computer player's badge.
@@ -113,9 +130,10 @@ Each screen shows what is happening and answers every touch:
 - Every gesture has a tap: a card swiped up can also be tapped twice, and a sheet dragged down
   can also be closed with Back or a tap outside.
 - Reduced motion turns the flights, sweeps, shakes and slides into instant changes.
-- Not yet: the text on the table does not grow with Android's font size. The proposal is that the
-  names and taken/bid grow with it up to 1.5 times, the table shrinking to make room, and that the
-  scoreboard sheet, which reflows at any size, carries the rest.
+- A larger system text size keeps the scaled layout, table text included, on screens that would
+  otherwise get the desktop layout, so the panels stay behind their buttons until their text can
+  be read at that size. Pages and sheets grow their text with it directly. On a phone the table's
+  text is already as large as the screen allows.
 
 ## Self-review
 
@@ -125,11 +143,11 @@ Scored with the review checklist of the Android UX skill used for this pass, bef
 |---|---|---|---|
 | Task focus | 7 | 8 | Bidding and playing at thumb height, one or two taps; a slipped bid can be undone |
 | Navigation | 7 | 8 | Back opens the pause menu; notifications and links open the table; launcher shortcuts for Resume, New Game and Join |
-| Layout and adaptivity | 7 | 8 | Table first in every size class; system bars and the sideways camera cutout kept clear |
+| Layout and adaptivity | 7 | 8 | Table first at every size, bigger on bigger screens; panels on the table only where they fit readably; system bars and the camera cutout kept clear |
 | Visual hierarchy | 6 | 8 | One filled button per screen; information sheets close with a quiet button |
 | Components | 5 | 8 | Checkboxes where the form applies on its button, switches only where settings apply at once, radio buttons for rarely changed choices, banners for lasting conditions, snackbars for brief news |
 | States and feedback | 4 | 7 | Joining, first launch, offline and refused moves designed; server errors and an empty history before the first round are not |
-| Accessibility | 5 | 6 | Targets, non-colour signals and labels done; the table's text does not follow the system font size yet |
+| Accessibility | 5 | 7 | Targets, non-colour signals and labels done; the system text size decides the layout, and pages follow it; on a phone the table's text cannot grow further |
 | Motion | 8 | 8 | Each movement says where a card went; reduced motion respected |
 
 ## What it follows
@@ -142,8 +160,8 @@ mock-up's CSS approximation, not the desktop client's projective ones. Wording c
 desktop client where it has the sentence.
 
 The online pieces (presence on the seats, the countdowns, the notices, the lobby) are the web
-client mock-up's, redrawn for a phone. The pieces neither client has (the badges and plates, the
-app bar, the corner chip, the bottom and side sheets, the share sheet, the notification) are drawn
+client mock-up's, redrawn for a phone. The pieces neither client has (the plates, the app bar,
+the corner chip, the bottom and side sheets, the share sheet, the notification) are drawn
 in the desktop client's style. They are a proposal, not decisions.
 
 The QR code is a drawing of one: it does not encode the link.
@@ -152,14 +170,16 @@ The QR code is a drawing of one: it does not encode the link.
 
 - **How the client is built.** Native (Kotlin and Jetpack Compose) speaking the web client's
   protocol; or the web client's page in a Trusted Web Activity, which is cheaper but needs the
-  page to gain this upright layout first. A native client could also run the engine on the phone
+  page to gain this layout first. A native client could also run the engine on the phone
   through the NDK, so solo games would need no server and no connection.
 - **Turn notifications** need the server to reach a phone whose app is closed, which means a push
   service (Firebase Cloud Messaging) or a foreground service holding the connection.
-- **The badges show taken/bid as "0/1"**, without the words, to fit a phone. Your own plaque and
+- **The plates show taken/bid as "0/1"**, without the words, to fit a phone. Your own plaque and
   the scoreboard keep "Taken/Bid".
-- **The web client** plans phones held upright for later. This upright layout could be the web
-  client's too.
+- **The minimum size.** 640 × 360 dp takes in every phone whose short side is at least 360 dp,
+  nearly all of those sold in the last ten years. Lowering it would take in the few older ones, at
+  the cost of smaller text on every small phone.
+- **The web client** could use the same scaled layout for phones held sideways.
 
 ## Rebuilding
 
