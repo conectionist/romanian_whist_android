@@ -144,7 +144,8 @@ system's pieces (phase 8), Romanian and accessibility (phase 9), and the release
 
 ### 2.3 Not in the first version
 
-- **Phones held upright.** The app asks to be turned (the owner's call, 2026-10-30).
+- **A layout for playing with the phone held upright.** Held upright, the app shows a page asking
+  to be turned, which phase 1 builds (the owner's call, 2026-10-30).
 - **Accounts, a public list of tables, spectators at others' tables, chat and rankings**, as on the
   web.
 - **Wear OS, Android TV and an iPhone app.** ChromeOS runs the phone and tablet layouts in a
