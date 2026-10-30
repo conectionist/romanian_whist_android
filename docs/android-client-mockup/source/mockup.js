@@ -209,13 +209,26 @@ function mulberry32(seed)
   };
 }
 
-// Rounds 1 to 10: five one-card rounds, then two to six cards. The leader moves a seat each
-// round, so round 11 starts with Ioana.
+// The whole game, 1-8-1 for five players with a forehead and a hidden round at the end. The
+// leader moves a seat each round, so round 11 starts with Ioana and round 29 with Bogdan, and the
+// seat before the leader bids last.
+const SCHEDULE = [1, 1, 1, 1, 1, 2, 3, 4, 5, 6, 7, 8, 8, 8, 8, 8, 7, 6, 5, 4, 3, 2, 1, 1, 1, 1, 1, 1, 1];
+
+// Round 11 is the one the table screens show, and in round 29 Cyborg's ace takes the last trick;
+// the others are drawn at random.
+const FIXED_ROUNDS = {
+  11: { taken: [1, 1, 2, 2, 1], bids: BIDS },
+  29: { taken: [0, 0, 1, 0, 0], bids: [0, 0, 1, 1, 0] },
+};
+
 function makeHistory()
 {
   const rnd = mulberry32(11);
-  return [1, 1, 1, 1, 1, 2, 3, 4, 5, 6].map((cards, r) =>
+  return SCHEDULE.map((cards, r) =>
   {
+    const fixed = FIXED_ROUNDS[r + 1];
+    if (fixed)
+      return { round: r + 1, cards, ...fixed };
     const taken = [0, 0, 0, 0, 0];
     for (let k = 0; k < cards; k++)
       taken[Math.floor(rnd() * 5)]++;
@@ -224,33 +237,32 @@ function makeHistory()
       const x = rnd();
       return x < 0.62 ? t : x < 0.84 ? Math.min(cards, t + 1) : Math.max(0, t - 1);
     });
-    const last = (r + 5) % 5;
+    const last = r % 5;
     if (bids.reduce((a, c) => a + c, 0) === cards)
       bids[last] = bids[last] + 1 <= cards ? bids[last] + 1 : bids[last] - 1;
-    const scores = taken.map((t, p) => t === bids[p] ? 5 + t : -Math.abs(t - bids[p]));
-    return { round: r + 1, cards, taken, bids, scores };
+    return { round: r + 1, cards, taken, bids };
   });
 }
 
-// One round added to the totals and runs, by the engine's rules: five exact bids in a row earn
-// 10, five misses cost 10, and one-card rounds neither add to a run nor break one.
-function addRound({ totals, runs }, { cards, taken, bids })
+// One round added to the totals and runs, by the engine's rules (Scoreboard::calculateScores):
+// a run counts on, and its fifth exact bid earns 10 and its fifth miss costs 10, once; one-card
+// rounds neither add to a run nor break one. Each round keeps its score, bonus included.
+function addRound({ totals, runs }, row)
 {
-  const next = { totals: [...totals], runs: runs.map(run => [...run]), bonus: totals.map(() => 0) };
-  taken.forEach((t, p) =>
+  const { cards, taken, bids } = row;
+  const next = { totals: [...totals], runs: runs.map(run => [...run]) };
+  row.scores = taken.map((t, p) =>
   {
-    next.totals[p] += t === bids[p] ? 5 + t : -Math.abs(t - bids[p]);
-    if (cards === 1)
-      return;
-    const kind = t === bids[p] ? "w" : "l";
-    let run = next.runs[p][0] === kind ? [kind, next.runs[p][1] + 1] : [kind, 1];
-    if (run[1] === 5)
+    let score = t === bids[p] ? 5 + t : -Math.abs(t - bids[p]);
+    if (cards !== 1)
     {
-      next.bonus[p] = kind === "w" ? 10 : -10;
-      next.totals[p] += next.bonus[p];
-      run = [kind, 0];
+      const kind = t === bids[p] ? "w" : "l";
+      next.runs[p] = next.runs[p][0] === kind ? [kind, next.runs[p][1] + 1] : [kind, 1];
+      if (next.runs[p][1] === 5)
+        score += kind === "w" ? 10 : -10;
     }
-    next.runs[p] = run;
+    next.totals[p] += score;
+    return score;
   });
   return next;
 }
@@ -260,7 +272,15 @@ function standings(history)
   return history.reduce(addRound, { totals: [0, 0, 0, 0, 0], runs: PEOPLE.map(() => ["w", 0]) });
 }
 
-const HISTORY = makeHistory();
+// A round's score for a table cell, and a count of cards.
+const signed = v => v >= 0 ? `+${v}` : `−${-v}`;
+const signClass = v => v >= 0 ? "plus" : "minus";
+const cardsText = n => `${n} ${n === 1 ? "card" : "cards"}`;
+
+const GAME = makeHistory();
+const FINAL = standings(GAME);
+// The table screens are in round 11, so the history before them is rounds 1 to 10.
+const HISTORY = GAME.slice(0, 10);
 const { totals: TOTALS, runs: RUNS } = standings(HISTORY);
 
 function scoreRows({ taken, turn = null, bids = BIDS, computer = [], totals = TOTALS, runs = RUNS })
@@ -461,7 +481,7 @@ function layoutScaled(ctx, n)
   const seats = [place("mine", cx - mw / 2, mineY, 1), ...ring.seats.map(p => place("plate", p.x, p.y, k))];
   // A window wider than the table needs keeps the trick's details and the scores in view, in the
   // gaps beside the table, once those gaps are wide enough for readable text.
-  let gap = w;
+  let gap = cx - R;
   for (const seat of ring.seats)
     gap = Math.min(gap, seat.x, w - seat.x - pw);
   const sideW = Math.min(gap - 16, SIDE_MAX);
@@ -509,7 +529,7 @@ function layoutScaled(ctx, n)
     lineW: Math.max(170, 2 * half),
     band,
     side,
-    bid: { x: cx - band.w / 2, y: band.mid, w: band.w, scale: 1, centred: true },
+    bid: { x: cx - band.w / 2, y: band.mid, w: band.w, centred: true },
   };
 }
 
@@ -563,7 +583,7 @@ function layoutDesk(ctx, n)
     hand: { cx, top: OY + 850 * S, cw: 154.9 * S, ch: 225 * S, maxStep: 84 * S, maxSpan: 720 * S, arc: 1.6 * S, rot: 1.9,
             liftLegal: Math.round(30 * S), liftSel: Math.round(46 * S) },
     lineBottom: OY + 850 * S - 46 * S - 6,
-    bid: { x: cx - bidW / 2, y: cy - 80, w: bidW, scale: 1 },
+    bid: { x: cx - bidW / 2, y: cy - 80, w: bidW },
   };
 }
 
@@ -801,8 +821,10 @@ function handEls(L, t)
   });
 }
 
-// A first tap lifts a card and a second plays it; a flick upwards plays it at once. Once a card
-// is played the hand takes no more taps; the lock returned does the same for a card played for you.
+// A first tap lifts a card and a second plays it; a flick upwards plays it at once. A click with
+// no pointer behind it, from a key or an accessibility service, counts as a tap. Once a card is
+// played the hand takes nothing more, a press already under way included; the lock returned does
+// the same for a card played for you.
 function wireHand(cards, { onSelect, onPlay, onRefuse })
 {
   let selected = null;
@@ -837,46 +859,39 @@ function wireHand(cards, { onSelect, onPlay, onRefuse })
     if (!el.classList.contains("legal"))
       continue;
     let startY = null;
-    let flicked = false;
+    const tap = () =>
+    {
+      if (selected === el)
+        play(el);
+      else
+        select(el);
+    };
     el.addEventListener("pointerdown", e =>
     {
       if (locked)
         return;
       startY = e.clientY;
-      flicked = false;
       try { el.setPointerCapture(e.pointerId); } catch (error) { /* capture is a nicety */ }
     });
     el.addEventListener("pointermove", e =>
     {
-      if (startY !== null && !flicked && startY - e.clientY > 22)
-      {
-        flicked = true;
-        startY = null;
-        play(el);
-      }
+      if (locked || startY === null || startY - e.clientY <= 22)
+        return;
+      startY = null;
+      play(el);
     });
     el.addEventListener("pointerup", () =>
     {
-      if (startY === null)
+      if (locked || startY === null)
         return;
       startY = null;
-      if (selected === el)
-        play(el);
-      else
-        select(el);
+      tap();
     });
     el.addEventListener("pointercancel", () => { startY = null; });
-    el.addEventListener("keydown", e =>
+    el.addEventListener("click", e =>
     {
-      if (e.key !== "Enter" && e.key !== " ")
-        return;
-      e.preventDefault();
-      if (locked)
-        return;
-      if (selected === el)
-        play(el);
-      else
-        select(el);
+      if (!locked && e.detail === 0)
+        tap();
     });
   }
   return () => { locked = true; };
@@ -920,13 +935,15 @@ function bubble(app, at, text)
 
 // ---------- the panels round the table ----------
 
+const runCell = ([kind, count]) => h("td", { class: "run-" + kind }, count ? `${kind.toUpperCase()}${count}` : "–");
+
 function scoreTable(rows, opts = {})
 {
   const head = h("tr", null, ["Player", "B", "T", "Pts", "Run"].map(text => h("th", null, text)));
   const body = rows.map(r => h("tr", null,
     h("td", { class: (r.turn ? "turn" : "") + (r.you && opts.markYou ? " you" : "") }, r.name, r.computer ? icon("chip", "chip") : null),
     h("td", null, r.b ?? "–"), h("td", null, r.t ?? "–"), h("td", null, r.pts),
-    h("td", { class: "run-" + r.run[0] }, r.run[1] ? `${r.run[0].toUpperCase()}${r.run[1]}` : "–")));
+    runCell(r.run)));
   return h("table", null, h("thead", null, head), h("tbody", null, body));
 }
 
@@ -935,7 +952,7 @@ function scoreboard(t, cls, style)
   const r = t.round;
   return h("div", { class: "panel hud score " + cls, style },
            h("div", { class: "round" }, `Round ${r.index} of ${r.of}`),
-           h("div", { class: "sub" }, `${r.cards} ${r.cards === 1 ? "card" : "cards"} dealt · ${r.type}`),
+           h("div", { class: "sub" }, `${cardsText(r.cards)} dealt · ${r.type}`),
            h("div", { class: "tension" }, fresh(t.score.tension)),
            scoreTable(t.score.rows),
            h("div", { class: "divider" }),
@@ -976,7 +993,7 @@ function sideScores(t, onclick, style, width)
   const rows = t.score.rows.map(r => h("tr", null,
     h("td", { class: (r.turn ? "turn" : "") + (r.you ? " you" : "") }, r.name),
     h("td", null, r.pts),
-    width >= SIDE_RUN ? h("td", { class: "run-" + r.run[0] }, r.run[1] ? `${r.run[0].toUpperCase()}${r.run[1]}` : "–") : null));
+    width >= SIDE_RUN ? runCell(r.run) : null));
   return h("button", { class: "panel sidepanel", type: "button", onclick, style, "aria-label": "Scores and the round history" },
            h("div", { class: "lbl" }, "Scores"),
            h("div", { class: "sr" }, fresh(t.score.tension)),
@@ -1022,19 +1039,24 @@ function bidPanel(L, bid)
                              onclick: off ? null : () => bid.onBid(v) }, String(v)));
   }
   return h("div", { class: "panel bidpanel" + (B.centred ? " compact" : ""), role: "group", "aria-label": "Your bid",
-                    style: `left:${B.x}px;top:${B.y}px;width:${B.w}px;transform:${B.centred ? "translateY(-50%) " : ""}scale(${B.scale});transform-origin:0 0` },
+                    style: `left:${B.x}px;top:${B.y}px;width:${B.w}px` + (B.centred ? ";transform:translateY(-50%)" : "") },
            B.centred ? h("div", { class: "bidline" }, inline ? h("div", { class: "q" }, "Your bid") : null, row)
                      : [h("div", { class: "q" }, "How many tricks will you take?"), row],
            h("div", { class: "note" }, inline ? null : h("span", { class: "lead" }, "Your bid. "), fresh(bid.note)));
 }
 
-function noticeEl(ctx, L, content)
+// A notice lives over the table rather than in it, so the table can be drawn again under it
+// without starting its five seconds over; a newer notice takes its place.
+function showNotice(ctx, L, content)
 {
   const y = ctx.top + 8;
   // It stays clear of the corner controls, or of the desktop's corner panels.
   const room = L.mode === "scaled" ? ctx.w - 2 * (CHIP_W + 18) : ctx.w - 2 * 290;
-  return h("div", { class: "panel notice", role: "status", style: `left:${ctx.w / 2}px;top:${y}px;max-width:${room}px` },
-           icon(content.icon), h("span", null, content.text));
+  const el = h("div", { class: "panel notice", role: "status", style: `left:${ctx.w / 2}px;top:${y}px;max-width:${room}px` },
+               icon(content.icon), h("span", null, content.text));
+  el.addEventListener("animationend", e => { if (e.animationName === "notice-out") el.remove(); });
+  ctx.overlay.querySelector(".notice")?.remove();
+  ctx.overlay.append(el);
 }
 
 // A condition that lasts, such as being offline, stays on screen until it is over, across the
@@ -1056,10 +1078,9 @@ function renderTable(ctx, t)
   const angles = L.angles;
   const acts = {
     menu: () => openGameMenu(ctx, t),
-    history: () => openHistory(ctx),
+    history: () => openHistory(ctx, t.history),
     last: () => openLastTrick(ctx),
     scores: () => openScores(ctx, t),
-    ...t.acts,
   };
   const app = h("div", { class: "app", style: `--lift-legal:${L.hand.liftLegal}px;--lift-sel:${L.hand.liftSel}px` });
   app.append(tableEl(L, t, angles));
@@ -1102,7 +1123,7 @@ function renderTable(ctx, t)
   if (t.bid)
     app.append(bidPanel(L, t.bid));
   if (t.notice)
-    app.append(noticeEl(ctx, L, t.notice));
+    showNotice(ctx, L, t.notice);
   if (t.extra)
     app.append(t.extra(L));
   ctx.root.replaceChildren(app);
@@ -1200,7 +1221,7 @@ function roundSheetTable(taken, after)
     const diff = after[s] - TOTALS[s];
     return h("tr", { class: s === 0 ? "you" : null },
              h("td", { class: "l" }, PEOPLE[s].name), h("td", null, BIDS[s]), h("td", null, taken[s]),
-             h("td", { class: diff >= 0 ? "plus" : "minus" }, diff >= 0 ? `+${diff}` : `−${-diff}`),
+             h("td", { class: signClass(diff) }, signed(diff)),
              h("td", null, `${TOTALS[s]} → ${after[s]}`));
   });
   return h("div", { class: "tablewrap" }, h("table", null,
@@ -1208,26 +1229,26 @@ function roundSheetTable(taken, after)
     h("tbody", null, rows)));
 }
 
-function historyTable()
+function historyTable(history = HISTORY)
 {
   const order = BID_ORDER;
   const head = h("tr", null, h("th", { class: "l" }, "Round"), order.map(s => h("th", null, PEOPLE[s].name)));
-  const rows = HISTORY.slice().reverse().map(row => h("tr", null,
-    h("td", { class: "l" }, row.round, h("span", { class: "sub" }, `${row.cards} ${row.cards === 1 ? "card" : "cards"}`)),
+  const rows = history.slice().reverse().map(row => h("tr", null,
+    h("td", { class: "l" }, row.round, h("span", { class: "sub" }, cardsText(row.cards))),
     order.map(s =>
     {
       const v = row.scores[s];
-      return h("td", null, h("span", { class: v >= 0 ? "plus" : "minus" }, v >= 0 ? `+${v}` : `−${-v}`),
+      return h("td", null, h("span", { class: signClass(v) }, signed(v)),
                h("span", { class: "sub" }, `${row.taken[s]}/${row.bids[s]}`));
     })));
   return h("div", { class: "tablewrap" }, h("table", { class: "hist" }, h("thead", null, head), h("tbody", null, rows)));
 }
 
-function openHistory(ctx)
+function openHistory(ctx, history)
 {
   openSheet(ctx, {
     title: "Round history", meta: "Score per round, then taken/bid. Newest first.", width: 760, peek: true,
-    body: historyTable(),
+    body: historyTable(history),
     actions: close => [sbtn("Close", close)],
   });
 }
@@ -1254,7 +1275,7 @@ function scoresBody(t)
   const card = h("div", { class: "scorecard" },
     h("div", { class: "grow" }, h("div", { class: "meta" }, fresh(t.score.tension)), h("div", { class: "score", style: "width:auto;padding:0;text-align:left" }, scoreTable(t.score.rows, { markYou: true }))),
     h("div", { class: "trumpbox" }, h("span", null, "Trump"), t.trump ? cardImg(t.trump) : h("b", null, "None")));
-  const history = historyTable();
+  const history = historyTable(t.history);
   const last = h("div", null, h("div", { class: "meta" }, lastTrickMeta()), lastTrickBody());
   const tabs = h("div", { class: "tabsbar", role: "tablist" });
   const views = [card, history, last];
@@ -1276,7 +1297,7 @@ function openScores(ctx, t)
 {
   const r = t.round;
   openSheet(ctx, {
-    title: `Round ${r.index} of ${r.of}`, meta: `${r.cards} ${r.cards === 1 ? "card" : "cards"} dealt · ${r.type}`, peek: true, width: 640,
+    title: `Round ${r.index} of ${r.of}`, meta: `${cardsText(r.cards)} dealt · ${r.type}`, peek: true, width: 640,
     body: scoresBody(t),
     actions: close => [sbtn("Close", close)],
   });
@@ -1427,15 +1448,40 @@ function openGameMenu(ctx, t)
       item("exit", online ? "Leave the table" : "Main menu",
            online ? "A computer player keeps your seat until you come back." : "Your game is kept. Resume it from the main menu.", () => go("menu"))),
     actions: close => [sbtn(online ? "Back to the table" : "Resume", close, "primary big", online ? null : "play")],
+    onClose: online ? null : resumeLive,
   });
+  if (!online)
+    pauseLive();
 }
 
 // ---------- the screens' timers ----------
 
 let live = [];
-function later(ms, fn) { live.push(setTimeout(fn, ms)); }
-function every(ms, fn) { live.push(setInterval(fn, ms)); }
-function stopLive() { live.forEach(id => { clearTimeout(id); clearInterval(id); }); live = []; }
+
+function startTimer(timer)
+{
+  timer.due = Date.now() + timer.ms;
+  timer.id = timer.repeat ? setInterval(timer.fn, timer.ms)
+                          : setTimeout(() => { live = live.filter(other => other !== timer); timer.fn(); }, timer.ms);
+}
+
+function later(ms, fn) { const timer = { fn, ms }; live.push(timer); startTimer(timer); }
+function every(ms, fn) { const timer = { fn, ms, repeat: true }; live.push(timer); startTimer(timer); }
+function clearTimer(timer) { (timer.repeat ? clearInterval : clearTimeout)(timer.id); }
+function stopLive() { live.forEach(clearTimer); live = []; }
+
+// A solo game waits while its pause menu is open: its timers stop, and go on from where they were.
+function pauseLive()
+{
+  for (const timer of live)
+  {
+    clearTimer(timer);
+    if (!timer.repeat)
+      timer.ms = Math.max(0, timer.due - Date.now());
+  }
+}
+
+function resumeLive() { live.forEach(startTimer); }
 
 // ---------- the table screens ----------
 
@@ -1499,9 +1545,9 @@ function mountPlay(ctx, opts = {})
   {
     const taken = base.taken;
     return {
-      ...base, hint: null, notice: opts.noticeAfter ?? null,
+      ...base, hint: null, notice: null,
       seats: seatsFor({ taken, active: 1, cards: [4, 5, 4, 4, 4], replaced: opts.replaced ?? [] }),
-      trick: [...base.trick, { seat: 0, card }],
+      trick: [...base.trick.map(played => ({ ...played, arrive: false })), { seat: 0, card }],
       hand: HAND5.filter(c => c !== card).map(c => ({ card: c })),
       info: { title: "Trick 3 of 7", rows: leaderRows("Cyborg", "D", "Ana", "KD"), prompt: "Ioana is thinking…" },
       score: { rows: scoreRows({ taken, turn: 1, computer: opts.replaced ?? [] }), tension: base.score.tension },
@@ -1511,7 +1557,7 @@ function mountPlay(ctx, opts = {})
 
   const played = card =>
   {
-    const t1 = after(card);
+    const t1 = after(card, { notice: opts.noticeAfter ?? null });
     renderTable(ctx, t1);
     later(1100, () =>
     {
@@ -1621,8 +1667,9 @@ function mountOptions(ctx)
 // The end of round 11, solo: the round sheet, waiting for you because of "Wait for me after each round".
 function mountRoundOver(ctx)
 {
-  const taken = [1, 1, 2, 2, 1];
-  const end = addRound({ totals: TOTALS, runs: RUNS }, { cards: ROUND.cards, taken, bids: BIDS });
+  const history = GAME.slice(0, 11);
+  const { taken, scores } = history[10];
+  const end = standings(history);
   const after = end.totals;
   const t = {
     round: ROUND, trump: TRUMP,
@@ -1632,16 +1679,17 @@ function mountRoundOver(ctx)
     hand: [],
     info: { title: "Round over", rows: [["Cyborg took the last trick"]], prompt: "Scores are in." },
     score: { rows: scoreRows({ taken, totals: after, runs: end.runs }), tension: ["Bids total ", b("6"), " for 7 tricks: under by 1"] },
+    history,
   };
   renderTable(ctx, t);
-  const bonuses = BID_ORDER.filter(s => end.bonus[s]).map(s =>
-    h("p", { class: "meta", style: "margin-top:10px" }, b(PEOPLE[s].name), end.bonus[s] > 0 ? ": a fifth exact bid in a row, +10." : ": a fifth miss in a row, −10."));
+  const bonuses = BID_ORDER.filter(s => end.runs[s][1] === 5).map(s =>
+    h("p", { class: "meta", style: "margin-top:10px" }, b(PEOPLE[s].name), end.runs[s][0] === "w" ? ": a fifth exact bid in a row, +10." : ": a fifth miss in a row, −10."));
   openSheet(ctx, {
     title: "Round 11 · 7 cards · Normal",
     meta: ["Trump 7", suit("H"), " · exact bid scores 5 + bid, a miss loses the difference"],
     body: h("div", null, roundSheetTable(taken, after), bonuses),
     modal: true,
-    actions: close => [sbtn("Round history", () => openHistory(ctx)), sbtn("Continue", () =>
+    actions: close => [sbtn("Round history", () => openHistory(ctx, history)), sbtn("Continue", () =>
     {
       close();
       renderTable(ctx, {
@@ -1658,26 +1706,29 @@ function mountRoundOver(ctx)
 
 function mountResults(ctx)
 {
-  const finals = [[1, 112], [2, 104], [0, 97], [4, 81], [3, 66]];
+  const { taken, bids } = GAME[28];
+  const finals = FINAL.totals.map((total, s) => [s, total]).sort((p, q) => q[1] - p[1]);
+  const winner = PEOPLE[finals[0][0]].name;
   const t = {
     round: { index: 29, of: 29, cards: 1, type: "Hidden" }, trump: "7D",
-    seats: PEOPLE.map((person, s) => ({ person, pill: { kind: "tb", taken: s === 2 ? 1 : 0, bid: s === 1 ? 1 : 0 }, cards: 0 })),
+    seats: PEOPLE.map((person, s) => ({ person, pill: { kind: "tb", taken: taken[s], bid: bids[s] }, cards: 0 })),
     trick: [{ seat: 4, card: "5H" }, { seat: 0, card: "9S" }, { seat: 1, card: "KS" }, { seat: 2, card: "AH", winning: true }, { seat: 3, card: "TH" }],
     lead: 4,
     hand: [],
-    info: { title: "Game over", rows: [["Ioana wins"]], prompt: "Final scores are in." },
-    score: { rows: BID_ORDER.map(s => ({ name: PEOPLE[s].name, b: s === 1 ? 1 : 0, t: s === 2 ? 1 : 0, pts: finals.find(f => f[0] === s)[1], run: ["w", 0], you: s === 0 })),
-             tension: ["Bids total ", b("1"), " for 1 trick"] },
+    info: { title: "Game over", rows: [[`${winner} wins`]], prompt: "Final scores are in." },
+    score: { rows: scoreRows({ taken, bids, totals: FINAL.totals, runs: FINAL.runs }),
+             tension: ["Bids total ", b(String(bids.reduce((a, c) => a + c, 0))), " for 1 trick"] },
+    history: GAME,
   };
   renderTable(ctx, t);
-  const rows = finals.map(([s, total], i) => h("tr", { class: i === 0 ? "you" : null },
+  const rows = finals.map(([s, total], i) => h("tr", { class: s === 0 ? "you" : null },
     h("td", { class: "l" }, `${i + 1}.`),
     h("td", { class: "l" }, PEOPLE[s].name, s === 0 ? h("span", { style: "color:var(--muted);font-weight:400" }, " (you)") : null),
     h("td", null, total, h("span", { class: "star", style: i === 0 ? null : "visibility:hidden" }, "★"))));
   openSheet(ctx, {
-    title: "Final results", meta: "Ioana wins with 112 points.", modal: true,
+    title: "Final results", meta: `${winner} wins with ${finals[0][1]} points.`, modal: true,
     body: h("table", null, h("thead", null, h("tr", null, h("th", { class: "l" }, "Place"), h("th", { class: "l" }, "Player"), h("th", null, "Total"))), h("tbody", null, rows)),
-    actions: () => [sbtn("Main menu", () => go("menu")), sbtn("Round history", () => openHistory(ctx)), sbtn("Play again", () => go("bidding"), "primary")],
+    actions: () => [sbtn("Main menu", () => go("menu")), sbtn("Round history", () => openHistory(ctx, GAME)), sbtn("Play again", () => go("bidding"), "primary")],
   });
 }
 
@@ -1793,12 +1844,17 @@ function mountDrop(ctx)
 
 // ---------- the pages before a table ----------
 
+function barButton({ label, onclick, waiting })
+{
+  return waiting ? h("button", { class: "sbtn", type: "button", disabled: true }, label) : sbtn(label, onclick, "primary");
+}
+
 function pageEl(ctx, { title, back, content, actions, narrow, tail, contentClass, barAction })
 {
   const inBar = ctx.mode === "scaled" && barAction;
   return h("div", { class: "page" },
     h("header", { class: "appbar", style: `padding-top:${ctx.top}px;height:${ctx.top + 64}px` }, iconBtn("arrowBack", "Back", back), h("h1", null, title),
-      inBar ? sbtn(barAction.label, barAction.onclick, "primary", null) : null, tail ?? null),
+      inBar ? barButton(barAction) : null, tail ?? null),
     h("div", { class: "content" + (narrow ? " narrow" : "") + (contentClass ? " " + contentClass : "") }, content),
     actions && !inBar ? h("div", { class: "actionbar", style: `padding-bottom:${12 + ctx.bottom}px` }, actions) : null);
 }
@@ -1987,7 +2043,7 @@ function mountJoin(ctx)
       title: "Join a table", back: () => go("menu"), narrow: true,
       content: joinForm(state),
       actions: main ? [main] : null,
-      barAction: act ? { label: act.label, onclick: () => go(act.go) } : null,
+      barAction: act ? { label: act.label, onclick: () => go(act.go) } : state === 1 ? { label: "Looking…", waiting: true } : null,
     })));
     return;
   }
@@ -2177,22 +2233,25 @@ function mountLobbyTable(ctx)
 function mountNotification(ctx)
 {
   const big = ctx.mode === "desk";
+  // Held upright, or in a narrow window, the notifications stack under the clock.
+  const stacked = ctx.w < 600;
   const clockTop = ctx.top + 30;
-  const cardTop = clockTop;
+  const cardTop = stacked ? clockTop + 120 : clockTop;
   const bar = h("div", { style: "width:75%" });
-  const notifW = Math.min(420, ctx.w - 290);
-  const notif = h("div", { class: "notif", style: `top:${cardTop}px;left:auto;right:24px;transform:none;width:${notifW}px` },
+  const notifW = stacked ? Math.min(420, ctx.w - 32) : Math.min(420, ctx.w - 290);
+  const across = stacked ? `left:${(ctx.w - notifW) / 2}px;right:auto;transform:none;width:${notifW}px` : `left:auto;right:24px;transform:none;width:${notifW}px`;
+  const notif = h("div", { class: "notif", style: `top:${cardTop}px;${across}` },
     h("div", { class: "top" }, h("span", { class: "appicon" }, icon("people")), "Romanian Whist · Andrei's table · now"),
     h("div", { class: "row" },
       h("div", { class: "grow" }, h("div", { class: "ti" }, "Your turn"),
         h("div", { class: "tx" }, "Trick 3 of 7. You must follow diamonds. 45 seconds left, then your computer player moves for you."))),
     h("div", { class: "bar" }, bar),
     h("div", { class: "acts" }, h("button", { type: "button", onclick: () => go("play") }, "Open"), h("button", { type: "button" }, "Let the computer play")));
-  const second = h("div", { class: "notif collapsed", style: `top:${cardTop + 200}px;left:auto;right:24px;transform:none;width:${notifW}px` },
+  const second = ctx.h - ctx.bottom - (cardTop + 200) < 110 ? null : h("div", { class: "notif collapsed", style: `top:${cardTop + 200}px;${across}` },
     h("div", { class: "top" }, h("span", { class: "appicon" }, icon("people")), "Romanian Whist · 2 min ago"),
     h("div", { class: "row", style: "margin-top:4px" }, h("div", { class: "grow" }, h("div", { class: "ti", style: "font-size:14.5px" }, "Bogdan is back at the table"))));
   const lock = h("div", { class: "lock" },
-    h("div", { class: "clock", style: `top:${clockTop}px;left:40px;right:auto;text-align:left` },
+    h("div", { class: "clock", style: stacked ? `top:${clockTop}px` : `top:${clockTop}px;left:40px;right:auto;text-align:left` },
       h("div", { class: "t", style: big ? "font-size:104px" : ctx.w < 760 ? "font-size:68px" : null }, "12:30"), h("div", { class: "d" }, "Wednesday, 28 October")),
     notif, second,
     h("div", { class: "unlock", style: `bottom:${ctx.bottom + 18}px` }, "Swipe up to open"));
@@ -2267,7 +2326,7 @@ const SCREENS = [
     title: "A player drops",
     text: "Bogdan's connection dropped on his turn. Everyone sees the countdown on his seat while the table waits up to 30 seconds. Then the computer player behind his seat moves for him, and the turn timer starts on yours. Phones lose their connection more than computers do, so this is drawn to be read at a glance.",
     tryText: "Wait for the countdown, then play a card before your own runs out." },
-  { id: "notification", tab: "Turn notification", mount: mountNotification,
+  { id: "notification", tab: "Turn notification", mount: mountNotification, system: true,
     title: "Your turn, with the app in the background",
     text: "Online, a player can leave the app for a moment. When their turn comes, Android shows a notification with the time left, and Open goes straight to the table. Solo games don't need one: they wait.",
     tryText: "Tap Open." },
@@ -2374,7 +2433,11 @@ function makeContext(host, w, hgt, top, bottom, bars, real)
 {
   const layout = chooseLayout(w, hgt, current.textScale, real);
   const s = layout.mode === "scaled" ? layout.scale : 1;
-  const frame = `width:${w / s}px;height:${hgt / s}px;transform:scale(${s});--text:${current.textScale}`;
+  // Pages and sheets grow with the text size from their size at the default text, so a large
+  // text size that also changes the layout's scale is not counted twice.
+  const plain = chooseLayout(w, hgt, 1, real);
+  const text = current.textScale * (plain.mode === "scaled" ? plain.scale : 1) / s;
+  const frame = `width:${w / s}px;height:${hgt / s}px;transform:scale(${s});--text:${text}`;
   const root = h("div", { class: "app-host", style: frame });
   const overlay = h("div", { class: "overlay-host", style: frame });
   host.replaceChildren(root, overlay);
@@ -2453,9 +2516,9 @@ function render()
     ctx = makeContext(glass, dev.w, dev.h, dev.status, dev.nav, dev);
     fit();
   }
-  if (ctx.mode === "portrait")
+  if (ctx.mode === "portrait" && !screen.system)
     mountRotate(ctx);
-  else if (ctx.mode === "tiny")
+  else if (ctx.mode === "tiny" && !screen.system)
     mountTooSmall(ctx);
   else
     screen.mount(ctx);
@@ -2468,7 +2531,8 @@ function render()
   const label = current.real ? "This screen" : DEVICES[current.device].label;
   const scaled = ctx.mode === "scaled" ? ` · drawn at ${Math.round(ctx.w)} × ${Math.round(ctx.h)}, scaled ×${ctx.layout.scale.toFixed(2)}` : "";
   const text = current.textScale > 1 ? ` · large text, laid out as if ${Math.round(ctx.realW / current.textScale)} × ${Math.round(ctx.realH / current.textScale)}` : "";
-  document.getElementById("cap-size").replaceChildren(b(`${label}, ${ctx.realW} × ${ctx.realH} dp: ${ctx.layout.size}`), scaled, text, `. ${MODE_TEXT[ctx.mode]}`);
+  const how = screen.system ? "Android's own lock screen, outside the app, so it follows the phone's orientation." : MODE_TEXT[ctx.mode];
+  document.getElementById("cap-size").replaceChildren(b(`${label}, ${ctx.realW} × ${ctx.realH} dp: ${screen.system ? "Lock screen" : ctx.layout.size}`), scaled, text, `. ${how}`);
 }
 
 function fit()

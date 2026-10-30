@@ -47,6 +47,9 @@ size directly.
 | Phone upright | 412 × 915 | | Asks to be turned |
 | Split screen | 456 × 412 | | Asks for a bigger window |
 
+The turn notification is Android's own lock screen, outside the app, so it shows on every device,
+held either way.
+
 ## What comes first
 
 A phone is short of room, so the client puts first what a player needs to see all the time: the
@@ -146,7 +149,8 @@ Each screen shows what is happening and answers every touch:
 - Every seat has a label for TalkBack: name, taken/bid, and whether they are playing, away or
   replaced.
 - Every gesture has a tap: a card swiped up can also be tapped twice, and a sheet dragged down
-  can also be closed with Back or a tap outside.
+  can also be closed with Back or a tap outside. A card can also be lifted and played from a
+  keyboard or with an accessibility service's activate action.
 - Reduced motion turns the flights, sweeps, shakes and slides into instant changes.
 - A larger system text size keeps the scaled layout, table text included, on screens that would
   otherwise get the desktop layout, so the panels stay behind their buttons until their text can
