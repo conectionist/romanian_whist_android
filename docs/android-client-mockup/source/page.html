@@ -795,6 +795,8 @@ body
 }
 .snackbar.ontable { z-index: 46; white-space: nowrap; }
 .snackbar .timebar { position: absolute; left: 0; bottom: 0; height: 3px; width: 100%; background: var(--gold-bright); transform-origin: 0 50%; animation: timebar 4s linear both; }
+/* a paused game's countdowns wait with it */
+.app-host.paused .timebar { animation-play-state: paused; }
 @keyframes timebar { to { transform: scaleX(0); } }
 
 /* a condition that lasts until it is over */
@@ -973,15 +975,6 @@ body
 /* Larger system text: the pages and sheets reflow, so they take it in full. */
 .page .content, .sheet .body { zoom: var(--text, 1); }
 .page .content.narrow > * { max-width: 560px; margin-left: auto; margin-right: auto; }
-.actionbar
-{
-  flex: none;
-  display: flex; gap: 10px;
-  padding: 12px 16px;
-  background: linear-gradient(180deg, rgba(26, 16, 9, 0.9), #120b06);
-  border-top: 1px solid var(--line);
-}
-.actionbar .sbtn { flex: 1 1 0; }
 
 /* the main menu */
 .menupage { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px; }

@@ -868,7 +868,7 @@ function wireHand(cards, { onSelect, onPlay, onRefuse })
     };
     el.addEventListener("pointerdown", e =>
     {
-      if (locked)
+      if (locked || !e.isPrimary || e.button !== 0)
         return;
       startY = e.clientY;
       try { el.setPointerCapture(e.pointerId); } catch (error) { /* capture is a nicety */ }
@@ -1127,10 +1127,20 @@ function renderTable(ctx, t)
   if (t.extra)
     app.append(t.extra(L));
   ctx.root.replaceChildren(app);
+  measureTable(ctx, app, L, t);
+  if (document.fonts && document.fonts.status !== "loaded")
+    document.fonts.ready.then(() => { if (app.isConnected) measureTable(ctx, app, L, t); });
+  return { app, L, angles, cards };
+}
+
+// The parts of a table whose fit depends on the size of their text.
+function measureTable(ctx, app, L, t)
+{
   // The desk's corner panels are drawn larger than the desktop's, to be read on a tablet; one that
   // would then reach a seat shrinks, from its corner, just enough to clear it sideways or above.
   for (const panel of L.mode === "desk" ? app.querySelectorAll(".corner") : [])
   {
+    panel.style.transform = `scale(${L.hud})`;
     const box = panel.getBoundingClientRect(), frame = app.getBoundingClientRect();
     const k = frame.width / app.offsetWidth;
     const x0 = (box.left - frame.left) / k, x1 = (box.right - frame.left) / k, y0 = (box.top - frame.top) / k;
@@ -1151,14 +1161,14 @@ function renderTable(ctx, t)
   // When the strip of bids would reach the seats round it, it drops its note, and the line above
   // your hand gives the short reason instead, as low as it goes, since no card is lifted while you bid.
   const strip = t.bid && L.band ? app.querySelector(".bidpanel") : null;
-  if (strip && t.bid.short && strip.offsetHeight > L.band.bottom - L.band.top)
+  const note = strip?.querySelector(".note");
+  if (note && t.bid.short && strip.offsetHeight > L.band.bottom - L.band.top)
   {
-    strip.querySelector(".note").remove();
+    note.remove();
     const line = promptChip(L, { ...t, bid: null, hint: [strip.querySelector(".q") ? [] : h("span", { class: "lead" }, "Your bid. "), t.bid.short] });
     line.style.top = `${L.hand.top - 6}px`;
     app.append(line);
   }
-  return { app, L, angles, cards };
 }
 
 // ---------- sheets ----------
@@ -1171,12 +1181,22 @@ function openSheet(ctx, spec)
   const bottom = !side && ctx.mode === "scaled";
   let layer = null;
   // A sheet opened from another waits on top of it, and closing it shows the one below again.
+  const opener = document.activeElement;
   const close = () =>
   {
     layer?.remove();
     const below = [...ctx.overlay.querySelectorAll(":scope > .layer")].at(-1);
     if (below)
+    {
       below.hidden = false;
+      below.querySelector(".sheet").focus({ preventScroll: true });
+    }
+    else
+    {
+      ctx.root.inert = false;
+      if (opener?.isConnected)
+        opener.focus({ preventScroll: true });
+    }
     spec.onClose?.();
   };
   const actions = spec.actions ? spec.actions(close) : null;
@@ -1211,6 +1231,10 @@ function openSheet(ctx, spec)
   for (const open of ctx.overlay.querySelectorAll(":scope > .layer"))
     open.hidden = true;
   ctx.overlay.append(layer);
+  // The screen under a sheet takes no taps, keys or accessibility actions, and the sheet has the focus.
+  ctx.root.inert = true;
+  sheet.tabIndex = -1;
+  sheet.focus({ preventScroll: true });
   return close;
 }
 
@@ -1441,47 +1465,75 @@ function openGameMenu(ctx, t)
     meta: online ? "Online games don't pause; the table plays on while this is open." : `Round ${t.round.index} of ${t.round.of}. The game waits until you come back.`,
     width: 560,
     body: h("div", { class: "list" },
-      item("history", "Round history", null, () => openHistory(ctx)),
+      item("history", "Round history", null, () => openHistory(ctx, t.history)),
       item("last", "Last trick", null, () => openLastTrick(ctx)),
       item("settings", "Settings", "Bot speed, animations, how to play a card", () => openSettings(ctx)),
       item("rules", "Rules", null, () => openRules(ctx)),
       item("exit", online ? "Leave the table" : "Main menu",
            online ? "A computer player keeps your seat until you come back." : "Your game is kept. Resume it from the main menu.", () => go("menu"))),
     actions: close => [sbtn(online ? "Back to the table" : "Resume", close, "primary big", online ? null : "play")],
-    onClose: online ? null : resumeLive,
+    onClose: online ? null : () =>
+    {
+      resumeLive();
+      ctx.root.classList.remove("paused");
+    },
   });
   if (!online)
+  {
     pauseLive();
+    ctx.root.classList.add("paused");
+  }
 }
 
 // ---------- the screens' timers ----------
 
 let live = [];
+let pauses = 0;
 
 function startTimer(timer)
 {
+  timer.paused = false;
   timer.due = Date.now() + timer.ms;
   timer.id = timer.repeat ? setInterval(timer.fn, timer.ms)
                           : setTimeout(() => { live = live.filter(other => other !== timer); timer.fn(); }, timer.ms);
 }
 
-function later(ms, fn) { const timer = { fn, ms }; live.push(timer); startTimer(timer); }
-function every(ms, fn) { const timer = { fn, ms, repeat: true }; live.push(timer); startTimer(timer); }
-function clearTimer(timer) { (timer.repeat ? clearInterval : clearTimeout)(timer.id); }
-function stopLive() { live.forEach(clearTimer); live = []; }
-
-// A solo game waits while its pause menu is open: its timers stop, and go on from where they were.
-function pauseLive()
+function stopTimer(timer)
 {
-  for (const timer of live)
-  {
-    clearTimer(timer);
-    if (!timer.repeat)
-      timer.ms = Math.max(0, timer.due - Date.now());
-  }
+  (timer.repeat ? clearInterval : clearTimeout)(timer.id);
+  if (!timer.repeat)
+    timer.ms = Math.max(0, timer.due - Date.now());
+  timer.paused = true;
 }
 
-function resumeLive() { live.forEach(startTimer); }
+// A timer made while the game is paused waits for it to go on.
+function addTimer(timer)
+{
+  live.push(timer);
+  if (pauses)
+    timer.paused = true;
+  else
+    startTimer(timer);
+}
+
+function later(ms, fn) { addTimer({ fn, ms }); }
+function every(ms, fn) { addTimer({ fn, ms, repeat: true }); }
+function stopLive() { live.forEach(timer => { if (!timer.paused) stopTimer(timer); }); live = []; pauses = 0; }
+
+// A solo game waits while its pause menu is open: its timers stop, and go on from where they were.
+// Pauses nest, and the game goes on when the last one ends.
+function pauseLive()
+{
+  if (pauses++ === 0)
+    live.forEach(stopTimer);
+}
+
+function resumeLive()
+{
+  if (pauses === 0 || --pauses > 0)
+    return;
+  live.filter(timer => timer.paused).forEach(startTimer);
+}
 
 // ---------- the table screens ----------
 
@@ -1668,7 +1720,7 @@ function mountOptions(ctx)
 function mountRoundOver(ctx)
 {
   const history = GAME.slice(0, 11);
-  const { taken, scores } = history[10];
+  const { taken } = history[10];
   const end = standings(history);
   const after = end.totals;
   const t = {
@@ -1759,7 +1811,7 @@ function mountSeating(ctx)
     trick: people.map((_, s) => ({ seat: s, card: TRICK_CARDS[s], winning: s === winner })),
     lead: 1,
     hand: ["AH", "TH", "5H", "JC"].map(card => ({ card })),
-    info: { title: "Trick 3 of 7", rows: leaderRows(people[1].name, "D", people[winner].name, TRICK_CARDS[winner]),
+    info: { title: "Trick 3 of 7", rows: leaderRows(people[1].name, "D", winner === 0 ? "You" : people[winner].name, TRICK_CARDS[winner]),
             prompt: winner === 0 ? "You win the trick." : `${people[winner].name} wins the trick.`, tone: "quiet" },
     score: { rows: order.map(s => ({ name: people[s].name, b: bids[s], t: taken[s], pts: [36, 23, 43, 28, 34, 30][s], run: ["w", 1], turn: false, you: s === 0 })),
              tension: ["Bids total ", b(String(order.reduce((a, s) => a + bids[s], 0))), " for 7 tricks"] },
@@ -1819,26 +1871,35 @@ function mountDrop(ctx)
     if (left > 0)
       return;
     stopLive();
-    const turn = countdown(15, 15);
-    let mine = 15;
-    const base = {
-      ...trick3Base(),
-      online: true,
-      seats: seatsFor({ taken, active: 0, cards: [5, 5, 4, 4, 4], replaced: [4], timers: { 0: turn } }),
+    onlineTurn(ctx, 15, 15, [4], {
       trick: [...trick, { seat: 4, card: "6D", arrive: true }],
       notice: { icon: "chip", text: ["Bogdan didn't come back in time. ", b("A computer player"), " is playing for him."] },
-      score: { rows: scoreRows({ taken, turn: 0, computer: [4] }), tension: ["Bids total ", b("6"), " for 7 tricks: under by 1"] },
-    };
-    const table = mountPlay(ctx, { base, replaced: [4], noticeAfter: null });
-    every(1000, () =>
-    {
-      mine -= 1;
-      turn.set(mine);
-      if (mine > 0)
-        return;
-      stopLive();
-      table.autoPlay("8D", { icon: "clock", text: ["Time ran out. Your computer player played the ", b(cardLabel("8D")), " for you."] });
     });
+  });
+}
+
+// Your turn at an online table, trick 3: the turn timer runs on your seat, and when it runs out
+// your computer player plays for you.
+function onlineTurn(ctx, left, outOf, replaced, extra = {})
+{
+  const taken = [0, 0, 1, 0, 1];
+  const turn = countdown(left, outOf);
+  const base = {
+    ...trick3Base(),
+    online: true,
+    seats: seatsFor({ taken, active: 0, cards: [5, 5, 4, 4, 4], replaced, timers: { 0: turn } }),
+    score: { rows: scoreRows({ taken, turn: 0, computer: replaced }), tension: ["Bids total ", b("6"), " for 7 tricks: under by 1"] },
+    ...extra,
+  };
+  const table = mountPlay(ctx, { base, replaced, noticeAfter: null });
+  every(1000, () =>
+  {
+    left -= 1;
+    turn.set(left);
+    if (left > 0)
+      return;
+    stopLive();
+    table.autoPlay("8D", { icon: "clock", text: ["Time ran out. Your computer player played the ", b(cardLabel("8D")), " for you."] });
   });
 }
 
@@ -1849,14 +1910,13 @@ function barButton({ label, onclick, waiting })
   return waiting ? h("button", { class: "sbtn", type: "button", disabled: true }, label) : sbtn(label, onclick, "primary");
 }
 
-function pageEl(ctx, { title, back, content, actions, narrow, tail, contentClass, barAction })
+// A page of its own, below the desktop size, with its action in the app bar, always in reach.
+function pageEl(ctx, { title, back, content, narrow, tail, contentClass, barAction })
 {
-  const inBar = ctx.mode === "scaled" && barAction;
   return h("div", { class: "page" },
     h("header", { class: "appbar", style: `padding-top:${ctx.top}px;height:${ctx.top + 64}px` }, iconBtn("arrowBack", "Back", back), h("h1", null, title),
-      inBar ? barButton(barAction) : null, tail ?? null),
-    h("div", { class: "content" + (narrow ? " narrow" : "") + (contentClass ? " " + contentClass : "") }, content),
-    actions && !inBar ? h("div", { class: "actionbar", style: `padding-bottom:${12 + ctx.bottom}px` }, actions) : null);
+      barAction ? barButton(barAction) : null, tail ?? null),
+    h("div", { class: "content" + (narrow ? " narrow" : "") + (contentClass ? " " + contentClass : ""), style: `padding-bottom:${24 + ctx.bottom}px` }, content));
 }
 
 function menuPage(ctx)
@@ -1965,7 +2025,6 @@ function mountNewGame(ctx)
     ctx.root.replaceChildren(h("div", { class: "app" }, pageEl(ctx, {
       title: "New Game", back: () => go("menu"), narrow: true,
       content: newGameForm(false),
-      actions: [sbtn("Deal", () => go("bidding"), "primary big")],
       barAction: { label: "Deal", onclick: () => go("bidding") },
     })));
     return;
@@ -2034,16 +2093,13 @@ function mountJoin(ctx)
   const state = current.variant;
   const act = joinAction(state);
   // While the table is being looked up, the button waits with it and says so.
-  const button = big => act ? sbtn(act.label, () => go(act.go), big ? "primary big" : "primary")
-                            : state === 1 ? h("button", { class: "sbtn" + (big ? " big" : ""), type: "button", disabled: true }, "Looking…") : null;
+  const action = act ? { label: act.label, onclick: () => go(act.go) } : state === 1 ? { label: "Looking…", waiting: true } : null;
   if (ctx.mode === "scaled")
   {
-    const main = button(true);
     ctx.root.replaceChildren(h("div", { class: "app" }, pageEl(ctx, {
       title: "Join a table", back: () => go("menu"), narrow: true,
       content: joinForm(state),
-      actions: main ? [main] : null,
-      barAction: act ? { label: act.label, onclick: () => go(act.go) } : state === 1 ? { label: "Looking…", waiting: true } : null,
+      barAction: action,
     })));
     return;
   }
@@ -2051,7 +2107,7 @@ function mountJoin(ctx)
   openSheet(ctx, {
     title: "Join a table", width: 620, modal: true,
     body: joinForm(state),
-    actions: () => [sbtn("Cancel", () => go("menu")), button(false)].filter(Boolean),
+    actions: () => [sbtn("Cancel", () => go("menu")), action ? barButton(action) : null].filter(Boolean),
   });
 }
 
@@ -2164,7 +2220,8 @@ function mountLobby(ctx)
       h("div", { class: "frow", style: "justify-content:center" },
         sbtn("Share link", () => openShare(ctx), null, "share"), sbtn("Copy", () => snackbar(ctx, "Link copied"), null, "copy")));
     const seats = h("div", null, h("div", { class: "section-label" }, filled ? "Seats · 5 of 5 taken" : "Seats · 4 of 5 taken"),
-                    lobbySeats(filled, v => { filled = v; draw(); }));
+                    lobbySeats(filled, v => { filled = v; draw(); }),
+                    h("div", { class: "hintline", style: "margin-top:8px" }, filled ? "Every seat is taken." : "The open seat will get a computer player."));
     const settings = h("div", null, h("div", { class: "section-label", style: "display:flex;justify-content:space-between;align-items:center" }, "Table settings",
                                       h("button", { type: "button", style: "border:0;background:none;color:var(--gold-bright);font:15px var(--f-body);letter-spacing:0;text-transform:none;min-height:48px;padding:0 4px;cursor:pointer" }, "Change")),
                        h("dl", { class: "facts", style: "margin-top:8px" }, LOBBY_FACTS.map(([k, v]) => [h("dt", null, k), h("dd", null, v)])));
@@ -2175,9 +2232,6 @@ function mountLobby(ctx)
       title: ["Table ", h("span", { class: "code" }, TABLE_CODE)], back: () => go("menu"),
       tail: iconBtn("more", "More"),
       content,
-      actions: [h("div", { style: "flex:1;display:grid;gap:6px" },
-        h("div", { class: "hintline", style: "text-align:center;font-size:13.5px" }, filled ? "Every seat is taken." : "The open seat will get a computer player."),
-        sbtn("Start the game", () => go("bidding"), "primary big"))],
       barAction: { label: "Start the game", onclick: () => go("bidding") },
     })));
   };
@@ -2246,7 +2300,8 @@ function mountNotification(ctx)
       h("div", { class: "grow" }, h("div", { class: "ti" }, "Your turn"),
         h("div", { class: "tx" }, "Trick 3 of 7. You must follow diamonds. 45 seconds left, then your computer player moves for you."))),
     h("div", { class: "bar" }, bar),
-    h("div", { class: "acts" }, h("button", { type: "button", onclick: () => go("play") }, "Open"), h("button", { type: "button" }, "Let the computer play")));
+    h("div", { class: "acts" }, h("button", { type: "button", onclick: () => { stopLive(); openTable(); } }, "Open"),
+      h("button", { type: "button" }, "Let the computer play")));
   const second = ctx.h - ctx.bottom - (cardTop + 200) < 110 ? null : h("div", { class: "notif collapsed", style: `top:${cardTop + 200}px;${across}` },
     h("div", { class: "top" }, h("span", { class: "appicon" }, icon("people")), "Romanian Whist · 2 min ago"),
     h("div", { class: "row", style: "margin-top:4px" }, h("div", { class: "grow" }, h("div", { class: "ti", style: "font-size:14.5px" }, "Bogdan is back at the table"))));
@@ -2257,6 +2312,8 @@ function mountNotification(ctx)
     h("div", { class: "unlock", style: `bottom:${ctx.bottom + 18}px` }, "Swipe up to open"));
   ctx.root.replaceChildren(h("div", { class: "app" }, lock));
   let secs = 45;
+  // Open goes to that table with the time that is left, if the window can hold the game.
+  const openTable = () => ctx.mode === "portrait" ? mountRotate(ctx) : ctx.mode === "tiny" ? mountTooSmall(ctx) : onlineTurn(ctx, secs, 60, []);
   every(1000, () =>
   {
     secs = Math.max(0, secs - 1);
@@ -2277,7 +2334,7 @@ const SCREENS = [
   { id: "new-game", tab: "New Game", mount: mountNewGame,
     title: "New Game, against the computer",
     text: "The desktop client's New Game. Below the desktop size it is a page of its own that scrolls, with Deal in the app bar, always in reach. Check boxes stay check boxes, since the form applies only when you tap Deal. On a big tablet it is the desktop's dialog, in two columns.",
-    tryText: "Change the number of players, flip a switch, drag the speed, or tap Deal." },
+    tryText: "Change the number of players, tick a box, tap along the bot speed, or tap Deal." },
   { id: "join", tab: "Join a table", mount: mountJoin, variants: JOIN_STATES,
     title: "Joining a table",
     text: "Friends in the same room scan the host's QR code with the camera. A link sent by message opens the app straight at this page with the code filled in (an Android App Link), and the code can still be typed. Each state of the page is designed: the table found, being looked up, a wrong code (the camera becomes the main way in), and a full table (a game of your own becomes the main action). Names and portraits stay on the phone: there are no accounts.",
@@ -2530,7 +2587,10 @@ function render()
   tryLine.textContent = screen.tryText ? `Try: ${screen.tryText}` : "";
   const label = current.real ? "This screen" : DEVICES[current.device].label;
   const scaled = ctx.mode === "scaled" ? ` · drawn at ${Math.round(ctx.w)} × ${Math.round(ctx.h)}, scaled ×${ctx.layout.scale.toFixed(2)}` : "";
-  const text = current.textScale > 1 ? ` · large text, laid out as if ${Math.round(ctx.realW / current.textScale)} × ${Math.round(ctx.realH / current.textScale)}` : "";
+  const plain = chooseLayout(ctx.realW, ctx.realH, 1, current.real);
+  const text = current.textScale === 1 ? ""
+    : plain.mode !== ctx.layout.mode ? ` · large text, which leaves too little room for the desktop layout (it counts as ${Math.round(ctx.realW / current.textScale)} × ${Math.round(ctx.realH / current.textScale)})`
+    : " · large text, which pages and sheets take in full";
   const how = screen.system ? "Android's own lock screen, outside the app, so it follows the phone's orientation." : MODE_TEXT[ctx.mode];
   document.getElementById("cap-size").replaceChildren(b(`${label}, ${ctx.realW} × ${ctx.realH} dp: ${screen.system ? "Lock screen" : ctx.layout.size}`), scaled, text, `. ${how}`);
 }
@@ -2576,6 +2636,3 @@ window.addEventListener("resize", () =>
 new ResizeObserver(() => { if (!current.real) fit(); }).observe(stagebox);
 window.addEventListener("hashchange", render);
 render();
-// Some layouts measure their text, so they are drawn again once the fonts have come.
-if (document.fonts && document.fonts.status !== "loaded")
-  document.fonts.ready.then(render);

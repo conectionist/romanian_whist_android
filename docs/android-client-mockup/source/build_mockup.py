@@ -13,7 +13,7 @@ and this script stitches them together with the art, taken straight from the des
 client's resources so the mock-up and the desktop client use the same pictures:
 
     resources/images/cards/png/<rank>_of_<suit>.png   only the cards the screens show
-    resources/images/avatars/*                         the portrait catalogue
+    resources/images/avatars/*                         the players' portraits, and the computer players' the screens name
     resources/images/table/table_wood.png, table_felt.png
 
     python3 docs/android-client-mockup/source/build_mockup.py [--desktop PATH] [--body-only OUT]
@@ -80,11 +80,15 @@ def card_images(desktop):
     return cards
 
 
-def avatar_images(desktop):
+def avatar_images(desktop, script):
     folder = desktop / 'resources' / 'images' / 'avatars'
     catalogue = json.loads((folder / 'avatars.json').read_text(encoding='utf-8'))
     avatars = {}
     for entry in catalogue:
+        # The players' own portraits are all offered on the Join page; a computer player's
+        # portrait is embedded only when a screen names it.
+        if entry.get('strategy') and f'"{entry["id"]}"' not in script:
+            continue
         path = folder / entry['file']
         if path.suffix == '.svg':
             uri = 'data:image/svg+xml;base64,' + base64.b64encode(path.read_bytes()).decode()
@@ -111,7 +115,7 @@ def main():
     script = (HERE / 'mockup.js').read_text(encoding='utf-8')
 
     art = ('const CARD_IMG=' + json.dumps(card_images(desktop)) + ';\n'
-           'const AVATARS=' + json.dumps(avatar_images(desktop)) + ';\n'
+           'const AVATARS=' + json.dumps(avatar_images(desktop, script)) + ';\n'
            f'const WOOD_TEX="{wood}";\nconst FELT_TEX="{felt}";\n')
 
     body = page + '<script>\n' + art + '</script>\n<script>\n' + script + '</script>\n'

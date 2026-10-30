@@ -190,6 +190,14 @@ The QR code is a drawing of one: it does not encode the link.
 
 ## Open questions
 
+- **Not drawn yet.** A few things are left to the real app:
+  - Last trick always shows the same trick (the second of round 11), not the one before the
+    table's.
+  - Sliders move by tapping along them; dragging them is not drawn.
+  - At the desktop size, the lobby has no turn-notification panel, and the Scores screen opens
+    only the round history.
+  - Switches, sliders, the score tabs and the seats' labels are not reachable from a keyboard or a
+    screen reader. Compose's own controls carry those roles; the mock-up's do not.
 - **How the client is built.** Native (Kotlin and Jetpack Compose) speaking the web client's
   protocol; or the web client's page in a Trusted Web Activity, which is cheaper but needs the
   page to gain this layout first. A native client could also run the engine on the phone
