@@ -66,16 +66,23 @@ table can take the screen's whole height; the racks and the played cards move in
 ## The layouts
 
 - **Small and medium** (phones, foldables, small tablets). Full screen; on a phone the system
-  bars are hidden during a game. The table takes the whole height, and the opponents' plates are flat, so they
-  take little of it. The round table leaves the screen's four corners free, and they hold
-  everything else: the pause button, a chip with the round, the trick and the trump, your own
-  plate, and the history and last trick buttons. On a phone wider than 16:9 the gaps beside the
-  table hold the trick's details on the left and the scores on the right. The line on the table says what to do only when
-  you have something to do. The bid buttons run in one row across the table between the players,
-  and the offline banner and the bid's undo bar take the same place. Tapping the chip slides the
-  scoreboard in from the side, leaving the table in view. The hand runs off the bottom edge, as in
-  most card games on a phone. Menus and forms are pages with the action in the app bar; the round
-  end, settings and the pause menu rise as bottom sheets.
+  bars are hidden during a game. The table takes the whole height, and the opponents' plates are
+  flat, so they take little of it. The round table leaves the screen's corners free, and they
+  hold the pause button, a chip with the round, the trick and the trump, and the history and last
+  trick buttons. On a phone wider than 16:9 the gaps beside the table hold the trick's details on
+  the left and the scores on the right. The line on the table says what to do only when you have
+  something to do. The bid buttons run in one row across the table between the players, and the
+  offline banner and the bid's undo bar take the same place. Tapping the chip slides the
+  scoreboard in from the side, leaving the table in view.
+
+  Your hand runs off the bottom edge, as in most card games on a phone, and your own plate sits
+  over its foot in the middle, as on the desktop: one line, with your portrait, name and
+  taken/bid. The hand sits just high enough that the top 31% of every card shows above the plate,
+  which is where a card's rank and suit are; a tap on the plate goes through to the card under
+  it. With your plate out of the corner, the hand spreads wider.
+
+  Menus and forms are pages with the action in the app bar; the round end, settings and the pause
+  menu rise as bottom sheets.
 - **Desktop** (from 1100 × 740 dp, a 10-inch tablet or bigger). The desktop client's own table
   space, fitted to the window as the desktop client fits it, with its corner panels and name
   plaques: there the panels sit in corners the round table cannot use, so they cost it nothing.
@@ -129,8 +136,8 @@ Each screen shows what is happening and answers every touch:
 ## Accessibility
 
 - Touch targets are at least 48 dp, with at least 8 dp between the bid buttons.
-- Nothing relies on colour alone: the winning card has a star as well as its light, the player
-  whose turn it is has a marker over their name, and a forbidden bid is struck through.
+- Nothing relies on hue alone: the winning card stands out by a bright halo, the player whose
+  turn it is has a marker over their name, and a forbidden bid is struck through.
 - Every seat has a label for TalkBack: name, taken/bid, and whether they are playing, away or
   replaced.
 - Every gesture has a tap: a card swiped up can also be tapped twice, and a sheet dragged down
@@ -180,8 +187,8 @@ The QR code is a drawing of one: it does not encode the link.
   through the NDK, so solo games would need no server and no connection.
 - **Turn notifications** need the server to reach a phone whose app is closed, which means a push
   service (Firebase Cloud Messaging) or a foreground service holding the connection.
-- **The plates show taken/bid as "0/1"**, without the words, to fit a phone. Your own plaque and
-  the scoreboard keep "Taken/Bid".
+- **The plates show taken/bid as "0/1"**, without the words, to fit a phone, your own included.
+  The desktop layout's plaques and the scoreboard keep "Taken/Bid".
 - **The minimum size.** 640 × 360 dp takes in every phone whose short side is at least 360 dp,
   nearly all of those sold in the last ten years. Lowering it would take in the few older ones, at
   the cost of smaller text on every small phone.

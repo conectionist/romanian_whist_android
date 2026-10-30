@@ -286,19 +286,13 @@ body
 .tcard { position: absolute; z-index: 3; }
 .tcard .inner { width: 100%; height: 100%; border-radius: 9px; overflow: hidden; box-shadow: 0 6px 14px rgba(0, 0, 0, 0.45); }
 .tcard img, .hcard img, .mini-card img { width: 100%; height: 100%; display: block; }
-.tcard.winning .inner { box-shadow: 0 0 0 4px var(--gold-bright), 0 0 30px rgba(242, 211, 140, 0.6), 0 16px 24px rgba(0, 0, 0, 0.5); }
+.tcard.winning .inner
+{
+  box-shadow: 0 0 0 5px var(--gold-bright), 0 0 34px 12px rgba(242, 211, 140, 0.8), 0 0 80px 30px rgba(242, 211, 140, 0.4),
+              0 16px 24px rgba(0, 0, 0, 0.5);
+}
 .tcard.arrive { animation: arrive 0.42s cubic-bezier(0.25, 0.8, 0.3, 1) both; }
 @keyframes arrive { from { opacity: 0; translate: var(--from-x, 0) var(--from-y, 0); } to { opacity: 1; translate: 0 0; } }
-.tcard .winmark
-{
-  position: absolute; right: -16px; top: -16px;
-  width: 44px; height: 44px;
-  display: grid; place-items: center;
-  border-radius: 50%;
-  background: var(--gold-bright); color: var(--ink);
-  font-size: 30px; line-height: 1;
-  box-shadow: 0 0 0 3px rgba(18, 12, 7, 0.85), 0 4px 10px rgba(0, 0, 0, 0.5);
-}
 .leadpip
 {
   position: absolute; z-index: 4;
@@ -366,12 +360,18 @@ body
 .seat.plaque .pill { padding: 2px 12px; font-size: 19px; }
 .seat.plaque .pill svg { width: 17px; height: 17px; }
 
-/* your own seat below the desktop size: slim, so the hand beside it keeps the room */
-.seat.mine { width: 186px; height: 58px; display: flex; align-items: center; gap: 10px; padding: 5px 12px 5px 6px; }
-.seat.mine .portrait { width: 42px; height: 48px; border-radius: 6px; }
-.seat.mine .who { min-width: 0; display: grid; gap: 2px; }
-.seat.mine .name { font-size: 17px; line-height: 1.1; }
-.seat.mine .pill { padding: 0 9px; font-size: 13.5px; line-height: 18px; }
+/* your own seat below the desktop size: one line over the foot of your hand, as low as it goes, so
+   each card's index shows above it; taps go through it to the cards */
+.seat.mine
+{
+  width: 184px; height: 38px; display: flex; align-items: center; gap: 8px; padding: 3px 10px 3px 4px;
+  background: linear-gradient(180deg, rgb(40, 29, 19), rgb(19, 13, 8));
+  pointer-events: none;
+}
+.seat.mine .portrait { width: 28px; height: 32px; border-radius: 5px; }
+.seat.mine .who { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.seat.mine .name { min-width: 0; font-size: 16px; line-height: 1.1; }
+.seat.mine .pill { flex: none; padding: 0 9px; font-size: 13.5px; line-height: 18px; }
 
 /* presence, for online tables */
 .seat .turnmark

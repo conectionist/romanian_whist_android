@@ -293,7 +293,7 @@ function seatsFor({ taken, active = null, cards, bids = BIDS, replaced = [], awa
 // The wood's box in the desktop's table space: 1020 units across, the logo's rim at 107.5,
 // the racks on the rim at 452, the lead mark at 416.
 const BOX = 1020, BOX_C = 510, RIM_R = 452, LOGO_R = 107.5, LEAD_R = 416;
-const NATIVE = { plaque: [259, 118], plate: [128, 54], mine: [186, 58] };
+const NATIVE = { plaque: [259, 118], plate: [128, 54], mine: [184, 38] };
 
 // src/table/TableSpace.h: the box the desktop client fits to its window, panels included.
 const FIT = { x: -172, y: -150, w: 1880, h: 1324 };
@@ -428,21 +428,23 @@ function layoutScaled(ctx, n)
   const [bw, bh] = NATIVE.plate;
   const cw = Math.round(clamp(hgt * 0.2, 62, 92));
   const ch = cw * 726 / 500;
-  const handTop = hgt - bottom - ch * 0.64;
+  // Your plate sits over the foot of your hand, as on the desktop; the hand rises just enough that
+  // the top 31% of each card, its index, shows above the plate.
+  const [mw, mh] = NATIVE.mine;
+  const mineY = hgt - bottom - 4 - mh;
+  const handTop = Math.min(hgt - bottom - ch * 0.64, mineY - ch * 0.31);
   const liftSel = Math.round(ch * 0.28);
   const chipY = handTop - liftSel - 44;
   const avoid = [
     { x: 0, y: 0, w: 64, h: top + 64 },
     { x: w - CHIP_W - 14, y: 0, w: CHIP_W + 14, h: top + 82 },
-    { x: 0, y: hgt - bottom - 70, w: 186, h: bottom + 70 },
     { x: w - 124, y: hgt - bottom - 64, w: 124, h: bottom + 64 },
   ];
   // The hand may cover the wood's near edge, as on the desktop, but never your played card.
   const ring = seatRing({ x0: 8, x1: w - 8, y0: top + 4, n, bw, bh, woodTop: top, woodMaxR: hgt, woodBelow: hgt + 40,
                           cardMax: handTop - 6, seatMax: handTop - 2, avoid });
   const { cx, cy, R } = ring;
-  const mineScale = 0.9;
-  const seats = [place("mine", 8, hgt - bottom - 8 - 58 * mineScale, mineScale), ...ring.seats.map(p => place("plate", p.x, p.y, 1))];
+  const seats = [place("mine", cx - mw / 2, mineY, 1), ...ring.seats.map(p => place("plate", p.x, p.y, 1))];
   // The band across the table between the players above it and those beside or below: nothing
   // is played there while you bid or wait for a connection, so the bid buttons and the banner go
   // there, as wide as the window allows.
@@ -462,8 +464,8 @@ function layoutScaled(ctx, n)
       bandBottom = Math.min(bandBottom, seat.y - 4);
   }
   const band = { mid: (bandTop + bandBottom) / 2, w: Math.min(side ? w - 2 * (sideW + 16) : w - 48, 600) };
-  // The hand spreads as far as the corner controls let it, so a wide screen shows more of each card.
-  const handHalf = Math.min(cx - 196, w - 130 - cx);
+  // The hand spreads as far as the corner buttons let it, so a wide screen shows more of each card.
+  const handHalf = Math.min(cx - 16, w - 130 - cx);
   // The line above your hand fits between the seats beside it, on two lines if it must.
   let half = w / 2 - 190;
   for (const seat of ring.seats)
@@ -611,8 +613,7 @@ function tableEl(L, t, angles)
     const el = h("div", { class: "tcard" + (played.winning ? " winning" : "") + (played.arrive ? " arrive" : ""),
                           style: `left:${p.x}px;top:${p.y}px;width:${p.w}px;height:${p.h}px;transform:rotate(${p.rot}deg);` +
                                  `--from-x:${Math.cos(a) * 170}px;--from-y:${Math.sin(a) * 170}px` },
-                 h("div", { class: "inner" }, cardImg(played.card)),
-                 played.winning ? h("span", { class: "winmark", "aria-hidden": "true" }, "★") : null);
+                 h("div", { class: "inner" }, cardImg(played.card)));
     if (played.winning)
       el.setAttribute("aria-label", `${cardName(played.card)}, winning`);
     box.append(el);
@@ -638,7 +639,7 @@ function pillEl(p, kind)
 {
   if (!p)
     return null;
-  const short = kind === "plate";
+  const short = kind !== "plaque";
   switch (p.kind)
   {
     case "tb":
@@ -2117,7 +2118,7 @@ const SCREENS = [
     tryText: "Tap a bid, then Undo." },
   { id: "play", tab: "Your turn", mount: mountPlay,
     title: "Your turn",
-    text: "Cards you can't play are dimmed and the ones you can are raised, as on the desktop. A first tap lifts a card, so a stray touch never plays one; a second tap, or a flick upwards, plays it. Tapping a dimmed card says why it can't be played. The winning card on the table has a star as well as its light, and the player whose turn it is has a marker over their name. The phone gives a short buzz when your turn comes.",
+    text: "Cards you can't play are dimmed and the ones you can are raised, as on the desktop. A first tap lifts a card, so a stray touch never plays one; a second tap, or a flick upwards, plays it. Tapping a dimmed card says why it can't be played. The winning card on the table glows, and the player whose turn it is has a marker over their name. The phone gives a short buzz when your turn comes.",
     tryText: "Tap a dimmed card, then tap a raised card twice, or swipe it up." },
   { id: "seating", tab: "2 to 6 players", mount: mountSeating, players: true,
     title: "Two to six players",
