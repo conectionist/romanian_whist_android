@@ -25,6 +25,11 @@ one tap away, behind the round chip in the corner, until the screen reaches 1100
 there it has room for the desktop client's own layout, with its scoreboard and round panel always
 on the table, at a smaller scale.
 
+Most phones today are wider than 16:9, 780 to 915 dp long beside 360 to 412, so the scaled table
+leaves gaps at its sides. There the client keeps the trick's details and the scores in view, in
+slim panels, once the gaps are wide enough for them, and spreads your hand wider, so more of each
+card shows. The 640 × 360 phone has no such gaps, except with two players.
+
 Android's system text size counts as a smaller screen when the client decides whether the
 desktop layout fits: a player who sets 130 % text on a large tablet gets the scaled layout at
 × 2.00, rather than the desktop layout with its small panel text. Below the desktop size the
@@ -35,7 +40,7 @@ size directly.
 | Device | Size | Scale | Layout |
 |---|---|---|---|
 | Small phone | 640 × 360 | × 1.00 | Small: table first, panels on demand |
-| Phone | 915 × 412 | × 1.14 | Small |
+| Phone | 915 × 412 | × 1.14 | Small, with the scores and the trick beside the table |
 | Foldable, open | 829 × 690 | × 1.30 | Medium: the same, bigger |
 | Small tablet | 960 × 600 | × 1.50 | Medium |
 | Tablet | 1280 × 800 | | Desktop: panels always on the table |
@@ -64,7 +69,8 @@ table can take the screen's whole height; the racks and the played cards move in
   bars are hidden during a game. The table takes the whole height, and the opponents' plates are flat, so they
   take little of it. The round table leaves the screen's four corners free, and they hold
   everything else: the pause button, a chip with the round, the trick and the trump, your own
-  plate, and the history and last trick buttons. The line on the table says what to do only when
+  plate, and the history and last trick buttons. On a phone wider than 16:9 the gaps beside the
+  table hold the trick's details on the left and the scores on the right. The line on the table says what to do only when
   you have something to do. The bid buttons run in one row across the table between the players,
   and the offline banner and the bid's undo bar take the same place. Tapping the chip slides the
   scoreboard in from the side, leaving the table in view. The hand runs off the bottom edge, as in

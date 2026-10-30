@@ -555,6 +555,28 @@ body
 .bidbtn.chosen { border-color: var(--gold-bright); color: var(--gold-bright); box-shadow: 0 0 0 2px var(--gold-bright), 0 0 16px rgba(242, 211, 140, 0.5); }
 .bidpanel .note { margin-top: 8px; font-size: 13.5px; line-height: 1.35; color: var(--muted); text-wrap: balance; }
 .bidpanel .note b { color: var(--cream); font-weight: 500; }
+.bidpanel .note .lead { font-family: var(--f-head); color: var(--cream); }
+
+/* the trick's details and the scores in the gaps beside the table */
+.sidepanel
+{
+  position: absolute; z-index: 20;
+  display: grid; gap: 3px; align-content: start;
+  padding: 8px 10px 9px;
+  font-size: 13.5px; line-height: 1.3; text-align: left; color: var(--cream);
+  cursor: pointer;
+}
+.sidepanel .st { font-family: var(--f-head); font-size: 16px; }
+.sidepanel .lbl { font-size: 10px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); }
+.sidepanel .sr { color: var(--muted); font-size: 12.5px; }
+.sidepanel .sr b { color: var(--cream); font-weight: 500; }
+.sidepanel table { width: 100%; margin-top: 3px; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.sidepanel td { padding: 1px 0 1px 8px; text-align: right; white-space: nowrap; }
+.sidepanel td:first-child { width: 100%; max-width: 0; padding-left: 0; text-align: left; overflow: hidden; text-overflow: ellipsis; }
+.sidepanel td.turn::before { content: "\25B8\00A0"; color: var(--gold-bright); }
+.sidepanel td.you { font-weight: 700; }
+.sidepanel .run-w { color: var(--warn); }
+.sidepanel .run-l { color: var(--bad); }
 
 /* the corner panels: the desktop's, scaled (desk), or redrawn for a narrow rail (rail) */
 .hud { position: absolute; z-index: 20; transform-origin: 0 0; }
