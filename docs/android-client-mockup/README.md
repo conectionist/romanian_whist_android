@@ -60,8 +60,10 @@ Every layout seats the players as the desktop client does. Each opponent has the
 direction from the table's centre for that number of players, and their name, their rack of
 cards and their played card lie along it, every name the same distance from the centre. At the
 desktop size the names sit just outside the wood. Below it they come in over its rim, so that the
-table can take the screen's whole height; the racks and the played cards move in with them. The
-"2 to 6 players" screen shows each table size on each device.
+table can take the screen's whole height; the racks and the played cards move in with them.
+Where six players would crowd their plates into each other, on the smallest screens, the plates
+shrink a little, all alike, until they clear. The "2 to 6 players" screen shows each table size
+on each device.
 
 ## The layouts
 
@@ -72,8 +74,9 @@ table can take the screen's whole height; the racks and the played cards move in
   trick buttons. On a phone wider than 16:9 the gaps beside the table hold the trick's details on
   the left and the scores on the right. The line on the table says what to do only when you have
   something to do. The bid buttons run in one row across the table between the players, and the
-  offline banner and the bid's undo bar take the same place. Tapping the chip slides the
-  scoreboard in from the side, leaving the table in view.
+  offline banner and the bid's undo bar take the same place. Where that strip has no room for its
+  note, the line above your hand gives the short reason a bid is struck through. Tapping the chip
+  slides the scoreboard in from the side, leaving the table in view.
 
   Your hand runs off the bottom edge, as in most card games on a phone, and your own plate sits
   over its foot in the middle, as on the desktop: one line, with your portrait, name and
@@ -86,8 +89,9 @@ table can take the screen's whole height; the racks and the played cards move in
 - **Desktop** (from 1100 × 740 dp, a 10-inch tablet or bigger). The desktop client's own table
   space, fitted to the window as the desktop client fits it, with its corner panels and name
   plaques: there the panels sit in corners the round table cannot use, so they cost it nothing.
-  The plaques are drawn a little larger than the desktop's, and the corner buttons are
-  touch-sized. Sheets are the desktop's centred dialogs.
+  The plaques and panels are drawn a little larger than the desktop's, and a panel that would
+  then reach a plaque shrinks back just enough to clear it. The corner buttons are touch-sized.
+  Sheets are the desktop's centred dialogs.
 
 ## Android patterns it uses
 
@@ -98,7 +102,8 @@ table can take the screen's whole height; the racks and the played cards move in
   hides them, and keeps its controls clear of the camera cutout.
 - **A side sheet** for the scoreboard, history and last trick, leaving the table in view;
   **bottom sheets** for the round end, settings and the pause menu, with the actions at the
-  bottom; **centred dialogs** at the desktop size.
+  bottom; **centred dialogs** at the desktop size. A sheet opened from another (the round
+  history from the round's end, settings from the pause menu) returns to it when it closes.
 - **Back opens the pause menu** during a game, so the Back gesture never throws a game away. There
   is no Quit: Back or Home leaves the app, and a game in progress waits on the main menu.
 - **App shortcuts.** Long-pressing the app's icon offers Resume, New Game and Join a table.

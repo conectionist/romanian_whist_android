@@ -82,7 +82,7 @@ def card_images(desktop):
 
 def avatar_images(desktop):
     folder = desktop / 'resources' / 'images' / 'avatars'
-    catalogue = json.loads((folder / 'avatars.json').read_text())
+    catalogue = json.loads((folder / 'avatars.json').read_text(encoding='utf-8'))
     avatars = {}
     for entry in catalogue:
         path = folder / entry['file']
@@ -107,8 +107,8 @@ def main():
     wood = webp_uri(Image.open(textures / 'table_wood.png'), 86)
     felt = webp_uri(Image.open(textures / 'table_felt.png'), 92)
 
-    page = (HERE / 'page.html').read_text()
-    script = (HERE / 'mockup.js').read_text()
+    page = (HERE / 'page.html').read_text(encoding='utf-8')
+    script = (HERE / 'mockup.js').read_text(encoding='utf-8')
 
     art = ('const CARD_IMG=' + json.dumps(card_images(desktop)) + ';\n'
            'const AVATARS=' + json.dumps(avatar_images(desktop)) + ';\n'
@@ -118,10 +118,10 @@ def main():
 
     if args.body_only:
         out = pathlib.Path(args.body_only)
-        out.write_text(body)
+        out.write_text(body, encoding='utf-8')
     else:
         out = OUT
-        out.write_text(HEAD + body)
+        out.write_text(HEAD + body, encoding='utf-8')
     print(f'wrote {out} ({out.stat().st_size // 1024} KB), art from {desktop}')
 
 

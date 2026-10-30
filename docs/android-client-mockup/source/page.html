@@ -482,7 +482,7 @@ body
 .hcard.illegal { cursor: not-allowed; }
 .hcard.refuse .face { animation: refuse 0.36s ease-in-out; }
 @keyframes refuse { 20% { translate: -6px 0; } 40% { translate: 6px 0; } 60% { translate: -4px 0; } 80% { translate: 3px 0; } }
-.hcard.flying { transition: transform 0.46s cubic-bezier(0.3, 0.7, 0.2, 1); z-index: 46; }
+.hcard.flying { transition: transform 0.46s cubic-bezier(0.3, 0.7, 0.2, 1); }
 .hcard.flying .face { transform: none; box-shadow: 0 6px 14px rgba(0, 0, 0, 0.45); }
 
 .iconbtn
@@ -538,7 +538,7 @@ body
 .bidpanel.compact .bidline { display: flex; align-items: center; justify-content: center; gap: 12px; }
 .bidpanel.compact .q { font-size: 17px; margin: 0; white-space: nowrap; }
 .bidpanel.compact .bidrow { flex: 0 1 auto; }
-.bidpanel.compact .bidbtn { flex: 0 0 48px; height: 46px; }
+.bidpanel.compact .bidbtn { flex: 0 0 48px; height: 48px; }
 .bidpanel.compact .note { font-size: 13px; margin-top: 5px; }
 .bidbtn
 {
@@ -788,7 +788,7 @@ body
 }
 .snackbar button
 {
-  min-height: 40px; padding: 0 14px;
+  min-height: 48px; padding: 0 16px;
   border: 0; border-radius: 99px; background: rgba(242, 211, 140, 0.12);
   color: var(--gold-bright); font-family: var(--f-head); font-size: 16px;
   cursor: pointer;
@@ -1009,14 +1009,14 @@ body
 .resume .grow { flex: 1; min-width: 0; }
 .resume .rt { font-family: var(--f-head); font-size: 17px; }
 .resume .rs { font-size: 14px; color: var(--muted); line-height: 1.3; }
-.resume .sbtn { min-height: 44px; padding: 8px 16px; font-size: 17px !important; }
+.resume .sbtn { min-height: 48px; padding: 8px 16px; font-size: 17px !important; }
 .menufoot { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; }
 .menupage.short .buttons { width: 100%; gap: 8px; }
 .menupage.short .resume { width: 100%; padding-block: 6px; }
 .menupage.short .menubtn { min-height: 54px; }
 .menupage.short .menufoot { gap: 0; flex-wrap: nowrap; }
 .seat.open .portrait svg { width: 34px; height: 34px; color: var(--gold); }
-.appbar .sbtn { min-height: 44px; padding: 6px 18px; }
+.appbar .sbtn { min-height: 48px; padding: 6px 18px; }
 .menufoot button
 {
   display: inline-flex; align-items: center; gap: 7px;

@@ -232,29 +232,32 @@ function makeHistory()
   });
 }
 
-// Totals and runs, by the engine's rules: five exact bids in a row earn 10, five misses cost
-// 10, and one-card rounds neither add to a run nor break one.
+// One round added to the totals and runs, by the engine's rules: five exact bids in a row earn
+// 10, five misses cost 10, and one-card rounds neither add to a run nor break one.
+function addRound({ totals, runs }, { cards, taken, bids })
+{
+  const next = { totals: [...totals], runs: runs.map(run => [...run]), bonus: totals.map(() => 0) };
+  taken.forEach((t, p) =>
+  {
+    next.totals[p] += t === bids[p] ? 5 + t : -Math.abs(t - bids[p]);
+    if (cards === 1)
+      return;
+    const kind = t === bids[p] ? "w" : "l";
+    let run = next.runs[p][0] === kind ? [kind, next.runs[p][1] + 1] : [kind, 1];
+    if (run[1] === 5)
+    {
+      next.bonus[p] = kind === "w" ? 10 : -10;
+      next.totals[p] += next.bonus[p];
+      run = [kind, 0];
+    }
+    next.runs[p] = run;
+  });
+  return next;
+}
+
 function standings(history)
 {
-  const totals = [0, 0, 0, 0, 0];
-  const runs = PEOPLE.map(() => ["w", 0]);
-  for (const row of history)
-  {
-    row.scores.forEach((score, p) =>
-    {
-      totals[p] += score;
-      if (row.cards === 1)
-        return;
-      const kind = row.taken[p] === row.bids[p] ? "w" : "l";
-      runs[p] = runs[p][0] === kind ? [kind, runs[p][1] + 1] : [kind, 1];
-      if (runs[p][1] === 5)
-      {
-        totals[p] += kind === "w" ? 10 : -10;
-        runs[p] = [kind, 0];
-      }
-    });
-  }
-  return { totals, runs };
+  return history.reduce(addRound, { totals: [0, 0, 0, 0, 0], runs: PEOPLE.map(() => ["w", 0]) });
 }
 
 const HISTORY = makeHistory();
@@ -434,44 +437,65 @@ function layoutScaled(ctx, n)
   const mineY = hgt - bottom - 4 - mh;
   const handTop = Math.min(hgt - bottom - ch * 0.64, mineY - ch * 0.31);
   const liftSel = Math.round(ch * 0.28);
-  const chipY = handTop - liftSel - 44;
+  // The line above your hand grows upwards from just over a lifted card.
+  const lineBottom = handTop - liftSel - 6;
   const avoid = [
     { x: 0, y: 0, w: 64, h: top + 64 },
     { x: w - CHIP_W - 14, y: 0, w: CHIP_W + 14, h: top + 82 },
     { x: w - 124, y: hgt - bottom - 64, w: 124, h: bottom + 64 },
   ];
-  // The hand may cover the wood's near edge, as on the desktop, but never your played card.
-  const ring = seatRing({ x0: 8, x1: w - 8, y0: top + 4, n, bw, bh, woodTop: top, woodMaxR: hgt, woodBelow: hgt + 40,
-                          cardMax: handTop - 6, seatMax: handTop - 2, avoid });
+  // The hand may cover the wood's near edge, as on the desktop, but never your played card. Where
+  // the seats would crowd into each other, as six players do on the smallest screens, the plates
+  // shrink a little, all alike, until neighbours keep PLATE_GAP apart.
+  let k = 1, ring;
+  for (;;)
+  {
+    ring = seatRing({ x0: 8, x1: w - 8, y0: top + 4, n, bw: bw * k, bh: bh * k, woodTop: top, woodMaxR: hgt, woodBelow: hgt + 40,
+                      cardMax: handTop - 6, seatMax: handTop - 2, avoid });
+    if (k <= 0.8 || platesClear(ring.seats, bw * k, bh * k))
+      break;
+    k -= 0.02;
+  }
+  const pw = bw * k, ph = bh * k;
   const { cx, cy, R } = ring;
-  const seats = [place("mine", cx - mw / 2, mineY, 1), ...ring.seats.map(p => place("plate", p.x, p.y, 1))];
-  // The band across the table between the players above it and those beside or below: nothing
-  // is played there while you bid or wait for a connection, so the bid buttons and the banner go
-  // there, as wide as the window allows.
+  const seats = [place("mine", cx - mw / 2, mineY, 1), ...ring.seats.map(p => place("plate", p.x, p.y, k))];
   // A window wider than the table needs keeps the trick's details and the scores in view, in the
   // gaps beside the table, once those gaps are wide enough for readable text.
   let gap = w;
   for (const seat of ring.seats)
-    gap = Math.min(gap, seat.x, w - seat.x - bw);
+    gap = Math.min(gap, seat.x, w - seat.x - pw);
   const sideW = Math.min(gap - 16, SIDE_MAX);
-  const side = sideW >= SIDE_MIN ? { w: sideW, y: top + 76 } : null;
+  const side = sideW >= SIDE_MIN ? { w: sideW, y: top + 80 } : null;
+  // The band across the table between the players above it and those beside or below: nothing
+  // is played there while you bid or wait for a connection, so the bid buttons and the banner go
+  // there, as wide as the window allows.
   let bandTop = top + 4, bandBottom = handTop - 4;
   for (const seat of ring.seats)
   {
-    if (seat.y + bh / 2 < cy)
-      bandTop = Math.max(bandTop, seat.y + bh + 4);
+    if (seat.y + ph / 2 < cy)
+      bandTop = Math.max(bandTop, seat.y + ph + 4);
     else
       bandBottom = Math.min(bandBottom, seat.y - 4);
   }
-  const band = { mid: (bandTop + bandBottom) / 2, w: Math.min(side ? w - 2 * (sideW + 16) : w - 48, 600) };
-  // The hand spreads as far as the corner buttons let it, so a wide screen shows more of each card.
-  const handHalf = Math.min(cx - 16, w - 130 - cx);
-  // The line above your hand fits between the seats beside it, on two lines if it must.
+  const band = { top: bandTop, bottom: bandBottom, mid: (bandTop + bandBottom) / 2, w: Math.min(side ? w - 2 * (sideW + 16) : w - 48, 600) };
+  // The hand spreads as far as the corner buttons and the seats beside it let it, a lifted card
+  // included, so a wide screen shows more of each card; it never closes up beyond 240, which still
+  // shows a third of each of eight cards. The outer cards lean by up to 3.5 turns of the fan, and
+  // their corners swing out with it.
+  const lean = ch / 2 * Math.sin(3.5 * FAN_TURN * Math.PI / 180);
+  let handHalf = Math.min(cx - 16, w - 126 - cx);
+  for (const seat of ring.seats)
+  {
+    if (seat.y + ph > handTop - liftSel - 2)
+      handHalf = Math.min(handHalf, seat.x > cx ? seat.x - cx - 4 : cx - (seat.x + pw) - 4);
+  }
+  handHalf -= lean;
+  // The line above your hand fits between the seats beside it, on more lines if it must.
   let half = w / 2 - 190;
   for (const seat of ring.seats)
   {
-    if (seat.y < chipY + 52 && seat.y + bh > chipY - 4)
-      half = Math.min(half, seat.x > cx ? seat.x - cx - 6 : cx - (seat.x + bw) - 6);
+    if (seat.y < lineBottom && seat.y + ph > lineBottom - 76)
+      half = Math.min(half, seat.x > cx ? seat.x - cx - 6 : cx - (seat.x + pw) - 6);
   }
   return {
     mode,
@@ -479,9 +503,9 @@ function layoutScaled(ctx, n)
     seats,
     angles: ring.angles,
     ...trickScale(R, ring.rIn, ring.angles, n, ch * 1.1),
-    hand: { cx, top: handTop, cw, ch, maxStep: cw * 0.84, maxSpan: Math.max(240, Math.min(2 * handHalf, 560)), arc: 0.7, rot: 2.2,
+    hand: { cx, top: handTop, cw, ch, maxStep: cw * 0.84, maxSpan: Math.max(240, Math.min(2 * handHalf, 560)), arc: 0.7, rot: FAN_TURN,
             liftLegal: Math.round(ch * 0.12), liftSel },
-    chipY,
+    lineBottom,
     lineW: Math.max(170, 2 * half),
     band,
     side,
@@ -492,6 +516,18 @@ function layoutScaled(ctx, n)
 // The width the round chip in the top corner takes.
 const CHIP_W = 172;
 
+// The least room between two opponents' plates.
+const PLATE_GAP = 4;
+
+// How far each card in your hand turns from the next one, in degrees, below the desktop size.
+const FAN_TURN = 2.2;
+
+function platesClear(seats, w, h)
+{
+  return seats.every((a, i) => seats.slice(i + 1).every(o =>
+    a.x + w + PLATE_GAP <= o.x || o.x + w + PLATE_GAP <= a.x || a.y + h + PLATE_GAP <= o.y || o.y + h + PLATE_GAP <= a.y));
+}
+
 // The side panels' widths: below the least, a name and its points no longer fit on one line, and
 // below SIDE_RUN the winning or losing run leaves the scores.
 const SIDE_MIN = 116, SIDE_RUN = 132, SIDE_MAX = 168;
@@ -500,8 +536,8 @@ const SIDE_MIN = 116, SIDE_RUN = 132, SIDE_MAX = 168;
 // as its TableView::fitTable() does, with its corner panels.
 function layoutDesk(ctx, n)
 {
-  const { w, h: hgt, top, mode } = ctx;
-  const viewH = hgt - top;
+  const { w, h: hgt, top, bottom, mode } = ctx;
+  const viewH = hgt - top - bottom;
   const S = Math.min((w - 32) / FIT.w, (viewH - 18) / FIT.h);
   const OX = 16 + ((w - 32) - FIT.w * S) / 2 - FIT.x * S;
   const OY = top + 10 + ((viewH - 18) - FIT.h * S) / 2 - FIT.y * S;
@@ -526,7 +562,7 @@ function layoutDesk(ctx, n)
     rackR: RIM_R, pipR: LEAD_R, logoK: 1, boost: 1,
     hand: { cx, top: OY + 850 * S, cw: 154.9 * S, ch: 225 * S, maxStep: 84 * S, maxSpan: 720 * S, arc: 1.6 * S, rot: 1.9,
             liftLegal: Math.round(30 * S), liftSel: Math.round(46 * S) },
-    chipY: OY + 850 * S - 46 * S - 50,
+    lineBottom: OY + 850 * S - 46 * S - 6,
     bid: { x: cx - bidW / 2, y: cy - 80, w: bidW, scale: 1 },
   };
 }
@@ -765,10 +801,17 @@ function handEls(L, t)
   });
 }
 
-// A first tap lifts a card and a second plays it; a flick upwards plays it at once.
+// A first tap lifts a card and a second plays it; a flick upwards plays it at once. Once a card
+// is played the hand takes no more taps; the lock returned does the same for a card played for you.
 function wireHand(cards, { onSelect, onPlay, onRefuse })
 {
   let selected = null;
+  let locked = false;
+  const play = el =>
+  {
+    locked = true;
+    onPlay(el);
+  };
   const select = el =>
   {
     for (const other of cards)
@@ -782,6 +825,8 @@ function wireHand(cards, { onSelect, onPlay, onRefuse })
     {
       el.addEventListener("click", () =>
       {
+        if (locked)
+          return;
         el.classList.remove("refuse");
         void el.offsetWidth;
         el.classList.add("refuse");
@@ -795,6 +840,8 @@ function wireHand(cards, { onSelect, onPlay, onRefuse })
     let flicked = false;
     el.addEventListener("pointerdown", e =>
     {
+      if (locked)
+        return;
       startY = e.clientY;
       flicked = false;
       try { el.setPointerCapture(e.pointerId); } catch (error) { /* capture is a nicety */ }
@@ -805,7 +852,7 @@ function wireHand(cards, { onSelect, onPlay, onRefuse })
       {
         flicked = true;
         startY = null;
-        onPlay(el);
+        play(el);
       }
     });
     el.addEventListener("pointerup", () =>
@@ -814,7 +861,7 @@ function wireHand(cards, { onSelect, onPlay, onRefuse })
         return;
       startY = null;
       if (selected === el)
-        onPlay(el);
+        play(el);
       else
         select(el);
     });
@@ -824,12 +871,15 @@ function wireHand(cards, { onSelect, onPlay, onRefuse })
       if (e.key !== "Enter" && e.key !== " ")
         return;
       e.preventDefault();
+      if (locked)
+        return;
       if (selected === el)
-        onPlay(el);
+        play(el);
       else
         select(el);
     });
   }
+  return () => { locked = true; };
 }
 
 // Your card flies from your hand to its place by the logo.
@@ -843,6 +893,7 @@ function flyToTable(L, el, n, done)
   const ox = L.hand.cw / 2, oy = 1.3 * L.hand.ch;
   el.classList.add("flying");
   el.classList.remove("selected");
+  el.style.zIndex = 55;
   el.style.transform = `translate(${tx - ox * (1 - k)}px, ${ty - oy * (1 - k)}px) rotate(0deg) scale(${k})`;
   later(reducedMotion() ? 0 : 470, done);
 }
@@ -943,7 +994,8 @@ function promptChip(L, t)
     content = null;
   if (!content || t.bid)
     return null;
-  return h("div", { class: "panel promptchip " + tone, role: "status", style: `top:${L.chipY}px;left:${L.hand.cx}px` + (L.lineW ? `;max-width:${L.lineW}px` : "") },
+  return h("div", { class: "panel promptchip " + tone, role: "status",
+                    style: `top:${L.lineBottom}px;left:${L.hand.cx}px;transform:translate(-50%,-100%)` + (L.lineW ? `;max-width:${L.lineW}px` : "") },
            fresh(content));
 }
 
@@ -1035,9 +1087,9 @@ function renderTable(ctx, t)
   {
     const hud = L.hud;
     const bs = Math.max(L.S, 0.72);
-    app.append(trickPanel(t, "", `left:8px;top:${ctx.top + 8}px;transform:scale(${hud})`),
-               scoreboard(t, "", `left:${ctx.w - 8 - 214 * hud}px;top:${ctx.top + 8}px;transform:scale(${hud})`),
-               h("div", { class: "tbtns", style: `left:8px;top:${ctx.h - 8 - 76 * bs}px;transform:scale(${bs});transform-origin:0 0` },
+    app.append(trickPanel(t, "corner", `left:8px;top:${ctx.top + 8}px;transform:scale(${hud})`),
+               scoreboard(t, "corner", `right:8px;top:${ctx.top + 8}px;transform-origin:100% 0;transform:scale(${hud})`),
+               h("div", { class: "tbtns", style: `left:8px;top:${ctx.h - ctx.bottom - 8 - 76 * bs}px;transform:scale(${bs});transform-origin:0 0` },
                  h("button", { class: "panel tbtn", type: "button", onclick: acts.menu }, icon(t.online ? "menu" : "pause"), t.online ? "Menu" : "Pause"),
                  h("button", { class: "panel tbtn", type: "button", onclick: acts.history }, icon("history"), "Round history"),
                  h("button", { class: "panel tbtn", type: "button", onclick: acts.last }, icon("last"), "Last trick")));
@@ -1054,6 +1106,37 @@ function renderTable(ctx, t)
   if (t.extra)
     app.append(t.extra(L));
   ctx.root.replaceChildren(app);
+  // The desk's corner panels are drawn larger than the desktop's, to be read on a tablet; one that
+  // would then reach a seat shrinks, from its corner, just enough to clear it sideways or above.
+  for (const panel of L.mode === "desk" ? app.querySelectorAll(".corner") : [])
+  {
+    const box = panel.getBoundingClientRect(), frame = app.getBoundingClientRect();
+    const k = frame.width / app.offsetWidth;
+    const x0 = (box.left - frame.left) / k, x1 = (box.right - frame.left) / k, y0 = (box.top - frame.top) / k;
+    const right = x0 > ctx.w / 2;
+    const { offsetWidth: pw, offsetHeight: ph } = panel;
+    let scale = L.hud;
+    for (const seat of L.seats.slice(1))
+    {
+      if (seat.x >= x1 + 8 || seat.x + seat.w <= x0 - 8 || seat.y + seat.h <= y0 || seat.y >= y0 + ph * L.hud + 8)
+        continue;
+      const wide = (right ? x1 - (seat.x + seat.w) - 8 : seat.x - 8 - x0) / pw;
+      const tall = (seat.y - 8 - y0) / ph;
+      scale = Math.min(scale, Math.max(wide, tall));
+    }
+    if (scale < L.hud)
+      panel.style.transform = `scale(${scale})`;
+  }
+  // When the strip of bids would reach the seats round it, it drops its note, and the line above
+  // your hand gives the short reason instead, as low as it goes, since no card is lifted while you bid.
+  const strip = t.bid && L.band ? app.querySelector(".bidpanel") : null;
+  if (strip && t.bid.short && strip.offsetHeight > L.band.bottom - L.band.top)
+  {
+    strip.querySelector(".note").remove();
+    const line = promptChip(L, { ...t, bid: null, hint: [strip.querySelector(".q") ? [] : h("span", { class: "lead" }, "Your bid. "), t.bid.short] });
+    line.style.top = `${L.hand.top - 6}px`;
+    app.append(line);
+  }
   return { app, L, angles, cards };
 }
 
@@ -1066,9 +1149,13 @@ function openSheet(ctx, spec)
   const side = ctx.mode === "scaled" && spec.peek;
   const bottom = !side && ctx.mode === "scaled";
   let layer = null;
+  // A sheet opened from another waits on top of it, and closing it shows the one below again.
   const close = () =>
   {
     layer?.remove();
+    const below = [...ctx.overlay.querySelectorAll(":scope > .layer")].at(-1);
+    if (below)
+      below.hidden = false;
     spec.onClose?.();
   };
   const actions = spec.actions ? spec.actions(close) : null;
@@ -1081,8 +1168,9 @@ function openSheet(ctx, spec)
   if (side)
   {
     sheet = h("div", { class: "panel sheet ssheet", role: "dialog", "aria-label": spec.label ?? spec.title,
-                       style: `width:${Math.min(420, Math.round(ctx.w * 0.46))}px` },
-              body, actions ? h("div", { class: "actions", style: "padding:10px 16px 12px;border-top:1px solid var(--line)" }, actions) : null);
+                       style: `width:${Math.min(420, Math.round(ctx.w * 0.46))}px;padding-top:${ctx.top}px` },
+              body, actions ? h("div", { class: "actions", style: `padding:10px 16px ${12 + ctx.bottom}px;border-top:1px solid var(--line)` }, actions)
+                            : h("div", { style: `height:${ctx.bottom}px;flex:none` }));
   }
   else if (bottom)
   {
@@ -1098,8 +1186,10 @@ function openSheet(ctx, spec)
                        style: `width:${Math.min(spec.width ?? 720, ctx.w - 48)}px;max-height:${ctx.h - ctx.top - ctx.bottom - 40}px;margin-top:${(ctx.top - ctx.bottom) / 2}px` },
               body);
   }
-  layer = h("div", null, h("div", { class: "scrim", onclick: spec.modal ? null : close }), sheet);
-  ctx.overlay.replaceChildren(layer);
+  layer = h("div", { class: "layer" }, h("div", { class: "scrim", onclick: spec.modal ? null : close }), sheet);
+  for (const open of ctx.overlay.querySelectorAll(":scope > .layer"))
+    open.hidden = true;
+  ctx.overlay.append(layer);
   return close;
 }
 
@@ -1186,7 +1276,7 @@ function openScores(ctx, t)
 {
   const r = t.round;
   openSheet(ctx, {
-    title: `Round ${r.index} of ${r.of}`, meta: `${r.cards} cards dealt · ${r.type}`, peek: true, width: 640,
+    title: `Round ${r.index} of ${r.of}`, meta: `${r.cards} ${r.cards === 1 ? "card" : "cards"} dealt · ${r.type}`, peek: true, width: 640,
     body: scoresBody(t),
     actions: close => [sbtn("Close", close)],
   });
@@ -1248,13 +1338,14 @@ function radios(labels, on, name, stack)
 }
 
 // An option that takes effect with the form's button, not at once: a checkbox, not a switch.
-function checkRow(label, sub, on)
+function checkRow(label, sub, on, onChange)
 {
   const row = h("button", { class: "checkrow" + (on ? " on" : ""), type: "button", role: "checkbox", "aria-checked": on ? "true" : "false", onclick: () =>
   {
     const now = !row.classList.contains("on");
     row.classList.toggle("on", now);
     row.setAttribute("aria-checked", now ? "true" : "false");
+    onChange?.(now);
   } }, h("span", { class: "box", "aria-hidden": "true" }), h("span", { class: "grow" }, label, sub ? h("small", null, sub) : null));
   return row;
 }
@@ -1388,10 +1479,11 @@ function mountPlay(ctx, opts = {})
       view.app.append(line);
   };
 
+  let lock = null;
   const playing = () =>
   {
     view = renderTable(ctx, base);
-    wireHand(view.cards, {
+    lock = wireHand(view.cards, {
       onSelect: card => say(["Tap the ", cardLabel(card), " again, or swipe it up, to play it."], "turn"),
       onRefuse: card => say(["You must follow ", suit("D"), ": the ", cardLabel(card), " stays in your hand."], "wait"),
       onPlay: el =>
@@ -1448,8 +1540,9 @@ function mountPlay(ctx, opts = {})
     autoPlay(card, notice)
     {
       const el = view.cards.find(c => c.dataset.card === card);
-      if (!el || !el.isConnected)
+      if (!el || !el.isConnected || el.classList.contains("flying"))
         return;
+      lock();
       opts.noticeAfter = notice;
       flyToTable(view.L, el, n, () => played(card));
     },
@@ -1477,7 +1570,8 @@ function mountBidding(ctx)
           tension: ["Bids total ", b(String(5 + chosen)), ` for 7 tricks: ${5 + chosen < 7 ? "under" : "over"} by ${Math.abs(7 - 5 - chosen)}`] },
     bid: chosen === undefined
       ? { max: 7, forbidden: 2, onBid: v => placeBid(v),
-          note: ["You bid last. ", b("2"), " would make the bids add up to 7, and somebody has to be wrong."] }
+          note: ["You bid last. ", b("2"), " would make the bids add up to 7, and somebody has to be wrong."],
+          short: ["Not ", b("2"), ": the bids would add up to 7."] }
       : null,
   });
   // The bid shows at once, and goes to the table when the four seconds are up; Undo takes it back.
@@ -1488,7 +1582,8 @@ function mountBidding(ctx)
     pending.bid = null;
     pending.info = { ...pending.info, prompt: null };
     pending.extra = L => h("div", { class: "panel snackbar ontable", role: "status",
-                                    style: L.band ? `top:${L.band.mid}px;left:${L.table.cx}px;transform:translate(-50%,-50%)` : `top:${L.chipY}px;left:${L.hand.cx}px` },
+                                    style: L.band ? `top:${L.band.mid}px;left:${L.table.cx}px;transform:translate(-50%,-50%)`
+                                                  : `top:${L.lineBottom}px;left:${L.hand.cx}px;transform:translate(-50%,-100%)` },
       h("span", null, "You bid ", b(String(v)), "."),
       h("button", { type: "button", onclick: () => { stopLive(); renderTable(ctx, state(undefined)); } }, "Undo"),
       h("span", { class: "timebar", "aria-hidden": "true" }));
@@ -1527,7 +1622,8 @@ function mountOptions(ctx)
 function mountRoundOver(ctx)
 {
   const taken = [1, 1, 2, 2, 1];
-  const after = TOTALS.map((total, s) => total + (taken[s] === BIDS[s] ? 5 + BIDS[s] : -Math.abs(taken[s] - BIDS[s])));
+  const end = addRound({ totals: TOTALS, runs: RUNS }, { cards: ROUND.cards, taken, bids: BIDS });
+  const after = end.totals;
   const t = {
     round: ROUND, trump: TRUMP,
     seats: PEOPLE.map((person, s) => ({ person, pill: { kind: "tb", taken: taken[s], bid: BIDS[s] }, cards: 0 })),
@@ -1535,18 +1631,27 @@ function mountRoundOver(ctx)
     lead: null,
     hand: [],
     info: { title: "Round over", rows: [["Cyborg took the last trick"]], prompt: "Scores are in." },
-    score: { rows: scoreRows({ taken, totals: after }), tension: ["Bids total ", b("6"), " for 7 tricks: under by 1"] },
+    score: { rows: scoreRows({ taken, totals: after, runs: end.runs }), tension: ["Bids total ", b("6"), " for 7 tricks: under by 1"] },
   };
   renderTable(ctx, t);
+  const bonuses = BID_ORDER.filter(s => end.bonus[s]).map(s =>
+    h("p", { class: "meta", style: "margin-top:10px" }, b(PEOPLE[s].name), end.bonus[s] > 0 ? ": a fifth exact bid in a row, +10." : ": a fifth miss in a row, −10."));
   openSheet(ctx, {
     title: "Round 11 · 7 cards · Normal",
     meta: ["Trump 7", suit("H"), " · exact bid scores 5 + bid, a miss loses the difference"],
-    body: roundSheetTable(taken, after),
+    body: h("div", null, roundSheetTable(taken, after), bonuses),
     modal: true,
     actions: close => [sbtn("Round history", () => openHistory(ctx)), sbtn("Continue", () =>
     {
       close();
-      renderTable(ctx, { ...t, trick: [], info: { title: "Dealing", rows: [["Round 12 · 8 cards · no trump"]], prompt: "Dealing round 12…" } });
+      renderTable(ctx, {
+        ...t,
+        round: { index: 12, of: ROUND.of, cards: 8, type: "Normal" }, trump: null,
+        seats: PEOPLE.map(person => ({ person, pill: { kind: "nobid" }, cards: 0 })),
+        trick: [],
+        info: { title: "Dealing", rows: [["Round 12 · 8 cards · no trump"]], prompt: "Dealing round 12…" },
+        score: { rows: scoreRows({ taken: null, bids: PEOPLE.map(() => null), totals: after, runs: end.runs }), tension: ["Round 12: 8 tricks, no trump"] },
+      });
     }, "primary")],
   });
 }
@@ -1557,8 +1662,8 @@ function mountResults(ctx)
   const t = {
     round: { index: 29, of: 29, cards: 1, type: "Hidden" }, trump: "7D",
     seats: PEOPLE.map((person, s) => ({ person, pill: { kind: "tb", taken: s === 2 ? 1 : 0, bid: s === 1 ? 1 : 0 }, cards: 0 })),
-    trick: [{ seat: 2, card: "AH", winning: true }, { seat: 3, card: "TH" }, { seat: 4, card: "JC" }, { seat: 0, card: "QD" }, { seat: 1, card: "KS" }],
-    lead: null,
+    trick: [{ seat: 4, card: "5H" }, { seat: 0, card: "9S" }, { seat: 1, card: "KS" }, { seat: 2, card: "AH", winning: true }, { seat: 3, card: "TH" }],
+    lead: 4,
     hand: [],
     info: { title: "Game over", rows: [["Ioana wins"]], prompt: "Final scores are in." },
     score: { rows: BID_ORDER.map(s => ({ name: PEOPLE[s].name, b: s === 1 ? 1 : 0, t: s === 2 ? 1 : 0, pts: finals.find(f => f[0] === s)[1], run: ["w", 0], you: s === 0 })),
@@ -1580,22 +1685,31 @@ function mountResults(ctx)
 const SIXTH = { name: "Elena", avatar: "woman-shoulder-hair" };
 const TRICK_CARDS = ["QD", "9D", "KD", "6D", "7D", "8D"];
 
+// Two tricks are played before this one, so the tricks taken add up to two; you bid last, and
+// your bid keeps the total off 7.
+const SEATING_TAKEN = { 2: [1, 1], 3: [0, 1, 1], 4: [0, 0, 1, 1], 5: [0, 0, 1, 0, 1], 6: [0, 0, 1, 0, 1, 0] };
+
 function mountSeating(ctx)
 {
   const n = current.players;
   const people = [...PEOPLE, SIXTH].slice(0, n);
-  const bids = [1, 0, 2, 1, 2, 1];
-  const taken = [0, 0, 2, 0, 1, 0];
+  const bids = [1, 0, 2, 1, 2, 0];
+  const taken = SEATING_TAKEN[n];
   const order = [...Array(n - 1).keys()].map(i => i + 1).concat(0);
-  const rounds = 3 * n + 14;
+  // 1-8-1 deals n one-card rounds and then 2 to 7 cards, so 7 cards come at round n + 6; the
+  // forehead and hidden rounds at the end make 3n + 14 in all.
+  const round = { ...ROUND, index: n + 6, of: 3 * n + 14 };
+  // Ioana leads diamonds and nobody trumps, so the highest diamond wins: Cyborg's king, or your
+  // queen when only the two of you play.
+  const winner = n > 2 ? 2 : 0;
   renderTable(ctx, {
-    round: { ...ROUND, of: rounds }, trump: TRUMP,
+    round, trump: TRUMP,
     seats: people.map((person, s) => ({ person, cards: 4, pill: { kind: "tb", taken: taken[s], bid: bids[s] } })),
-    trick: people.map((_, s) => ({ seat: s, card: TRICK_CARDS[s], winning: n > 2 ? s === 2 : s === 1 })),
+    trick: people.map((_, s) => ({ seat: s, card: TRICK_CARDS[s], winning: s === winner })),
     lead: 1,
     hand: ["AH", "TH", "5H", "JC"].map(card => ({ card })),
-    info: { title: "Trick 3 of 7", rows: leaderRows(people[1].name, "D", people[n > 2 ? 2 : 1].name, n > 2 ? "KD" : "9D"),
-            prompt: `${people[n > 2 ? 2 : 1].name} wins the trick.`, tone: "quiet" },
+    info: { title: "Trick 3 of 7", rows: leaderRows(people[1].name, "D", people[winner].name, TRICK_CARDS[winner]),
+            prompt: winner === 0 ? "You win the trick." : `${people[winner].name} wins the trick.`, tone: "quiet" },
     score: { rows: order.map(s => ({ name: people[s].name, b: bids[s], t: taken[s], pts: [36, 23, 43, 28, 34, 30][s], run: ["w", 1], turn: false, you: s === 0 })),
              tension: ["Bids total ", b(String(order.reduce((a, s) => a + bids[s], 0))), " for 7 tricks"] },
   });
@@ -1735,6 +1849,7 @@ const OPPONENTS = [
 function newGameForm(two)
 {
   let players = 5;
+  let ending = true;
   const list = h("div", null);
   const summary = h("div", { class: "summary" });
   const count = h("b", null);
@@ -1745,7 +1860,9 @@ function newGameForm(two)
       h("div", { class: "portrait" }, h("img", { src: AVATAR(o.avatar), alt: "" })),
       h("div", { class: "grow" }, h("div", { class: "nm" }, o.name), h("span", { class: "lvl" }, icon("chip"), o.level)),
       icon("chevron", "chev"))));
-    const rounds = 3 * players + 14;
+    // 1-8-1 and 8-1-8 both deal 3 rounds per player and 12 more, and the forehead and hidden
+    // rounds add 2.
+    const rounds = 3 * players + 12 + (ending ? 2 : 0);
     summary.textContent = `${rounds} rounds · about ${Math.round(rounds / 2)} minutes`;
   };
   draw();
@@ -1769,7 +1886,7 @@ function newGameForm(two)
   const shape = [
     h("div", { class: "section-label" }, "The game"),
     radios(["1-8-1: up from one card to eight, and back down", "8-1-8: the other way round"], 0, "The game's shape", true),
-    checkRow("End with a forehead and a hidden round", null, true),
+    checkRow("End with a forehead and a hidden round", null, true, on => { ending = on; draw(); }),
     checkRow("Every one-card round is a forehead round", null, false),
     summary,
   ];
@@ -2030,7 +2147,7 @@ function mountLobbyTable(ctx)
       }
       return { person, pill: { kind: "el", el: h("span", { class: "pill" }, h("span", { style: "width:9px;height:9px;border-radius:50%;background:var(--good)" }), "Here") } };
     });
-    const facts = (title, pairs, foot) => h("div", { class: "panel hud trickinfo", style: "width:300px" },
+    const facts = (title, pairs, foot, place, scale) => h("div", { class: "panel hud trickinfo corner", style: `width:300px;top:${ctx.top + 8}px;transform:scale(${scale});${place}` },
       h("div", { class: "title" }, title),
       h("dl", { class: "facts", style: "margin-top:6px" }, pairs.map(([k, v]) => [h("dt", null, k), h("dd", null, v)])),
       foot ? h("div", { class: "prompt turn" }, foot) : null);
@@ -2048,10 +2165,8 @@ function mountLobbyTable(ctx)
             h("div", { style: "height:1px;background:var(--line);margin:4px 0" }),
             sbtn("Start the game", () => go("bidding"), "primary big"),
             h("p", null, filled ? "Every seat is taken." : "4 of 5 seats taken. The open seat will get a computer player.")),
-          h("div", { style: `position:absolute;left:8px;top:${ctx.top + 8}px;transform:scale(${L.hud});transform-origin:0 0;z-index:20` },
-            facts(`Table ${TABLE_CODE}`, [["Host", "You"], ["Seats", filled ? "5 of 5 taken" : "4 of 5 taken"]], "Waiting for players. Start when you're ready.")),
-          h("div", { style: `position:absolute;left:${ctx.w - 8 - 300 * L.hud}px;top:${ctx.top + 8}px;transform:scale(${L.hud});transform-origin:0 0;z-index:20` },
-            facts("Table settings", LOBBY_FACTS, "Change settings")));
+          facts(`Table ${TABLE_CODE}`, [["Host", "You"], ["Seats", filled ? "5 of 5 taken" : "4 of 5 taken"]], "Waiting for players. Start when you're ready.", "left:8px", L.hud),
+          facts("Table settings", LOBBY_FACTS, "Change settings", "right:8px;transform-origin:100% 0", L.hud));
       },
     });
   };
@@ -2397,3 +2512,6 @@ window.addEventListener("resize", () =>
 new ResizeObserver(() => { if (!current.real) fit(); }).observe(stagebox);
 window.addEventListener("hashchange", render);
 render();
+// Some layouts measure their text, so they are drawn again once the fonts have come.
+if (document.fonts && document.fonts.status !== "loaded")
+  document.fonts.ready.then(render);
