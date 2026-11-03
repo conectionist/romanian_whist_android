@@ -4,7 +4,7 @@ A clickable mock-up of an Android client for Romanian Whist: the web client's ga
 phones and tablets. The web client is
 [`romanian_whist_web`](https://github.com/conectionist/romanian_whist_web),
 planned in its `docs/page-plan.md`. The server it plays on, and the protocol, are planned in
-`docs/web-client-plan.md` of
+`docs/server-plan.md` of
 [`romanian_whist_server`](https://github.com/conectionist/romanian_whist_server). Open
 `android_client_mockup.html` in a browser. It needs a connection only for its fonts.
 
