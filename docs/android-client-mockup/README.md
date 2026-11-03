@@ -2,8 +2,9 @@
 
 A clickable mock-up of an Android client for Romanian Whist: the web client's game, made for
 phones and tablets. The web client is
-[`romanian_whist_web`](https://github.com/conectionist/romanian_whist_web). The server and the game
-it plays are planned in `docs/web-client-plan.md` of
+[`romanian_whist_web`](https://github.com/conectionist/romanian_whist_web),
+planned in its `docs/page-plan.md`. The server it plays on, and the protocol, are planned in
+`docs/web-client-plan.md` of
 [`romanian_whist_server`](https://github.com/conectionist/romanian_whist_server). Open
 `android_client_mockup.html` in a browser. It needs a connection only for its fonts.
 
@@ -183,10 +184,11 @@ fan (`HandItem.cpp`), and the colours and fonts (`src/paint/Theme.cpp`). The rac
 mock-up's CSS approximation, not the desktop client's projective ones. Wording comes from the
 desktop client where it has the sentence.
 
-The online pieces (presence on the seats, the countdowns, the notices, the lobby) are the web
-client mock-up's (`docs/web-client-mockup/` in `romanian_whist_web`), redrawn for a phone. The pieces neither client has (the plates, the app bar,
-the corner chip, the bottom and side sheets, the share sheet, the notification) are drawn
-in the desktop client's style. They are a proposal, not decisions.
+The online pieces (presence on the seats, the countdowns, the notices, the lobby) are the web client
+mock-up's (`docs/web-client-mockup/` in `romanian_whist_web`), redrawn for a phone. The pieces
+neither client has (the plates, the app bar, the corner chip, the bottom and side sheets, the share
+sheet, the notification) are drawn in the desktop client's style. They are a proposal, not
+decisions.
 
 The QR code is a drawing of one: it does not encode the link.
 

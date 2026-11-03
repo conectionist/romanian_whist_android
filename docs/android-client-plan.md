@@ -35,6 +35,10 @@ client's redesign plan does.
    Then the page plan,
    [`docs/page-plan.md`](https://github.com/conectionist/romanian_whist_web/blob/master/docs/page-plan.md)
    in `romanian_whist_web`: §5 and §10, the playback queue and languages.
+
+   The links to both plans point at `master`, where their work ends up. Until it gets there, read
+   the server plan on the server's parent branch, `ccr-c8ac042f-e6e18n`, and the page plan on the
+   web repository's parent branch once its phase 6 creates one.
 4. The desktop client, for the look of everything the mock-up shares with it. Run it, or look at
    the pictures its `tests/ScreenshotTool.cpp` takes. Then read its
    `docs/ui-redesign/IMPLEMENTATION_PLAN.md`, whose phase outcomes say why each piece looks as it
@@ -68,8 +72,8 @@ client's redesign plan does.
 
 - **Solo:** you against computer players, on the phone, with no connection needed. Everything the
   desktop client's New Game offers.
-- **Online:** the web client's tables. Create a table and share its link or QR code, or join one.
-  The tables are the same ones the browser plays at, so a phone and a browser can share a table.
+- **Online:** the server's tables. Create a table and share its link or QR code, or join one. The
+  tables are the same ones the browser plays at, so a phone and a browser can share a table.
 
 **How.** A native app, in Kotlin with Jetpack Compose. It speaks the server's protocol (JSON
 snapshots, events and prompts) and nothing else, through one of two transports:
@@ -122,7 +126,7 @@ system's pieces (phase 8), Romanian and accessibility (phase 9), and the release
 | 1-8-1 and 8-1-8; Forehead and Hidden rounds | Same |
 | Rules enforced: illegal cards dimmed, the forbidden bid unavailable | Same, from the prompt |
 | Scoreboard with the RUN column, round sheet, round history, last trick, final results | Same. Below the desktop size they wait behind the round chip, or sit beside the table on wide phones ([§5.3](#53-the-scaled-table)) |
-| Bot speed, "Wait for me after each round" | Same: solo as on the desktop; online it is the web client's round hold |
+| Bot speed, "Wait for me after each round" | Same: solo as on the desktop; online it is the server's round hold, as in the web client |
 | Animation speed (Off to Slow) | Same. Android's "Remove animations" counts as Off |
 | Pause | Solo only. Back opens it |
 | Fixed deals (a seed) | Solo only, as on the web |
@@ -174,8 +178,8 @@ server repository. This plan's phases 1–5 need none of them.
 
 ### 3.1 W2: the core on the phone
 
-The server plan writes `server/core` against two seams so that it can run in a Web Worker. On Android
-the same core is compiled with the NDK, for `arm64-v8a`, `armeabi-v7a` and `x86_64` (the
+The server plan writes `server/core` against two seams so that it can run in a Web Worker. On
+Android the same core is compiled with the NDK, for `arm64-v8a`, `armeabi-v7a` and `x86_64` (the
 emulator):
 
 - **The transport** is an `Outbox` that hands each message to a callback, and an entry point that
@@ -198,11 +202,12 @@ An NDK build in the server repository's CI keeps the core building for Android
 
 ### 3.2 W3: records and replay
 
-The server plan's phase 11 logs each game's seed and every decision, and rebuilds a game by replaying
-them with the observers silenced. Computer players rebuild their memory by watching the replay.
-Here that is how a solo game outlives the app ([§4.6](#46-a-solo-game-survives-the-app-being-killed)).
-The core hands the record to the app as it grows, and takes it back to resume. For example, a
-`record` message after each decision, and `resumeSolo {record}` from the app.
+The server plan's phase 11 logs each game's seed and every decision, and rebuilds a game by
+replaying them with the observers silenced. Computer players rebuild their memory by watching the
+replay. Here that is how a solo game outlives the app
+([§4.6](#46-a-solo-game-survives-the-app-being-killed)). The core hands the record to the app as it
+grows, and takes it back to resume. For example, a `record` message after each decision, and
+`resumeSolo {record}` from the app.
 
 ### 3.3 W5: what the server adds for Android
 
@@ -212,9 +217,9 @@ The core hands the record to the app as it grows, and takes it back to resume. F
 - **A push when a prompt goes to a member who is in the background or away.** It is an FCM data
   message carrying the table's code, the trick and the deadline. It carries no sentences, as the
   rest of the protocol does not: the app writes the text in its own language.
-- **`delegate {prompt}`**: the seat's computer player makes this one move. The server plan's stand-in
-  can already do it. It is offered over HTTPS too, as `POST /t/<code>/delegate` with the member's
-  token, because the notification's button has no WebSocket open
+- **`delegate {prompt}`**: the seat's computer player makes this one move. The server plan's
+  stand-in can already do it. It is offered over HTTPS too, as `POST /t/<code>/delegate` with the
+  member's token, because the notification's button has no WebSocket open
   ([§7.6](#76-turn-notifications)).
 - **`/.well-known/assetlinks.json`**, naming the app and its signing certificate, so that
   `https://<host>/t/<code>` opens the app ([§7.5](#75-links-qr-codes-and-sharing)).
@@ -223,9 +228,9 @@ The core hands the record to the app as it grows, and takes it back to resume. F
 
 ### 3.4 W6: old app versions
 
-The web page always matches its server, because it is deployed with the server it was built
-against (server plan §12): on a mismatch, the server plan's §6.8 has the page reload itself. An app cannot do that. People update apps days or months late, and
-some never do. So:
+The web page is deployed with the server it was built against (server plan §12), so it can be out of
+date only when it was left open across a deploy. Then the server plan's §6.8 has it reload itself.
+An app cannot do that. People update apps days or months late, and some never do. So:
 
 - **The server accepts two protocol versions:** its current one and the one before. A change to the
   protocol is made so that the previous version still works, or it waits for a second change.
@@ -317,9 +322,9 @@ the desktop client. The About screen links to the source at the release's commit
 - **Threads.** The core calls back on its own threads. The bridge attaches each one to the JVM
   once, and the Kotlin callback only puts the bytes into a channel that the store reads. Nothing
   on the UI thread waits for the core.
-- **Pause.** The protocol's `pause` and `resume` (server plan §6.3). The app pauses a solo game while
-  the pause menu is open, while the app is in the background, and while the window is upright or
-  too small.
+- **Pause.** The protocol's `pause` and `resume` (server plan §6.3). The app pauses a solo game
+  while the pause menu is open, while the app is in the background, and while the window is upright
+  or too small.
 - **Ending a game** calls `whist_local_destroy`, which joins the game thread. That can wait for a
   computer player's decision, so it never runs on the UI thread.
 - **Cost.** Reckoner Gamma and Delta think hardest. Phase 6 measures their decisions on the
@@ -787,7 +792,8 @@ They assert:
 ### 9.2 The protocol
 
 The tests decode every fixture in the server repository's `protocol/fixtures/`, read through the
-submodule, with the app's own decoder. A field renamed on either side fails here (server plan §6.9).
+submodule, with the app's own decoder. A field renamed in the app fails here at once, and one
+renamed in the server fails once the submodule moves to that commit (server plan §6.9).
 
 ### 9.3 The store and the queue
 
@@ -842,10 +848,10 @@ only when the owner asks ([§10](#10-building-and-running-locally)), and on CI b
 
 ### 9.6 End to end
 
-- **Phase 7:** the app on an emulator and two browser pages play a game at a local copy of the
-  server, serving the page built from `romanian_whist_web` (its README says how), including a drop
-  and a return. App Links are tested with `adb shell am start` on a
-  table's link.
+- **Phase 7:** the app on an emulator and two browser pages play a game, with a drop and a return,
+  at a local server. The server and the page are built from a `romanian_whist_web` checkout whose
+  submodule points at the server commit this repository's submodule points at (its README says how).
+  App Links are tested with `adb shell am start` on a table's link.
 - **Phase 8:** the turn notification, against a test Firebase project.
 - **On a real phone, once per phase from phase 6:** the developer option "Don't keep activities"
   and `adb shell am kill` during a solo game; the game must resume at the same trick.
@@ -1082,8 +1088,8 @@ was built, what the owner decided, and where the build departed from this plan. 
 relative: S, M, L.
 
 Phases 1–5 need nothing from the server repository. They run on hand-written fixtures in the
-protocol's shape (server plan §6.5 and §6.6), replaced by the server repository's own fixtures as soon
-as those exist. Phase 6 waits for W2 and W3, phase 7 for W1, W4 and W6, and phase 8 for W5
+protocol's shape (server plan §6.5 and §6.6), replaced by the server repository's own fixtures as
+soon as those exist. Phase 6 waits for W2 and W3, phase 7 for W1, W4 and W6, and phase 8 for W5
 ([§3](#3-phase-0-what-the-other-repositories-provide)).
 
 ### Phase 1: skeleton — S
