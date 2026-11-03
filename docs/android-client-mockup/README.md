@@ -1,9 +1,12 @@
 # Android client mock-up
 
-A clickable mock-up of an Android client for Romanian Whist: the web client's game
-([`romanian_whist_web`](https://github.com/conectionist/romanian_whist_web), its
-`docs/web-client-plan.md`), made for phones and tablets. Open `android_client_mockup.html` in a
-browser. It needs a connection only for its fonts.
+A clickable mock-up of an Android client for Romanian Whist: the web client's game, made for
+phones and tablets. The web client is
+[`romanian_whist_web`](https://github.com/conectionist/romanian_whist_web),
+planned in its `docs/page-plan.md`. The server it plays on, and the protocol, are planned in
+`docs/web-client-plan.md` of
+[`romanian_whist_server`](https://github.com/conectionist/romanian_whist_server). Open
+`android_client_mockup.html` in a browser. It needs a connection only for its fonts.
 
 Pick a device, then a screen. The same screen can be tried on each device, because the client
 chooses its layout from the size of its window, as an Android app does. "Open at this screen's
@@ -181,10 +184,11 @@ fan (`HandItem.cpp`), and the colours and fonts (`src/paint/Theme.cpp`). The rac
 mock-up's CSS approximation, not the desktop client's projective ones. Wording comes from the
 desktop client where it has the sentence.
 
-The online pieces (presence on the seats, the countdowns, the notices, the lobby) are the web
-client mock-up's, redrawn for a phone. The pieces neither client has (the plates, the app bar,
-the corner chip, the bottom and side sheets, the share sheet, the notification) are drawn
-in the desktop client's style. They are a proposal, not decisions.
+The online pieces (presence on the seats, the countdowns, the notices, the lobby) are the web client
+mock-up's (`docs/web-client-mockup/` in `romanian_whist_web`), redrawn for a phone. The pieces
+neither client has (the plates, the app bar, the corner chip, the bottom and side sheets, the share
+sheet, the notification) are drawn in the desktop client's style. They are a proposal, not
+decisions.
 
 The QR code is a drawing of one: it does not encode the link.
 
@@ -198,7 +202,7 @@ The QR code is a drawing of one: it does not encode the link.
     only the round history.
   - Switches, sliders, the score tabs and the seats' labels are not reachable from a keyboard or a
     screen reader. Compose's own controls carry those roles; the mock-up's do not.
-- **How the client is built.** Native (Kotlin and Jetpack Compose) speaking the web client's
+- **How the client is built.** Native (Kotlin and Jetpack Compose) speaking the server's
   protocol; or the web client's page in a Trusted Web Activity, which is cheaper but needs the
   page to gain this layout first. A native client could also run the engine on the phone
   through the NDK, so solo games would need no server and no connection.
