@@ -23,17 +23,18 @@ client's redesign plan does.
    for where things go and how the app adapts**: what each window size shows, what waits behind a
    button, and which Android pattern each screen uses. The owner shaped it over several reviews.
    Its `source/mockup.js` holds every number in [§5](#5-the-window-and-the-layouts).
-3. The web client's plan, `docs/web-client-plan.md` in `romanian_whist_server`:
+3. The server plan, `docs/web-client-plan.md` in `romanian_whist_server`:
    - §4.1 and §4.3: one server for both modes, and the `server/core` it is built on;
    - §5: drops, replacement and reconnection;
    - §6: the protocol;
    - §7: tables, seats and players.
 
-   And the page's plan, `docs/page-plan.md` in `romanian_whist_web`: §5 and §10, the playback
-   queue and languages.
-
    This app speaks that protocol: to the server for online tables, and to the same `server/core`,
    built for the phone, for solo games.
+
+   Then the page plan,
+   [`docs/page-plan.md`](https://github.com/conectionist/romanian_whist_web/blob/master/docs/page-plan.md)
+   in `romanian_whist_web`: §5 and §10, the playback queue and languages.
 4. The desktop client, for the look of everything the mock-up shares with it. Run it, or look at
    the pictures its `tests/ScreenshotTool.cpp` takes. Then read its
    `docs/ui-redesign/IMPLEMENTATION_PLAN.md`, whose phase outcomes say why each piece looks as it
@@ -70,7 +71,7 @@ client's redesign plan does.
 - **Online:** the web client's tables. Create a table and share its link or QR code, or join one.
   The tables are the same ones the browser plays at, so a phone and a browser can share a table.
 
-**How.** A native app, in Kotlin with Jetpack Compose. It speaks the web client's protocol (JSON
+**How.** A native app, in Kotlin with Jetpack Compose. It speaks the server's protocol (JSON
 snapshots, events and prompts) and nothing else, through one of two transports:
 
 - a WebSocket to the server, for online tables;
@@ -82,10 +83,10 @@ what the player may do, come from the core.
 
 **Seven rules.** Each later section works out one of these.
 
-1. **One protocol, two transports.** The screens read the web protocol's messages and nothing else
+1. **One protocol, two transports.** The screens read the protocol's messages and nothing else
    ([§4.1](#41-one-protocol-two-transports)).
 2. **Events animate; snapshots are the truth.** Each message carries the whole state after its
-   event. The app animates the event, then shows the state, as the web plan's rule 5 says
+   event. The app animates the event, then shows the state, as the server plan's rule 5 says
    ([§4.5](#45-the-store-and-the-playback-queue)).
 3. **One design, drawn at 640 × 360 dp and scaled up.** A bigger window gets bigger cards and text,
    not more of the page. The scoreboard and the trick's details wait behind a button until the
@@ -126,7 +127,7 @@ system's pieces (phase 8), Romanian and accessibility (phase 9), and the release
 | Pause | Solo only. Back opens it |
 | Fixed deals (a seed) | Solo only, as on the web |
 | English and Romanian | Same, as Android's per-app language |
-| Online tables, mixed seats, replacement, the turn timer, resuming | The web client's, through the same server ([web plan §5, §7](https://github.com/conectionist/romanian_whist_server/blob/master/docs/web-client-plan.md)) |
+| Online tables, mixed seats, replacement, the turn timer, resuming | The web client's, through the same server ([server plan §5, §7](https://github.com/conectionist/romanian_whist_server/blob/master/docs/web-client-plan.md)) |
 
 ### 2.2 New for Android
 
@@ -164,16 +165,16 @@ server repository. This plan's phases 1–5 need none of them.
 
 | # | What | Where it is planned | Blocks |
 |---|---|---|---|
-| W1 | The protocol: `protocol/PROTOCOL.md` and its fixtures | Web plan §6, its phases 2 and 3 | Phase 6. Phases 3–5 use hand-written fixtures in the protocol's shape until then |
-| W2 | `server/core` built without Drogon, behind its two seams (a transport and a way to wait), with a small C API | Web plan §4.1. The page plan's phase 10 does the same for WebAssembly | Phase 6 |
-| W3 | Game records and replay in `server/core` | Web plan phase 11, optional there and needed here ([§4.6](#46-a-solo-game-survives-the-app-being-killed)) | Phase 6 |
-| W4 | The server deployed, with online tables, drops and replacement | Web plan phases 4, 5 and 9 | Phase 7 |
-| W5 | The server's Android pieces: push, `delegate`, `appState`, `assetlinks.json` | New: not in the web plan yet ([§3.3](#33-w5-what-the-server-adds-for-android)) | Phase 8, and phase 7's App Links |
-| W6 | The server accepts the app's previous protocol version as well as its current one | New: the web plan's §6.8 assumes every client is as new as the server ([§3.4](#34-w6-old-app-versions)) | Phase 7, and every release after the first |
+| W1 | The protocol: `protocol/PROTOCOL.md` and its fixtures | Server plan §6, its phases 2 and 3 | Phase 6. Phases 3–5 use hand-written fixtures in the protocol's shape until then |
+| W2 | `server/core` built without Drogon, behind its two seams (a transport and a way to wait), with a small C API | Server plan §4.1. The page plan's phase 10 does the same for WebAssembly | Phase 6 |
+| W3 | Game records and replay in `server/core` | Server plan phase 11, optional there and needed here ([§4.6](#46-a-solo-game-survives-the-app-being-killed)) | Phase 6 |
+| W4 | The server deployed, with online tables, drops and replacement | Server plan phases 4, 5 and 9 | Phase 7 |
+| W5 | The server's Android pieces: push, `delegate`, `appState`, `assetlinks.json` | New: not in the server plan yet ([§3.3](#33-w5-what-the-server-adds-for-android)) | Phase 8, and phase 7's App Links |
+| W6 | The server accepts the app's previous protocol version as well as its current one | New: the server plan's §6.8 assumes every client is as new as the server ([§3.4](#34-w6-old-app-versions)) | Phase 7, and every release after the first |
 
 ### 3.1 W2: the core on the phone
 
-The web plan writes `server/core` against two seams so that it can run in a Web Worker. On Android
+The server plan writes `server/core` against two seams so that it can run in a Web Worker. On Android
 the same core is compiled with the NDK, for `arm64-v8a`, `armeabi-v7a` and `x86_64` (the
 emulator):
 
@@ -197,7 +198,7 @@ An NDK build in the server repository's CI keeps the core building for Android
 
 ### 3.2 W3: records and replay
 
-The web plan's phase 11 logs each game's seed and every decision, and rebuilds a game by replaying
+The server plan's phase 11 logs each game's seed and every decision, and rebuilds a game by replaying
 them with the observers silenced. Computer players rebuild their memory by watching the replay.
 Here that is how a solo game outlives the app ([§4.6](#46-a-solo-game-survives-the-app-being-killed)).
 The core hands the record to the app as it grows, and takes it back to resume. For example, a
@@ -211,7 +212,7 @@ The core hands the record to the app as it grows, and takes it back to resume. F
 - **A push when a prompt goes to a member who is in the background or away.** It is an FCM data
   message carrying the table's code, the trick and the deadline. It carries no sentences, as the
   rest of the protocol does not: the app writes the text in its own language.
-- **`delegate {prompt}`**: the seat's computer player makes this one move. The web plan's stand-in
+- **`delegate {prompt}`**: the seat's computer player makes this one move. The server plan's stand-in
   can already do it. It is offered over HTTPS too, as `POST /t/<code>/delegate` with the member's
   token, because the notification's button has no WebSocket open
   ([§7.6](#76-turn-notifications)).
@@ -222,8 +223,8 @@ The core hands the record to the app as it grows, and takes it back to resume. F
 
 ### 3.4 W6: old app versions
 
-The web page always matches its server, because the server serves it: on a mismatch, the web plan's
-§6.8 has the page reload itself. An app cannot do that. People update apps days or months late, and
+The web page always matches its server, because it is deployed with the server it was built
+against (server plan §12): on a mismatch, the server plan's §6.8 has the page reload itself. An app cannot do that. People update apps days or months late, and
 some never do. So:
 
 - **The server accepts two protocol versions:** its current one and the one before. A change to the
@@ -311,12 +312,12 @@ the desktop client. The About screen links to the source at the release's commit
 ### 4.4 Solo on the phone
 
 - **One local game at a time.** `LocalLink` loads the core's library and creates a game. The core
-  runs the engine on a thread of its own, as the web plan's `GameRun` does, and the computer
+  runs the engine on a thread of its own, as the server plan's `GameRun` does, and the computer
   players think on it.
 - **Threads.** The core calls back on its own threads. The bridge attaches each one to the JVM
   once, and the Kotlin callback only puts the bytes into a channel that the store reads. Nothing
   on the UI thread waits for the core.
-- **Pause.** The protocol's `pause` and `resume` (web plan §6.3). The app pauses a solo game while
+- **Pause.** The protocol's `pause` and `resume` (server plan §6.3). The app pauses a solo game while
   the pause menu is open, while the app is in the background, and while the window is upright or
   too small.
 - **Ending a game** calls `whist_local_destroy`, which joins the game thread. That can wait for a
@@ -356,7 +357,7 @@ This is the page plan's §5, unchanged in substance:
 - **A finished or abandoned game deletes its record.** Starting a New Game while one waits asks
   first.
 - **At an online table**, the server keeps the game. The app comes back with `hello` and its
-  token, and the server answers with a `sync` (web plan §6.7).
+  token, and the server answers with a `sync` (server plan §6.7).
 
 ### 4.7 At an online table, in the background
 
@@ -367,7 +368,7 @@ This is the page plan's §5, unchanged in substance:
   they are for ([D4](#14-decisions-with-defaults)).
 - **Back in the foreground**, the app reconnects if it must, says `hello`, and renders the `sync`.
 - **Losing the connection while the app is visible** brings the mock-up's offline banner. It says
-  the seat is kept for the server's grace period (30 s, web plan D8), counts down, and offers Try
+  the seat is kept for the server's grace period (30 s, server plan D8), counts down, and offers Try
   now.
 
 ### 4.8 What the screens remember
@@ -614,7 +615,7 @@ app draws. Desktop paths are in the desktop repository.
 | `renderTable`, `measureTable` | 1074–1177 | The table screen. Its measured fits become Compose layouts that measure their children | – |
 | `openSheet` and the sheets' bodies | 1178–1329, 1413–1492 | `sheets/`: Material 3 bottom sheets, a side sheet, dialogs | `Overlay.cpp`, `RoundSheet.cpp`, `HistorySheet.cpp`, `LastTrickSheet.cpp`, `SettingsSheet.cpp`, `RulesSheet.cpp`, `PauseOverlay.cpp`, `GameOverPanel.cpp`, for content and wording |
 | `switchRow`, `slider`, `radios`, `checkRow`, `seg` | 1330–1412 | Material 3's Switch, Slider, RadioButton and Checkbox, themed | – |
-| `pageEl`, `menuPage`, `newGameForm`, `joinForm`, `mountLobby`, `mountLobbyTable`, `qrSvg`, `openShare`, `notifyAsk`, `snackbar` | 1908–2286 | `pages/` and `system/` | `MainMenuPage.cpp`, `NewGameDialog.cpp`, `LanguageDialog.cpp`; the web plan's §7 for tables and the lobby |
+| `pageEl`, `menuPage`, `newGameForm`, `joinForm`, `mountLobby`, `mountLobbyTable`, `qrSvg`, `openShare`, `notifyAsk`, `snackbar` | 1908–2286 | `pages/` and `system/` | `MainMenuPage.cpp`, `NewGameDialog.cpp`, `LanguageDialog.cpp`; the server plan's §7 for tables and the lobby |
 | `mountNotification` | 2287 | **Replaced** by a real notification, built by the app from the push ([§7.6](#76-turn-notifications)) | – |
 
 ### 6.5 Assets
@@ -687,7 +688,7 @@ app draws. Desktop paths are in the desktop repository.
   - vibrate when it's my turn, and keep the screen on;
   - notifications for online tables;
   - your name, gender and portrait;
-  - the server's token (web plan §9).
+  - the server's token (server plan §9).
 - **The token is backed up** with the app's data, so a new phone carries on as the same member.
   That is harmless: the token only reclaims a seat.
 
@@ -786,7 +787,7 @@ They assert:
 ### 9.2 The protocol
 
 The tests decode every fixture in the server repository's `protocol/fixtures/`, read through the
-submodule, with the app's own decoder. A field renamed on either side fails here (web plan §6.9).
+submodule, with the app's own decoder. A field renamed on either side fails here (server plan §6.9).
 
 ### 9.3 The store and the queue
 
@@ -841,8 +842,9 @@ only when the owner asks ([§10](#10-building-and-running-locally)), and on CI b
 
 ### 9.6 End to end
 
-- **Phase 7:** the app on an emulator and two browser pages play a game at a local copy of the web
-  server, including a drop and a return. App Links are tested with `adb shell am start` on a
+- **Phase 7:** the app on an emulator and two browser pages play a game at a local copy of the
+  server, serving the page built from `romanian_whist_web` (its README says how), including a drop
+  and a return. App Links are tested with `adb shell am start` on a
   table's link.
 - **Phase 8:** the turn notification, against a test Firebase project.
 - **On a real phone, once per phase from phase 6:** the developer option "Don't keep activities"
@@ -1051,7 +1053,7 @@ Budgets, measured on the reference phone ([D21](#14-decisions-with-defaults)):
 
 - **Debug** has its own application id (`.debug` on the end) and its own name and icon, so it
   installs beside the Play version and is never mistaken for it. Its server address comes from
-  `local.properties` when that names one, such as a local copy of the web server at `10.0.2.2`
+  `local.properties` when that names one, such as a local copy of the server at `10.0.2.2`
   from the emulator. Otherwise it is the real server ([D30](#14-decisions-with-defaults)).
 - **Release** is built only on CI, signed with the upload key, with R8 and resource shrinking. Its
   server address is fixed at the real server.
@@ -1080,7 +1082,7 @@ was built, what the owner decided, and where the build departed from this plan. 
 relative: S, M, L.
 
 Phases 1–5 need nothing from the server repository. They run on hand-written fixtures in the
-protocol's shape (web plan §6.5 and §6.6), replaced by the server repository's own fixtures as soon
+protocol's shape (server plan §6.5 and §6.6), replaced by the server repository's own fixtures as soon
 as those exist. Phase 6 waits for W2 and W3, phase 7 for W1, W4 and W6, and phase 8 for W5
 ([§3](#3-phase-0-what-the-other-repositories-provide)).
 
@@ -1259,14 +1261,14 @@ as those exist. Phase 6 waits for W2 and W3, phase 7 for W1, W4 and W6, and phas
 
 | Risk | What keeps it small |
 |---|---|
-| The web server and protocol are not built yet | Phases 1–5 need nothing from them. Fixtures in the protocol's shape stand in, and [§3](#3-phase-0-what-the-other-repositories-provide) says what blocks what |
-| The core stops building for Android as the server repository changes | `server/core` is Drogon-free by design (web plan §4.3). An NDK build in the server repository's CI catches a regression where it is made |
+| The server and its protocol are not built yet | Phases 1–5 need nothing from them. Fixtures in the protocol's shape stand in, and [§3](#3-phase-0-what-the-other-repositories-provide) says what blocks what |
+| The core stops building for Android as the server repository changes | `server/core` is Drogon-free by design (server plan §4.3). An NDK build in the server repository's CI catches a regression where it is made |
 | Android kills a solo game | Records and replay ([§4.6](#46-a-solo-game-survives-the-app-being-killed)), tested with `am kill` from phase 6 on |
 | Reckoners think slowly on old phones | Measured in phase 6. The strategy list can say which players think longest ([D21](#14-decisions-with-defaults)) |
 | An overlap at a size nobody tried | [§9.1](#91-the-layouts)'s tests over every window, table size and font scale, as the mock-up's checker did |
 | The scaled density surprises Compose (text rendering, touch slop, ripples) | Phase 2's debug screen shows it early. The fallback is `graphicsLayer` scaling for the table alone |
 | Turn notifications arrive late or never (Doze, makers' battery savers) | High-priority FCM data messages. The server's grace period and the computer player are the safety net: a missed notification costs a move, not the game |
-| Phone connections drop more than computers' | The web plan's grace period. Phase 7 measures how often switching apps trips it ([D13](#14-decisions-with-defaults)) |
+| Phone connections drop more than computers' | The server plan's grace period. Phase 7 measures how often switching apps trips it ([D13](#14-decisions-with-defaults)) |
 | The mock-up's approximations ported as if they were final | [§6.1](#61-who-decides-what)'s rule, and [§6.4](#64-from-the-mock-ups-script)'s last column |
 | The look takes longer than planned | Phases 3 and 5 are sized L. Comparisons close every visual phase |
 | An old app meets a newer server | The server accepts the previous protocol version too (W6), and the app asks to be updated past that ([§11.5](#115-old-app-versions-and-the-server)) |
@@ -1297,7 +1299,7 @@ The plan assumes each default until the owner decides otherwise.
 | D10 | The winning card? | **Decided by the owner, 2026-10-30:** a stronger glow, and no star |
 | D11 | Connection notices cover the top plates on phones for five seconds | Keep them at the top, where the mock-up has them. The other place is above your hand, where the line about your move already is |
 | D12 | "Let the computer play" on the turn notification? | Yes, which needs the server's `delegate` (W5) |
-| D13 | The grace period for phones? | The server's 30 s (web plan D8). Phase 7 measures whether switching apps trips it too often |
+| D13 | The grace period for phones? | The server's 30 s (server plan D8). Phase 7 measures whether switching apps trips it too often |
 | D14 | Reading QR codes | Google's code scanner, which needs no camera permission. Without Play services, the camera app and the App Link |
 | D15 | Screenshot tests | Roborazzi on Robolectric's native graphics |
 | D16 | The application id | `io.github.conectionist.romanianwhist`. Once published, it cannot change |
