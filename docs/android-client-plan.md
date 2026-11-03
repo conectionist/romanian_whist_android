@@ -5,7 +5,7 @@
 > The plan is for this repository, `romanian_whist_android`. The app is a second client, after the
 > browser page, of the server and protocol that
 > [`romanian_whist_server`](https://github.com/conectionist/romanian_whist_server) plans in its
-> `docs/web-client-plan.md` and has not built yet either. [Phase 0](#3-phase-0-what-the-other-repositories-provide)
+> `docs/server-plan.md` and has not built yet either. [Phase 0](#3-phase-0-what-the-other-repositories-provide)
 > lists what this app needs from that repository, and which of this plan's phases wait for it.
 
 This plan is for whoever builds it: the owner, or an agent picking the work up cold. It says what
@@ -23,7 +23,7 @@ client's redesign plan does.
    for where things go and how the app adapts**: what each window size shows, what waits behind a
    button, and which Android pattern each screen uses. The owner shaped it over several reviews.
    Its `source/mockup.js` holds every number in [§5](#5-the-window-and-the-layouts).
-3. The server plan, `docs/web-client-plan.md` in `romanian_whist_server`:
+3. The server plan, `docs/server-plan.md` in `romanian_whist_server`:
    - §4.1 and §4.3: one server for both modes, and the `server/core` it is built on;
    - §5: drops, replacement and reconnection;
    - §6: the protocol;
@@ -36,9 +36,10 @@ client's redesign plan does.
    [`docs/page-plan.md`](https://github.com/conectionist/romanian_whist_web/blob/master/docs/page-plan.md)
    in `romanian_whist_web`: §5 and §10, the playback queue and languages.
 
-   The links to both plans point at `master`, where their work ends up. Until it gets there, read
-   the server plan on the server's parent branch, `ccr-c8ac042f-e6e18n`, and the page plan on the
-   web repository's parent branch once its phase 6 creates one.
+   The links to the server plan point at the server's parent branch, `ccr-c8ac042f-e6e18n`, which
+   holds the current plan. They move to `master` when that branch is merged there. The page plan's
+   link points at the web repository's `master`. Once that repository's phase 6 creates a parent
+   branch, the current page plan is there.
 4. The desktop client, for the look of everything the mock-up shares with it. Run it, or look at
    the pictures its `tests/ScreenshotTool.cpp` takes. Then read its
    `docs/ui-redesign/IMPLEMENTATION_PLAN.md`, whose phase outcomes say why each piece looks as it
@@ -131,7 +132,7 @@ system's pieces (phase 8), Romanian and accessibility (phase 9), and the release
 | Pause | Solo only. Back opens it |
 | Fixed deals (a seed) | Solo only, as on the web |
 | English and Romanian | Same, as Android's per-app language |
-| Online tables, mixed seats, replacement, the turn timer, resuming | The web client's, through the same server ([server plan §5, §7](https://github.com/conectionist/romanian_whist_server/blob/master/docs/web-client-plan.md)) |
+| Online tables, mixed seats, replacement, the turn timer, resuming | The web client's, through the same server ([server plan §5, §7](https://github.com/conectionist/romanian_whist_server/blob/ccr-c8ac042f-e6e18n/docs/server-plan.md)) |
 
 ### 2.2 New for Android
 
@@ -1337,7 +1338,7 @@ The plan assumes each default until the owner decides otherwise.
 
 **The server** (`romanian_whist_server`)
 
-- `docs/web-client-plan.md`:
+- `docs/server-plan.md`:
   - §4.1, §4.3 and §4.4: the server, `server/core` and its objects;
   - §5: drops and replacement;
   - §6: the protocol;
