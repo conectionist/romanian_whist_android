@@ -27,8 +27,10 @@ client's redesign plan does.
    - §4.1 and §4.3: one server for both modes, and the `server/core` it is built on;
    - §5: drops, replacement and reconnection;
    - §6: the protocol;
-   - §7: tables, seats and players;
-   - §8.4 and §8.9: the playback queue, and languages.
+   - §7: tables, seats and players.
+
+   And the page's plan, `docs/page-plan.md` in `romanian_whist_web`: §5 and §10, the playback
+   queue and languages.
 
    This app speaks that protocol: to the server for online tables, and to the same `server/core`,
    built for the phone, for solo games.
@@ -163,7 +165,7 @@ server repository. This plan's phases 1–5 need none of them.
 | # | What | Where it is planned | Blocks |
 |---|---|---|---|
 | W1 | The protocol: `protocol/PROTOCOL.md` and its fixtures | Web plan §6, its phases 2 and 3 | Phase 6. Phases 3–5 use hand-written fixtures in the protocol's shape until then |
-| W2 | `server/core` built without Drogon, behind its two seams (a transport and a way to wait), with a small C API | Web plan §4.1. Its phase 10 does the same for WebAssembly | Phase 6 |
+| W2 | `server/core` built without Drogon, behind its two seams (a transport and a way to wait), with a small C API | Web plan §4.1. The page plan's phase 10 does the same for WebAssembly | Phase 6 |
 | W3 | Game records and replay in `server/core` | Web plan phase 11, optional there and needed here ([§4.6](#46-a-solo-game-survives-the-app-being-killed)) | Phase 6 |
 | W4 | The server deployed, with online tables, drops and replacement | Web plan phases 4, 5 and 9 | Phase 7 |
 | W5 | The server's Android pieces: push, `delegate`, `appState`, `assetlinks.json` | New: not in the web plan yet ([§3.3](#33-w5-what-the-server-adds-for-android)) | Phase 8, and phase 7's App Links |
@@ -324,7 +326,7 @@ the desktop client. The About screen links to the source at the release's commit
 
 ### 4.5 The store and the playback queue
 
-This is the web plan's §8.4, unchanged in substance:
+This is the page plan's §5, unchanged in substance:
 
 - **Every message goes into one queue, handled in order.**
   - A `game` message animates its event, then renders its snapshot.
@@ -544,7 +546,7 @@ Every number here is the mock-up's. Line numbers are those of
   The mock-up drew these from the desktop's source, but some only approximately. Its racks are a
   CSS tilt where the desktop's are projective, and its card back is a sketch of the desktop's
   painted one.
-- **Where the two differ on a shared piece, port the desktop's.** As the web plan's §8.1 says,
+- **Where the two differ on a shared piece, port the desktop's.** As the page plan's §2 says,
   before porting any mock-up function, find the desktop code that draws the same piece
   ([§6.4](#64-from-the-mock-ups-script)'s last column) and compare sizes, positions, colours,
   fonts, shadows, motion and wording.
@@ -568,7 +570,7 @@ Every number here is the mock-up's. Line numbers are those of
   - **The winning card has a gold ring and a wide halo, and no star** (the owner's call,
     2026-10-30).
 - **Each piece is created once and updated from each snapshot**, keyed by seat and by card, so
-  animations survive the updates (web plan §8.5).
+  animations survive the updates (page plan §6).
 - **Seats are turned so that you sit at the bottom:** displayed seat = (seat − you + n) mod n. A
   watcher sees seat 0 at the bottom.
 
@@ -617,8 +619,8 @@ app draws. Desktop paths are in the desktop repository.
 
 ### 6.5 Assets
 
-- **One import tool**, `tools/import_assets.py`, using Pillow as `build_mockup.py` and the web
-  plan's §8.8 do. It reads the desktop repository's `resources/` at a given commit and writes:
+- **One import tool**, `tools/import_assets.py`, using Pillow as `build_mockup.py` and the page
+  plan's §9 do. It reads the desktop repository's `resources/` at a given commit and writes:
   - the cards as WebP, wide enough for the largest card on the densest screen (about 400 px; phase
     1 measures it);
   - the portraits and the table's textures as WebP;
@@ -633,11 +635,11 @@ app draws. Desktop paths are in the desktop repository.
 ### 6.6 Languages
 
 - **Android's string resources** (`values/` and `values-ro/`), imported from the desktop's
-  `i18n/romanian_whist_desktop_ro_RO.ts` (211 strings) by `tools/import_ts.py`, as the web plan's
-  §8.9 imports them for the page. The new strings (the pages, online play, notifications) are
+  `i18n/romanian_whist_desktop_ro_RO.ts` (211 strings) by `tools/import_ts.py`, as the page plan's
+  §10 imports them for the page. The new strings (the pages, online play, notifications) are
   added by hand in both languages.
 - **Plurals follow Qt's Romanian rule**, ported as a Kotlin function. Android's `<plurals>` follow
-  CLDR, which disagrees with Qt's rule on some numbers above 100 (web plan §8.9), and the reviewed
+  CLDR, which disagrees with Qt's rule on some numbers above 100 (page plan §10), and the reviewed
   translation was written against Qt's.
 - **Gender agreement:** port `src/table/PersonText.cpp`.
 - **The per-app language.** The main menu's language button calls
@@ -740,8 +742,8 @@ app draws. Desktop paths are in the desktop repository.
     or replaced (the mock-up's `seatLabel`);
   - every card is labelled as the desktop plan's §20 says: "Queen of spades, playable";
   - each bid is a button, "Bid 3", or "2, not allowed";
-  - moves are announced in a polite live region ("Ana plays the queen of hearts"), as the web
-    plan's §8.10 says;
+  - moves are announced in a polite live region ("Ana plays the queen of hearts"), as the page
+    plan's §11 says;
   - a card offers a Play custom action. TalkBack's double tap is a tap, so two of them play a card.
 - **Colour is never the only cue.**
   - Legal cards are lifted as well as lit.
@@ -1332,13 +1334,18 @@ The plan assumes each default until the owner decides otherwise.
   - §5: drops and replacement;
   - §6: the protocol;
   - §7: tables and players;
-  - §8.1: who decides the look;
-  - §8.4 and §8.5: the playback queue, and rendering;
-  - §8.8 and §8.9: assets and languages;
-  - §8.10: keyboard, screen readers and touch;
   - §9: security and fairness;
-  - phases 10 and 11: the core in another runtime, and records and replay.
+  - phase 11: records and replay.
 - Once built: `protocol/PROTOCOL.md`, `protocol/fixtures/` and `server/core/`.
+
+**The page** (`romanian_whist_web`)
+
+- `docs/page-plan.md`:
+  - §2: who decides the look;
+  - §5 and §6: the playback queue, and rendering;
+  - §9 and §10: assets and languages;
+  - §11: keyboard, screen readers and touch;
+  - phase 10: the core in another runtime.
 
 **The desktop client** (`romanian_whist_desktop`)
 
