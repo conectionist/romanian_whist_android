@@ -2,7 +2,7 @@
 """Rebuild docs/android-client-mockup/android_client_mockup.html from its sources.
 
 A mock-up of an Android client for Romanian Whist. Like the web client's mock-up
-(romanian_whist_web, docs/web-client-mockup/), the built page is one
+(romanian_whist_server, docs/web-client-mockup/), the built page is one
 self-contained file that opens in any browser, so it embeds its pictures as data
 URIs. The readable parts live here:
 

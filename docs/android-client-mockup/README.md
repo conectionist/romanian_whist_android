@@ -1,7 +1,7 @@
 # Android client mock-up
 
 A clickable mock-up of an Android client for Romanian Whist: the web client's game
-([`romanian_whist_web`](https://github.com/conectionist/romanian_whist_web), its
+([`romanian_whist_server`](https://github.com/conectionist/romanian_whist_server), its
 `docs/web-client-plan.md`), made for phones and tablets. Open `android_client_mockup.html` in a
 browser. It needs a connection only for its fonts.
 

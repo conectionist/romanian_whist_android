@@ -2,9 +2,9 @@
 
 > **Status: proposal, 2026-10-30. Nothing here is built yet.**
 >
-> The plan is for this repository, `romanian_whist_android`. The app is a second client of the
-> web client's server and protocol, which
-> [`romanian_whist_web`](https://github.com/conectionist/romanian_whist_web) plans in its
+> The plan is for this repository, `romanian_whist_android`. The app is a second client, after the
+> browser page, of the server and protocol that
+> [`romanian_whist_server`](https://github.com/conectionist/romanian_whist_server) plans in its
 > `docs/web-client-plan.md` and has not built yet either. [Phase 0](#3-phase-0-what-the-other-repositories-provide)
 > lists what this app needs from that repository, and which of this plan's phases wait for it.
 
@@ -23,7 +23,7 @@ client's redesign plan does.
    for where things go and how the app adapts**: what each window size shows, what waits behind a
    button, and which Android pattern each screen uses. The owner shaped it over several reviews.
    Its `source/mockup.js` holds every number in [§5](#5-the-window-and-the-layouts).
-3. The web client's plan, `docs/web-client-plan.md` in `romanian_whist_web`:
+3. The web client's plan, `docs/web-client-plan.md` in `romanian_whist_server`:
    - §4.1 and §4.3: one server for both modes, and the `server/core` it is built on;
    - §5: drops, replacement and reconnection;
    - §6: the protocol;
@@ -72,7 +72,7 @@ client's redesign plan does.
 snapshots, events and prompts) and nothing else, through one of two transports:
 
 - a WebSocket to the server, for online tables;
-- a JNI bridge to the web repository's `server/core`, built with the NDK and run on the phone, for
+- a JNI bridge to the server repository's `server/core`, built with the NDK and run on the phone, for
   solo games.
 
 The screens cannot tell the two apart. The app applies no rule of the game: what it may show, and
@@ -101,7 +101,7 @@ what the player may do, come from the core.
    ([§4.6](#46-a-solo-game-survives-the-app-being-killed)).
 
 **Order of work.** First the app's skeleton, the layouts and the table, played from fixtures while
-the web repository builds its server (phases 1–5). Then solo games on the phone, once `server/core`
+the server repository builds the server (phases 1–5). Then solo games on the phone, once `server/core`
 builds for Android (phase 6). Then online tables (phase 7), notifications and the rest of the
 system's pieces (phase 8), Romanian and accessibility (phase 9), and the release (phase 10).
 [Section 12](#12-phases) has the phases.
@@ -124,7 +124,7 @@ system's pieces (phase 8), Romanian and accessibility (phase 9), and the release
 | Pause | Solo only. Back opens it |
 | Fixed deals (a seed) | Solo only, as on the web |
 | English and Romanian | Same, as Android's per-app language |
-| Online tables, mixed seats, replacement, the turn timer, resuming | The web client's, through the same server ([web plan §5, §7](https://github.com/conectionist/romanian_whist_web/blob/master/docs/web-client-plan.md)) |
+| Online tables, mixed seats, replacement, the turn timer, resuming | The web client's, through the same server ([web plan §5, §7](https://github.com/conectionist/romanian_whist_server/blob/master/docs/web-client-plan.md)) |
 
 ### 2.2 New for Android
 
@@ -158,7 +158,7 @@ system's pieces (phase 8), Romanian and accessibility (phase 9), and the release
 ## 3. Phase 0: what the other repositories provide
 
 The app needs six things it does not build itself. Each one is a phase, or part of one, in the
-web repository. This plan's phases 1–5 need none of them.
+server repository. This plan's phases 1–5 need none of them.
 
 | # | What | Where it is planned | Blocks |
 |---|---|---|---|
@@ -189,8 +189,8 @@ emulator):
   void whist_local_destroy(whist_local* game);   // stops the game and joins its thread
   ```
 
-The core's tests stay in the web repository, as its §10.2 says. This repository tests the bridge.
-An NDK build in the web repository's CI keeps the core building for Android
+The core's tests stay in the server repository, as its §10.2 says. This repository tests the bridge.
+An NDK build in the server repository's CI keeps the core building for Android
 ([§13](#13-risks)).
 
 ### 3.2 W3: records and replay
@@ -246,7 +246,7 @@ some never do. So:
 - **`LocalLink`** is the JNI bridge to the core on the phone ([§4.4](#44-solo-on-the-phone)).
 - **Both carry the same JSON.** The protocol's types are Kotlin classes, decoded with
   kotlinx.serialization. They are written by hand from `PROTOCOL.md`, as the web page's
-  `protocol.ts` is, and checked against the web repository's fixtures
+  `protocol.ts` is, and checked against the server repository's fixtures
   ([§9.2](#92-the-protocol)).
 
 ### 4.2 Technology
@@ -293,7 +293,7 @@ romanian_whist_android/             GPL-3.0, like the desktop client
 │   ├── src/main/cpp/   the JNI bridge, and the CMake that builds the core and the engine
 │   ├── src/main/res/   strings (en, ro), fonts, the imported art
 │   └── src/test/       JVM tests: layout, protocol, store, queue, screenshots
-├── libs/romanian_whist_web/        submodule: server/core, protocol/, and the engine inside it
+├── libs/romanian_whist_server/     submodule: server/core, protocol/, and the engine inside it
 ├── tools/              asset import, translation import, screenshot pairing
 ├── docs/
 │   ├── android-client-plan.md      this file
@@ -783,7 +783,7 @@ They assert:
 
 ### 9.2 The protocol
 
-The tests decode every fixture in the web repository's `protocol/fixtures/`, read through the
+The tests decode every fixture in the server repository's `protocol/fixtures/`, read through the
 submodule, with the app's own decoder. A field renamed on either side fails here (web plan §6.9).
 
 ### 9.3 The store and the queue
@@ -801,7 +801,7 @@ take no real time, and land on the exact millisecond. They check that:
 
 ### 9.4 The core on the phone
 
-The core's game logic is tested in the web repository. Here, instrumented tests on an emulator
+The core's game logic is tested in the server repository. Here, instrumented tests on an emulator
 check the bridge:
 
 - a scripted solo game runs to the end;
@@ -920,7 +920,7 @@ repositories do. `gh pr edit` fails on the owner's repositories with a "Projects
   - **the JVM tests' results, in the pull request's checks.** The one job that writes them gets
     `checks: write`.
 - **Caches.** Gradle's caches through the official `gradle/actions/setup-gradle`, and the native
-  build's output keyed by the web submodule's commit.
+  build's output keyed by the server submodule's commit.
 - **The workflows are locked down.** Actions are pinned to commit SHAs, and the workflow token gets
   `contents: read` unless a job needs more.
 - **So is where libraries come from.** The build's projects may not add repositories of their own
@@ -1077,8 +1077,8 @@ Each phase is a branch and a pull request. Its outcome is written under it when 
 was built, what the owner decided, and where the build departed from this plan. Sizes are
 relative: S, M, L.
 
-Phases 1–5 need nothing from the web repository. They run on hand-written fixtures in the
-protocol's shape (web plan §6.5 and §6.6), replaced by the web repository's own fixtures as soon
+Phases 1–5 need nothing from the server repository. They run on hand-written fixtures in the
+protocol's shape (web plan §6.5 and §6.6), replaced by the server repository's own fixtures as soon
 as those exist. Phase 6 waits for W2 and W3, phase 7 for W1, W4 and W6, and phase 8 for W5
 ([§3](#3-phase-0-what-the-other-repositories-provide)).
 
@@ -1258,7 +1258,7 @@ as those exist. Phase 6 waits for W2 and W3, phase 7 for W1, W4 and W6, and phas
 | Risk | What keeps it small |
 |---|---|
 | The web server and protocol are not built yet | Phases 1–5 need nothing from them. Fixtures in the protocol's shape stand in, and [§3](#3-phase-0-what-the-other-repositories-provide) says what blocks what |
-| The core stops building for Android as the web repository changes | `server/core` is Drogon-free by design (web plan §4.3). An NDK build in the web repository's CI catches a regression where it is made |
+| The core stops building for Android as the server repository changes | `server/core` is Drogon-free by design (web plan §4.3). An NDK build in the server repository's CI catches a regression where it is made |
 | Android kills a solo game | Records and replay ([§4.6](#46-a-solo-game-survives-the-app-being-killed)), tested with `am kill` from phase 6 on |
 | Reckoners think slowly on old phones | Measured in phase 6. The strategy list can say which players think longest ([D21](#14-decisions-with-defaults)) |
 | An overlap at a size nobody tried | [§9.1](#91-the-layouts)'s tests over every window, table size and font scale, as the mock-up's checker did |
@@ -1284,7 +1284,7 @@ The plan assumes each default until the owner decides otherwise.
 | # | Question | Default |
 |---|---|---|
 | D1 | Native, or the web page in a Trusted Web Activity? | Native: Kotlin and Jetpack Compose. It is the only way to offline solo games, notifications from the server, and the system's pieces. A Trusted Web Activity would also need the web page to gain the mock-up's layouts |
-| D2 | Where do solo games run? | On the phone, in the web repository's `server/core` built with the NDK. The server is for online tables |
+| D2 | Where do solo games run? | On the phone, in the server repository's `server/core` built with the NDK. The server is for online tables |
 | D3 | The oldest Android? | 8.0 (`minSdk` 26). Older phones are few, and older versions lack pieces this plan uses, such as notification channels |
 | D4 | Turn notifications: push, or a foreground service? | Push (FCM), which needs the server's W5 |
 | D5 | Held upright? | **Decided by the owner, 2026-10-30:** the app asks to be turned |
@@ -1325,7 +1325,7 @@ The plan assumes each default until the owner decides otherwise.
 - `docs/android-client-mockup/`: the mock-up, its `README.md`, and `source/mockup.js`, whose
   numbers [§5](#5-the-window-and-the-layouts) uses.
 
-**The web client** (`romanian_whist_web`)
+**The server** (`romanian_whist_server`)
 
 - `docs/web-client-plan.md`:
   - §4.1, §4.3 and §4.4: the server, `server/core` and its objects;
