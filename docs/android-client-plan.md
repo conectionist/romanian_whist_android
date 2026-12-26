@@ -147,8 +147,7 @@ system's pieces (phase 8), Romanian and accessibility (phase 9), and the release
   join by scanning the host's QR code ([§7.5](#75-links-qr-codes-and-sharing)).
 - **The share sheet, launcher shortcuts, a buzz when your turn comes, and the screen kept on**
   during a game ([§7](#7-android-around-the-game)).
-- **Two taps to play a card**, so a stray touch never plays one. A flick upwards plays it at once,
-  and a setting allows one tap.
+- **One tap plays a card**, as one click does on the desktop. A flick upwards plays it too.
 - **A bid can be taken back for four seconds** before it goes to the table.
 
 ### 2.3 Not in the first version
@@ -439,7 +438,8 @@ Every number here is the mock-up's. Line numbers are those of
 `layoutScaled` (line 448) places everything in design dp. In order:
 
 - **Cards.** The hand's cards are `cw` = clamp(0.2 × h, 62, 92) wide and `ch` = `cw` × 726/500
-  tall. A legal card lifts by 0.12 × `ch`, a selected one by 0.28 × `ch`.
+  tall. A legal card lifts by 0.12 × `ch`, and by 0.28 × `ch` while a finger is on it or the
+  keyboard has selected it.
 - **Your plate.** 184 × 38, one line: portrait, name and taken/bid as "0/1". It is centred at the
   foot of your hand, 4 above the bottom inset, as on the desktop. It is opaque, and a tap on it
   goes through to the card under it.
@@ -587,9 +587,10 @@ Every number here is the mock-up's. Line numbers are those of
   sweep to the trick's winner, bid bubbles and arrivals. They run on Compose's `Animatable`s, driven
   by the playback queue.
 - **Playing a card.**
-  - Two taps play a card: the first lifts it, the second plays it.
+  - A tap plays a card, when the finger lifts.
+  - The card under the finger stands higher until then ([§5.3](#53-the-scaled-table)), and a finger
+    that slides off it plays nothing.
   - A flick upwards of more than 22 dp plays it at once.
-  - One tap is a setting.
   - Only a primary pointer counts.
   - Once a card is played, the hand takes nothing more until the next prompt, a press already
     under way included.
@@ -690,7 +691,6 @@ app draws. Desktop paths are in the desktop repository.
 
 - **DataStore** holds:
   - the animation speed;
-  - how a card is played (two taps or one);
   - vibrate when it's my turn, and keep the screen on;
   - notifications for online tables;
   - your name, gender and portrait;
@@ -751,7 +751,7 @@ app draws. Desktop paths are in the desktop repository.
   - each bid is a button, "Bid 3", or "2, not allowed";
   - moves are announced in a polite live region ("Ana plays the queen of hearts"), as the page
     plan's §11 says;
-  - a card offers a Play custom action. TalkBack's double tap is a tap, so two of them play a card.
+  - a card is a button, so TalkBack's double tap, which is a tap, plays the card it has just read.
 - **Colour is never the only cue.**
   - Legal cards are lifted as well as lit.
   - The forbidden bid is struck through.
@@ -1159,7 +1159,8 @@ soon as those exist. Phase 6 waits for W2 and W3, phase 7 for W1, W4 and W6, and
   - the store and the playback queue ([§4.5](#45-the-store-and-the-playback-queue)), on scripted
     fixture sequences, tested on virtual time ([§9.3](#93-the-store-and-the-queue));
   - motion ([§6.3](#63-motion-and-touch));
-  - the hand's gestures: two taps, the flick, the lock, primary pointers only, refused cards;
+  - the hand's gestures: the tap, a finger that slides off, the flick, the lock, primary pointers
+    only, refused cards;
   - bidding with Undo;
   - the turn timer's ring;
   - the animation speed, and reduced motion.
@@ -1312,7 +1313,7 @@ The plan assumes each default until the owner decides otherwise.
 | D16 | The application id | `io.github.conectionist.romanianwhist`. Once published, it cannot change |
 | D17 | Where is the app published? | Google Play only. F-Droid would need a build without FCM, so later, if wanted |
 | D18 | A bid's Undo with a turn timer | The four seconds, except when less than six seconds are left; then the bid goes at once |
-| D19 | Playing a card | Two taps, or a flick. One tap is a setting |
+| D19 | Playing a card | **Decided by the owner, 2026-12-26:** one tap, as on the desktop and in the web app. By default a flick upwards plays it too, and there is no setting for two taps |
 | D20 | Languages | English and Romanian, as Android's per-app language |
 | D21 | The reference phone | The slowest phone at hand with a 360 dp short side and Android 8 or later. Phase 6 measures the Reckoners on it |
 | D22 | Crash reports | **Decided by the owner, 2026-10-30:** Google Play's own reports only |

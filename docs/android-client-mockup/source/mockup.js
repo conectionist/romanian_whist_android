@@ -821,25 +821,18 @@ function handEls(L, t)
   });
 }
 
-// A first tap lifts a card and a second plays it; a flick upwards plays it at once. A click with
-// no pointer behind it, from a key or an accessibility service, counts as a tap. Once a card is
-// played the hand takes nothing more, a press already under way included; the lock returned does
-// the same for a card played for you.
-function wireHand(cards, { onSelect, onPlay, onRefuse })
+// A tap plays a card, and so does a flick upwards. The card under a finger stands higher until the
+// finger lifts, and a finger that slides off it plays nothing. A click with no pointer behind it,
+// from a key or an accessibility service, counts as a tap. Once a card is played the hand takes
+// nothing more, a press already under way included; the lock returned does the same for a card
+// played for you.
+function wireHand(cards, { onPlay, onRefuse })
 {
-  let selected = null;
   let locked = false;
   const play = el =>
   {
     locked = true;
     onPlay(el);
-  };
-  const select = el =>
-  {
-    for (const other of cards)
-      other.classList.toggle("selected", other === el);
-    selected = el;
-    onSelect?.(el.dataset.card);
   };
   for (const el of cards)
   {
@@ -859,39 +852,39 @@ function wireHand(cards, { onSelect, onPlay, onRefuse })
     if (!el.classList.contains("legal"))
       continue;
     let startY = null;
-    const tap = () =>
+    const release = () =>
     {
-      if (selected === el)
-        play(el);
-      else
-        select(el);
+      startY = null;
+      el.classList.remove("pressed");
     };
     el.addEventListener("pointerdown", e =>
     {
       if (locked || !e.isPrimary || e.button !== 0)
         return;
       startY = e.clientY;
+      el.classList.add("pressed");
       try { el.setPointerCapture(e.pointerId); } catch (error) { /* capture is a nicety */ }
     });
     el.addEventListener("pointermove", e =>
     {
       if (locked || startY === null || startY - e.clientY <= 22)
         return;
-      startY = null;
+      release();
       play(el);
     });
-    el.addEventListener("pointerup", () =>
+    el.addEventListener("pointerup", e =>
     {
-      if (locked || startY === null)
+      if (startY === null)
         return;
-      startY = null;
-      tap();
+      release();
+      if (!locked && document.elementFromPoint(e.clientX, e.clientY)?.closest(".hcard") === el)
+        play(el);
     });
-    el.addEventListener("pointercancel", () => { startY = null; });
+    el.addEventListener("pointercancel", release);
     el.addEventListener("click", e =>
     {
       if (!locked && e.detail === 0)
-        tap();
+        play(el);
     });
   }
   return () => { locked = true; };
@@ -907,7 +900,6 @@ function flyToTable(L, el, n, done)
   const k = p.w * s / L.hand.cw;
   const ox = L.hand.cw / 2, oy = 1.3 * L.hand.ch;
   el.classList.add("flying");
-  el.classList.remove("selected");
   el.style.zIndex = 55;
   el.style.transform = `translate(${tx - ox * (1 - k)}px, ${ty - oy * (1 - k)}px) rotate(0deg) scale(${k})`;
   later(reducedMotion() ? 0 : 470, done);
@@ -1420,8 +1412,6 @@ function settingsBody()
     slider("Card animations", ANIMATION_SPEEDS, 2, ["Off", "Slow"]),
     switchRow("Wait for me after each round", null, true),
     h("div", { class: "section-label" }, "On this phone"),
-    h("div", null, h("div", null, "Play a card with"), radios(["Two taps", "One tap"], 0, "Play a card with"),
-      h("div", { class: "hintline" }, "Swiping a card up plays it either way.")),
     switchRow("Vibrate when it's my turn", null, true),
     switchRow("Keep the screen on during a game", null, true),
     switchRow("Notify me when it's my turn", "Online tables, while the app is in the background", true),
@@ -1467,7 +1457,7 @@ function openGameMenu(ctx, t)
     body: h("div", { class: "list" },
       item("history", "Round history", null, () => openHistory(ctx, t.history)),
       item("last", "Last trick", null, () => openLastTrick(ctx)),
-      item("settings", "Settings", "Bot speed, animations, how to play a card", () => openSettings(ctx)),
+      item("settings", "Settings", "Bot speed, animations, vibration", () => openSettings(ctx)),
       item("rules", "Rules", null, () => openRules(ctx)),
       item("exit", online ? "Leave the table" : "Main menu",
            online ? "A computer player keeps your seat until you come back." : "Your game is kept. Resume it from the main menu.", () => go("menu"))),
@@ -1582,7 +1572,6 @@ function mountPlay(ctx, opts = {})
   {
     view = renderTable(ctx, base);
     lock = wireHand(view.cards, {
-      onSelect: card => say(["Tap the ", cardLabel(card), " again, or swipe it up, to play it."], "turn"),
       onRefuse: card => say(["You must follow ", suit("D"), ": the ", cardLabel(card), " stays in your hand."], "wait"),
       onPlay: el =>
       {
@@ -2349,8 +2338,8 @@ const SCREENS = [
     tryText: "Tap a bid, then Undo." },
   { id: "play", tab: "Your turn", mount: mountPlay,
     title: "Your turn",
-    text: "Cards you can't play are dimmed and the ones you can are raised, as on the desktop. A first tap lifts a card, so a stray touch never plays one; a second tap, or a flick upwards, plays it. Tapping a dimmed card says why it can't be played. The winning card on the table glows, and the player whose turn it is has a marker over their name. The phone gives a short buzz when your turn comes.",
-    tryText: "Tap a dimmed card, then tap a raised card twice, or swipe it up." },
+    text: "Cards you can't play are dimmed and the ones you can are raised, as on the desktop. A tap plays a card, and so does a flick upwards. Tapping a dimmed card says why it can't be played. The winning card on the table glows, and the player whose turn it is has a marker over their name. The phone gives a short buzz when your turn comes.",
+    tryText: "Tap a dimmed card, then tap a raised card, or swipe it up." },
   { id: "seating", tab: "2 to 6 players", mount: mountSeating, players: true,
     title: "Two to six players",
     text: "The seats follow the desktop client's directions for each table size, and every name, its rack of cards and its played card lie on one line from the centre. Below the desktop size the players sit on the table's rim, so the table can take the screen's whole height; their racks and played cards move in with them. The smallest screen, 640 × 360 dp, with six players, is the hardest case.",

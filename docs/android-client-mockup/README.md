@@ -113,8 +113,9 @@ on each device.
 - **Back opens the pause menu** during a game, so the Back gesture never throws a game away. There
   is no Quit: Back or Home leaves the app, and a game in progress waits on the main menu.
 - **App shortcuts.** Long-pressing the app's icon offers Resume, New Game and Join a table.
-- **Two taps to play a card**, so a stray touch never plays one: the first lifts it, the second
-  plays it. A flick upwards plays it at once. A setting allows one tap.
+- **One tap plays a card**, as one click does on the desktop, and so does a flick upwards. The card
+  under a finger stands higher until the finger lifts, and a finger that slides off it plays
+  nothing.
 - **Check boxes** where a form applies on its button, **switches** only where a setting applies
   at once, and **radio buttons** for rarely changed choices. A form's action sits in its app bar,
   always in reach above the scrolling form.
@@ -151,9 +152,9 @@ Each screen shows what is happening and answers every touch:
   turn it is has a marker over their name, and a forbidden bid is struck through.
 - Every seat has a label for TalkBack: name, taken/bid, and whether they are playing, away or
   replaced.
-- Every gesture has a tap: a card swiped up can also be tapped twice, and a sheet dragged down
-  can also be closed with Back or a tap outside. A card can also be lifted and played from a
-  keyboard or with an accessibility service's activate action.
+- Every gesture has a tap: a card swiped up can also be tapped, and a sheet dragged down can also
+  be closed with Back or a tap outside. A card can also be played from a keyboard or with an
+  accessibility service's activate action.
 - Reduced motion turns the flights, sweeps, shakes and slides into instant changes.
 - A larger system text size keeps the scaled layout, table text included, on screens that would
   otherwise get the desktop layout, so the panels stay behind their buttons until their text can
@@ -166,7 +167,7 @@ Scored with the review checklist of the Android UX skill used for this pass, bef
 
 | Dimension | Before | After | Reason |
 |---|---|---|---|
-| Task focus | 7 | 8 | Bidding and playing at thumb height, one or two taps; a slipped bid can be undone |
+| Task focus | 7 | 8 | Bidding and playing at thumb height, in one tap; a slipped bid can be undone |
 | Navigation | 7 | 8 | Back opens the pause menu; notifications and links open the table; launcher shortcuts for Resume, New Game and Join |
 | Layout and adaptivity | 7 | 8 | Table first at every size, bigger on bigger screens; panels on the table only where they fit readably; system bars and the camera cutout kept clear |
 | Visual hierarchy | 6 | 8 | One filled button per screen; information sheets close with a quiet button |
