@@ -1,5 +1,18 @@
 # Android client mock-up
 
+> **Out of date since 2026-12-27.** The app follows the web app's phone and compact tables, its sheets
+> and its pages, as [`../android-client-plan.md`](../android-client-plan.md) says in §6.1. This mock-up
+> is older than all of them. Only four pieces of it still count, because the web app does not have them:
+>
+> - the card on the main menu that resumes a game (its screen "The main menu");
+> - joining by QR code ("Joining a table", and sharing in "The lobby");
+> - the request for notifications ("The lobby");
+> - the turn notification ("Your turn, with the app in the background").
+>
+> The rest is kept as a record of how the design began. Among what no longer holds: the desktop layout
+> on tablets, the 640 × 360 minimum, the four seconds in which a bid can be taken back, the card that
+> shakes, and the scoreboard's sheet with its three tabs.
+
 A clickable mock-up of an Android client for Romanian Whist: the web client's game, made for
 phones and tablets. The web client is
 [`romanian_whist_web`](https://github.com/conectionist/romanian_whist_web),
