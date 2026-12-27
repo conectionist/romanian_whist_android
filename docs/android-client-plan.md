@@ -1,49 +1,58 @@
 # Romanian Whist on Android: implementation plan
 
-> **Status: proposal, 2026-10-30. Nothing here is built yet.**
+> **Status: proposal. First written on 2026-10-30, brought up to date on 2026-12-27. Nothing here is
+> built yet.**
 >
-> The plan is for this repository, `romanian_whist_android`. The app is a second client, after the
-> browser page, of the server and protocol that
-> [`romanian_whist_server`](https://github.com/conectionist/romanian_whist_server) plans in its
-> `docs/server-plan.md` and has not built yet either. [Phase 0](#3-phase-0-what-the-other-repositories-provide)
-> lists what this app needs from that repository, and which of this plan's phases wait for it.
+> The plan is for this repository, `romanian_whist_android`. The app is the second client, after the
+> web app, of the server and protocol in
+> [`romanian_whist_server`](https://github.com/conectionist/romanian_whist_server). That server is
+> live at `online.ewhist.ro`, and so is the web app.
+>
+> **What the update changed.** The web app now decides how the game looks on a small screen, where
+> this plan used to follow a mock-up of its own. The features the desktop client and the web app
+> gained since October are in, and what the server has built is no longer waited for. The owner's
+> answers of 2026-12-27 are in [section 14](#14-decisions-with-defaults), D33 to D37.
 
-This plan is for whoever builds it: the owner, or an agent picking the work up cold. It says what
-to build, which existing code each part comes from, in what order, and how to tell each phase is
-done. Decisions that are still the owner's are collected in
-[section 14](#14-decisions-with-defaults), each with the default this plan assumes until the owner
-decides otherwise. When a phase is finished, its outcome is written under it, as the desktop
-client's redesign plan does.
+This plan is for whoever builds it: the owner, or an agent picking the work up cold. It says what to
+build, which existing code each part comes from, in what order, and how to tell each phase is done.
+Decisions are collected in [section 14](#14-decisions-with-defaults). Those the owner has made say
+so; each of the others has the default this plan assumes until the owner decides otherwise. When a
+phase is finished, its outcome is written under it, as the other repositories' plans do.
 
 **Read first, in this order**
 
 1. This file, once, top to bottom.
-2. The mock-up. Open `docs/android-client-mockup/android_client_mockup.html` and try every screen
-   on every device, with both text sizes, then read its `README.md`. **The mock-up is the target
-   for where things go and how the app adapts**: what each window size shows, what waits behind a
-   button, and which Android pattern each screen uses. The owner shaped it over several reviews.
-   Its `source/mockup.js` holds every number in [§5](#5-the-window-and-the-layouts).
-3. The server plan, `docs/server-plan.md` in `romanian_whist_server`:
-   - §4.1 and §4.3: one server for both modes, and the `server/core` it is built on;
-   - §5: drops, replacement and reconnection;
-   - §6: the protocol;
-   - §7: tables, seats and players.
+2. **The web app on a phone.** Open [online.ewhist.ro](https://online.ewhist.ro) on a phone held
+   sideways, in full screen, and on a tablet if there is one. Play a solo game and the tutorial, and
+   open every sheet. **This is the target for how the app looks**: what is on the table, what waits
+   behind a tab or a button, what each sheet holds, and the words.
+   [§2.4](#24-where-android-does-it-its-own-way) lists where the app does something else on purpose.
+3. The web app's design for small screens, issue
+   [#49](https://github.com/conectionist/romanian_whist_web/issues/49) of `romanian_whist_web`. It
+   says why each piece is as it is. The app has its steps 3 (compact) and 4 (phone), and not its
+   steps 1 and 2. Its pictures show an older phone's table. Where the issue and the web app's code
+   differ, the code is right.
+4. The web app's plan,
+   [`docs/page-plan.md`](https://github.com/conectionist/romanian_whist_web/blob/master/docs/page-plan.md):
+   [§5](https://github.com/conectionist/romanian_whist_web/blob/master/docs/page-plan.md#5-the-playback-queue)
+   (the playback queue),
+   [§10](https://github.com/conectionist/romanian_whist_web/blob/master/docs/page-plan.md#10-languages)
+   (languages),
+   [§11](https://github.com/conectionist/romanian_whist_web/blob/master/docs/page-plan.md#11-keyboard-screen-readers-touch-and-small-screens)
+   (touch and small screens) and [the
+   tutorial](https://github.com/conectionist/romanian_whist_web/blob/master/docs/page-plan.md#the-tutorial--m).
+5. The protocol,
+   [`protocol/PROTOCOL.md`](https://github.com/conectionist/romanian_whist_server/blob/master/protocol/PROTOCOL.md)
+   in `romanian_whist_server`, whole. The app speaks it to the server for online tables, and to the
+   same core, built for the phone, for solo games. Then [the server
+   plan](https://github.com/conectionist/romanian_whist_server/blob/master/docs/server-plan.md)'s
+   §4.1 and §4.3 (one server for both modes, and the `server/core` it is built on) and §5 (drops and
+   replacement).
+6. The desktop client, for the look of the pieces all three clients share: the cards, the wood, the
+   colours. [§6.1](#61-who-decides-what) says what it decides.
 
-   This app speaks that protocol: to the server for online tables, and to the same `server/core`,
-   built for the phone, for solo games.
-
-   Then the page plan,
-   [`docs/page-plan.md`](https://github.com/conectionist/romanian_whist_web/blob/master/docs/page-plan.md)
-   in `romanian_whist_web`: §5 and §10, the playback queue and languages.
-
-   The links to the server plan point at the server's parent branch, `ccr-c8ac042f-e6e18n`, which
-   holds the current plan. They move to `master` when that branch is merged there. The page plan's
-   link points at the web repository's `master`. Once that repository's phase 6 creates a parent
-   branch, the current page plan is there.
-4. The desktop client, for the look of everything the mock-up shares with it. Run it, or look at
-   the pictures its `tests/ScreenshotTool.cpp` takes. Then read its
-   `docs/ui-redesign/IMPLEMENTATION_PLAN.md`, whose phase outcomes say why each piece looks as it
-   does.
+`docs/android-client-mockup/` holds the mock-up this plan first followed. It is out of date, and
+only four pieces of it still count ([§6.1](#61-who-decides-what)).
 
 ---
 
@@ -51,7 +60,7 @@ client's redesign plan does.
 
 1. [Summary](#1-summary)
 2. [What is being built](#2-what-is-being-built)
-3. [Phase 0: what the other repositories provide](#3-phase-0-what-the-other-repositories-provide)
+3. [What the other repositories provide](#3-what-the-other-repositories-provide)
 4. [The app](#4-the-app)
 5. [The window and the layouts](#5-the-window-and-the-layouts)
 6. [Drawing the table](#6-drawing-the-table)
@@ -69,123 +78,174 @@ client's redesign plan does.
 
 ## 1. Summary
 
-**What.** Romanian Whist on Android phones and tablets, held sideways, in two modes:
+**What.** Romanian Whist on Android phones and tablets, held sideways, in two modes and a lesson:
 
 - **Solo:** you against computer players, on the phone, with no connection needed. Everything the
   desktop client's New Game offers.
-- **Online:** the server's tables. Create a table and share its link or QR code, or join one. The
-  tables are the same ones the browser plays at, so a phone and a browser can share a table.
+- **Online:** the server's tables. Create a table and share its link or QR code, or join one. They
+  are the tables the web app plays at, so a phone and a browser can share one.
+- **The tutorial:** the lesson the desktop client and the web app have, 45 steps through one round
+  at the real table, with no connection needed.
 
 **How.** A native app, in Kotlin with Jetpack Compose. It speaks the server's protocol (JSON
-snapshots, events and prompts) and nothing else, through one of two transports:
+snapshots, events and prompts) and nothing else. The messages come from one of three sources:
 
 - a WebSocket to the server, for online tables;
-- a JNI bridge to the server repository's `server/core`, built with the NDK and run on the phone, for
-  solo games.
+- a JNI bridge to the server repository's `server/core`, built with the NDK and run on the phone,
+  for solo games;
+- the tutorial's script.
 
-The screens cannot tell the two apart. The app applies no rule of the game: what it may show, and
-what the player may do, come from the core.
+The screens cannot tell the three apart. The app applies no rule of the game: what it may show, and
+what the player may do, come from the messages.
 
 **Seven rules.** Each later section works out one of these.
 
-1. **One protocol, two transports.** The screens read the protocol's messages and nothing else
-   ([§4.1](#41-one-protocol-two-transports)).
+1. **One protocol, three sources.** The screens read the protocol's messages and nothing else
+   ([§4.1](#41-one-protocol-three-sources)).
 2. **Events animate; snapshots are the truth.** Each message carries the whole state after its
-   event. The app animates the event, then shows the state, as the server plan's rule 5 says
+   event. The app animates the event, then shows the state
    ([§4.5](#45-the-store-and-the-playback-queue)).
-3. **One design, drawn at 640 × 360 dp and scaled up.** A bigger window gets bigger cards and text,
-   not more of the page. The scoreboard and the trick's details wait behind a button until the
-   window reaches 1100 × 740 dp; from there the app uses the desktop client's layout
-   ([§5](#5-the-window-and-the-layouts)).
+3. **Two tables, both the web app's.** A phone gets the phone's table: one design, drawn at 640 ×
+   360 and scaled whole. A tablet gets the compact table, laid out piece by piece for its window.
+   There is no third ([§5](#5-the-window-and-the-layouts)).
 4. **The table first.** What a player needs all the time (the table, the cards played to it, their
    hand, the other players with their taken/bid, the trump, what to do now) stays on screen. The
-   rest is one tap away, or beside the table where there is room.
-5. **The mock-up decides where things go; the desktop client decides what the shared pieces look
-   like** ([§6.1](#61-who-decides-what)).
-6. **Android decides how the app behaves around the game:** Back, links, sheets, notifications,
-   text size, rotation ([§7](#7-android-around-the-game)).
-7. **A solo game survives the app being killed.** Android ends background apps without warning, so
-   a solo game is recorded move by move and replayed on return
+   trick panel and the scores are open where they cover nothing, and behind a tab where they would.
+5. **The web app decides how it looks; Android decides how it behaves as an app**
+   ([§6.1](#61-who-decides-what), [§2.4](#24-where-android-does-it-its-own-way)).
+6. **The web app's layout code is ported, not imitated.** Its geometry is plain functions with no
+   browser in them, and the port is checked against the numbers those functions give
+   ([§9.1](#91-the-layouts)).
+7. **A solo game survives the app being killed.** Android ends background apps without warning, so a
+   solo game is recorded move by move and replayed on return
    ([§4.6](#46-a-solo-game-survives-the-app-being-killed)).
 
-**Order of work.** First the app's skeleton, the layouts and the table, played from fixtures while
-the server repository builds the server (phases 1–5). Then solo games on the phone, once `server/core`
-builds for Android (phase 6). Then online tables (phase 7), notifications and the rest of the
-system's pieces (phase 8), Romanian and accessibility (phase 9), and the release (phase 10).
-[Section 12](#12-phases) has the phases.
+**Order of work.** First the skeleton, the two layouts and the drawn table (phases 1 to 3). Then
+play, up to a whole solo game against the live server (phase 4), then the menus and sheets (phase 5)
+and online tables (phase 6). Solo games move onto the phone once the server repository has made its
+core ready for that (phase 7). The tutorial (phase 8), notifications (phase 9), accessibility (phase 10)
+and the release (phase 11) follow. [Section 12](#12-phases) has the phases.
 
 ---
 
 ## 2. What is being built
 
-### 2.1 From the desktop and web clients
+### 2.1 From the desktop client and the web app
 
-| Desktop and web clients | Android |
+| The desktop client and the web app | Android |
 |---|---|
-| 2–6 seats, the nine computer players | Same, solo and online |
-| Play, or watch computer players | Solo: both. Online: everyone plays, as on the web |
+| 2 to 6 seats, the nine computer players | Same, solo and online |
+| Play, or watch computer players | Solo: both. Online: everyone plays, as in the web app |
 | 1-8-1 and 8-1-8; Forehead and Hidden rounds | Same |
-| Rules enforced: illegal cards dimmed, the forbidden bid unavailable | Same, from the prompt |
-| Scoreboard with the RUN column, round sheet, round history, last trick, final results | Same. Below the desktop size they wait behind the round chip, or sit beside the table on wide phones ([§5.3](#53-the-scaled-table)) |
-| Bot speed, "Wait for me after each round" | Same: solo as on the desktop; online it is the server's round hold, as in the web client |
-| Animation speed (Off to Slow) | Same. Android's "Remove animations" counts as Off |
-| Pause | Solo only. Back opens it |
-| Fixed deals (a seed) | Solo only, as on the web |
+| Rules enforced: illegal cards dimmed, the forbidden bid struck through | Same, from the prompt |
+| The trump in its tray on the felt, the others' cards in racks, the played cards turned to their players, the lead mark | Same |
+| The trick panel and the scores, each behind a tab where there is no room | Same, as the web app has them on small screens ([§5.3](#53-the-phones-table), [§5.4](#54-the-compact-table)) |
+| The notice that opens a Forehead round and holds the bids until OK | Same ([§4.5](#45-the-store-and-the-playback-queue)) |
+| New Game that opens small, with More options and, inside it, Technical options | Same, and what was last set is kept |
+| Round results with one Result column; the round history as bid, taken, score; the last trick; final results | Same |
+| The score race, from the final results | Same |
+| Rules: at a glance, and the full rules | Same |
+| The tutorial | Same, on both tables ([§4.9](#49-the-tutorial)) |
+| Bot speed, "Wait for me after each round" | Same. Online, the wait is the server's round hold |
+| Card animations, Off to Slow | Same. Android's "Remove animations" counts as Off |
+| Pause | Solo only |
+| Fixed deals (a seed) | Solo only, as in the web app |
 | English and Romanian | Same, as Android's per-app language |
-| Online tables, mixed seats, replacement, the turn timer, resuming | The web client's, through the same server ([server plan §5, §7](https://github.com/conectionist/romanian_whist_server/blob/ccr-c8ac042f-e6e18n/docs/server-plan.md)) |
+| Online tables: mixed seats, replacement, the turn timer, coming back | The web app's, through the same server |
+| "Are you still there?", the notice that the server is about to restart, and what a full server answers | Same, at an online table |
 
 ### 2.2 New for Android
 
-- **Held sideways, at any window from 640 × 360 dp up.** The layout follows the window, so
-  foldables, tablets and split screen need no special cases ([§5](#5-the-window-and-the-layouts)).
 - **Solo with no connection** ([§4.4](#44-solo-on-the-phone)). A solo game waits on the main menu
   when the app is closed, and survives Android killing it
   ([§4.6](#46-a-solo-game-survives-the-app-being-killed)).
-- **Turn notifications** for an online table while the app is in the background, with the time
-  left, Open, and Let the computer play ([§7.6](#76-turn-notifications)).
+- **Turn notifications** for an online table while the app is in the background, with the time left,
+  Open, and Let the computer play ([§7.6](#76-turn-notifications)).
 - **App Links and QR codes.** A table's link opens the app at the table; people in the same room
   join by scanning the host's QR code ([§7.5](#75-links-qr-codes-and-sharing)).
-- **The share sheet, launcher shortcuts, a buzz when your turn comes, and the screen kept on**
-  during a game ([§7](#7-android-around-the-game)).
-- **One tap plays a card**, as one click does on the desktop. A flick upwards plays it too.
-- **A bid can be taken back for four seconds** before it goes to the table.
+- **The share sheet, launcher shortcuts, and the screen kept on** during a game
+  ([§7](#7-android-around-the-game)).
+- **A flick upwards plays a card**, beside the tap ([§6.3](#63-motion-and-touch)).
+- **A short buzz when your turn comes** ([§7.7](#77-shortcuts-haptics-the-screen)).
 
 ### 2.3 Not in the first version
 
-- **A layout for playing with the phone held upright.** Held upright, the app shows a page asking
-  to be turned, which phase 1 builds (the owner's call, 2026-10-30).
-- **Accounts, a public list of tables, spectators at others' tables, chat and rankings**, as on the
-  web.
-- **Wear OS, Android TV and an iPhone app.** ChromeOS runs the phone and tablet layouts in a
-  window, which the layouts already handle.
+- **The game timer**, which the desktop client has in its menu bar since 2.8.0. Neither small table
+  has a menu bar, so it would need a place first ([D34](#14-decisions-with-defaults)).
+- **Telling a player that they have become the host.** The web app does not do it yet, and how is
+  still open there ([#68](https://github.com/conectionist/romanian_whist_web/issues/68)). The app
+  follows.
+- **The desktop client's table and its menu bar**, at any size ([D33](#14-decisions-with-defaults)).
+- **A layout for playing with the phone held upright** ([D5](#14-decisions-with-defaults)).
+- **Accounts, a public list of tables, spectators at others' tables, chat and rankings**, as in the
+  web app.
+- **Wear OS, Android TV and an iPhone app.** ChromeOS runs the app in a window, which the layouts
+  handle.
 - **Distribution outside Google Play** ([D17](#14-decisions-with-defaults)).
+
+### 2.4 Where Android does it its own way
+
+The web app's design is the starting point, but some of it exists only because a browser forces it,
+and some of it Android has a better-known way for. In these places the app follows Android, on
+purpose:
+
+| In the web app, on a phone | In the Android app | Why |
+|---|---|---|
+| "Full screen" and "Bigger table" buttons | None. The table is immersive from the start ([§7.2](#72-edge-to-edge-immersive-the-cutout)) | They exist only to get rid of the browser's bars |
+| A hint to turn the phone | The app asks Android for landscape. The hint is left only for windows Android makes upright ([§7.1](#71-orientation-and-size)) | An app can ask, a browser mostly cannot |
+| A language dialog at first launch, and a flag on the main menu | The phone's own language, changed in the app's Settings or in Android's ([§6.6](#66-languages)) | It is what every Android app does |
+| Settings as a bottom sheet with three rows | A Settings screen, which also holds the language, vibration, the screen, notifications and About ([§7.4](#74-settings-and-identity)) | There is more to set, and players look for it there |
+| The menu button opens the menu list | It does, and Back opens the same list. Back also closes sheets ([§7.3](#73-back)) | Back must do something sensible everywhere, and never lose a game |
+| A button that copies the table's link | The share sheet, a QR code, and App Links ([§7.5](#75-links-qr-codes-and-sharing)) | It is how links travel between phones |
+| Drop-down lists, tick boxes and hover tips drawn by the web app | Material 3's menus, switches and sliders, themed; a long press names an icon button | They bring touch, focus and TalkBack with them |
+| Touch targets of 44 px | At least 48 dp ([§5.2](#52-drawing-and-scaling)) | It is Android's minimum |
+| Notices at the top of the window, everywhere | The same at the table. In the menus and the lobby, a snackbar at the bottom | At the table a snackbar would cover your hand |
+| "This page is out of date. Reload it." | "Update needed", with Google Play's in-app update ([§11.5](#115-old-app-versions-and-the-server)) | An app cannot reload itself |
+| "Forget this browser", and links to the source at the foot of the main menu | Android's own "Clear storage"; About, the source and the licences are in Settings | They are where Android users expect them |
+| The last New Game kept once for each language | Kept once | The app is in one language at a time |
+
+**Kept as the web app has them**, though Android has habits of its own here: one tap plays a card,
+with no question asked; the hand rests for a moment after a press; the arrow tabs that open and
+close the panels; the round chip that opens the scores; and which sheet comes from the side, from
+the bottom or as a whole page. The owner has tuned these on a phone, and they suit the game better
+than a stock pattern would.
+
+When something comes up that this table does not cover, ask which it is: something the browser
+forced (leave it out), something Android has one well-known way for (do that), or the game's own
+design (follow the web app). If it is still unclear, ask the owner.
 
 ---
 
-## 3. Phase 0: what the other repositories provide
+## 3. What the other repositories provide
 
-The app needs six things it does not build itself. Each one is a phase, or part of one, in the
-server repository. This plan's phases 1–5 need none of them.
+The app needs six things it does not build itself. When this plan was first written none of them
+existed. As of 2026-12-27:
 
-| # | What | Where it is planned | Blocks |
-|---|---|---|---|
-| W1 | The protocol: `protocol/PROTOCOL.md` and its fixtures | Server plan §6, its phases 2 and 3 | Phase 6. Phases 3–5 use hand-written fixtures in the protocol's shape until then |
-| W2 | `server/core` built without Drogon, behind its two seams (a transport and a way to wait), with a small C API | Server plan §4.1. The page plan's phase 10 does the same for WebAssembly | Phase 6 |
-| W3 | Game records and replay in `server/core` | Server plan phase 11, optional there and needed here ([§4.6](#46-a-solo-game-survives-the-app-being-killed)) | Phase 6 |
-| W4 | The server deployed, with online tables, drops and replacement | Server plan phases 4, 5 and 9 | Phase 7 |
-| W5 | The server's Android pieces: push, `delegate`, `appState`, `assetlinks.json` | New: not in the server plan yet ([§3.3](#33-w5-what-the-server-adds-for-android)) | Phase 8, and phase 7's App Links |
-| W6 | The server accepts the app's previous protocol version as well as its current one | New: the server plan's §6.8 assumes every client is as new as the server ([§3.4](#34-w6-old-app-versions)) | Phase 7, and every release after the first |
+| # | What | State | What is left | Needed by |
+|---|---|---|---|---|
+| W1 | The protocol: `PROTOCOL.md`, its fixtures and catalogues | **Done.** Version 2, with 33 sample messages in `protocol/fixtures/` and 9 table states in `protocol/look/` | Nothing | Phase 1 |
+| W2 | `server/core` on the phone | **Partly.** It has no Drogon in it, and the two seams a phone needs | A C API and an NDK build ([§3.1](#31-w2-the-core-on-the-phone)) | Phase 7 |
+| W3 | Game records and replay in `server/core` | **Not started.** The server plan has it as its optional phase 11 | All of it ([§3.2](#32-w3-records-and-replay)) | Phase 7 |
+| W4 | The server deployed, with online tables, drops and replacement | **Done.** 1.1.1 is live at `online.ewhist.ro` | Nothing | Phase 4 |
+| W5 | The server's Android pieces: push, `delegate`, `appState` and `assetlinks.json` | **Not started**, and not in the server plan | All of it ([§3.3](#33-w5-what-the-server-adds-for-android)) | Phase 9; `assetlinks.json` in phase 11 |
+| W6 | The server accepts the previous protocol version as well as its current one | **Not started.** Any other version is refused | The rule and its tests ([§3.4](#34-w6-old-app-versions)) | Phase 11, the first public release, and every protocol change after it |
+
+W2, W3, W5 and W6 are work in the server repository, each on a branch and pull request of its own
+there. Phases 1 to 6, and 8, wait for none of them.
 
 ### 3.1 W2: the core on the phone
 
-The server plan writes `server/core` against two seams so that it can run in a Web Worker. On
-Android the same core is compiled with the NDK, for `arm64-v8a`, `armeabi-v7a` and `x86_64` (the
-emulator):
+The server keeps its game logic in `server/core`, a library (`whist_session`) that never links
+Drogon, the web server around it. It meets the outside at two places, which are what a phone has to
+supply:
 
-- **The transport** is an `Outbox` that hands each message to a callback, and an entry point that
-  takes a client's message.
-- **The wait** is an ordinary condition variable on the game's own thread. A phone has threads, so
-  none of the JSPI or Asyncify work the browser needs applies here.
+- **A connection** (`Connection.h`): `post`, `close` and `abort`. On the phone, `post` hands the
+  message to a callback.
+- **A way to wait** (`Wait.h`): `waitUntil`, on a condition variable. The server's own works on a
+  phone as it is, because a phone has threads.
+
+What the server repository still has to add:
+
 - **A C API**, so that the JNI bridge is the only C++ this repository writes. For example:
 
   ```c
@@ -196,46 +256,82 @@ emulator):
   void whist_local_destroy(whist_local* game);   // stops the game and joins its thread
   ```
 
-The core's tests stay in the server repository, as its §10.2 says. This repository tests the bridge.
-An NDK build in the server repository's CI keeps the core building for Android
-([§13](#13-risks)).
+- **An NDK build**, for `arm64-v8a`, `armeabi-v7a` and `x86_64` (the emulator), in that repository's
+  CI, so that the core keeps building for Android ([§13](#13-risks)). It has to settle:
+  - **jsoncpp**, which the core finds with `find_package`. The server has it from its system's
+    packages. The NDK has no packages, so it is built from source. `utf8proc` is a submodule
+    already;
+  - **`std::jthread`**, which `GameRun` runs the game on. LLVM's C++ library had it behind a flag
+    for a long time. Check it with the NDK chosen in phase 1. If it is not there, the fix belongs in
+    the core;
+  - **16 KB memory pages**, which Google Play requires of native code. NDK r28 and later align for
+    them by themselves.
+- **The options a phone starts the core with.** The server's limits guard it against strangers, and
+  on a phone there are none: no cap on games, no "Are you still there?" (`stillHereAfter` is 0 by
+  default, which is never), and no closing of an idle game, which happens only when `Service::reap`
+  is called.
+
+The core's tests stay in the server repository. This repository tests the bridge
+([§9.4](#94-the-core-on-the-phone)).
 
 ### 3.2 W3: records and replay
 
-The server plan's phase 11 logs each game's seed and every decision, and rebuilds a game by
-replaying them with the observers silenced. Computer players rebuild their memory by watching the
-replay. Here that is how a solo game outlives the app
+The server plan's [phase
+11](https://github.com/conectionist/romanian_whist_server/blob/master/docs/server-plan.md#phase-11-optional-game-records-and-recovery--m)
+logs each game's seed and every decision, and rebuilds a game by replaying them with the observers
+silenced. Computer players rebuild their memory by watching the replay. It is optional there and
+needed here: it is how a solo game outlives the app
 ([§4.6](#46-a-solo-game-survives-the-app-being-killed)). The core hands the record to the app as it
 grows, and takes it back to resume. For example, a `record` message after each decision, and
 `resumeSolo {record}` from the app.
+
+A record is replayed by the app version that is installed, which may be newer than the one that
+wrote it. A computer player that has changed since would decide differently, so the replay must feed
+the recorded decisions back and never ask the players again. A record also carries the engine's
+version, and the core says so when it cannot replay one.
 
 ### 3.3 W5: what the server adds for Android
 
 - **`appState {foreground}`**, from the app when it goes to the background and comes back.
 - **`registerPush {token}`**, from the app, with its Firebase Cloud Messaging (FCM) token. The
   server keeps it with the member, for as long as the member is at the table.
-- **A push when a prompt goes to a member who is in the background or away.** It is an FCM data
-  message carrying the table's code, the trick and the deadline. It carries no sentences, as the
-  rest of the protocol does not: the app writes the text in its own language.
-- **`delegate {prompt}`**: the seat's computer player makes this one move. The server plan's
-  stand-in can already do it. It is offered over HTTPS too, as `POST /t/<code>/delegate` with the
-  member's token, because the notification's button has no WebSocket open
-  ([§7.6](#76-turn-notifications)).
+- **A push when the server waits on a member who is in the background or away:** for a prompt, and
+  for "Are you still there?". It is an FCM data message with the table's code, the trick and the
+  deadline. It carries no sentences, as the rest of the protocol does not: the app writes the text
+  in its own language.
+- **How long a phone in the background keeps its seat.** Today a connection that says nothing for 30
+  s is closed, and 30 s later a computer player has the seat. Android stops an app soon after it
+  leaves the screen, so a player who is away for more than about a minute loses their seat until
+  they come back. A push gives them a way to answer, so the server should give them the time for it:
+  for a member who is in the background and has a push token, their turn timer decides, and not the
+  grace period ([D13](#14-decisions-with-defaults)).
+- **`delegate {prompt}`**: the seat's computer player makes this one move. The server's stand-in can
+  already do it. It is offered over HTTPS too, as `POST /t/<code>/delegate` with the member's token,
+  because the notification's button has no WebSocket open ([§7.6](#76-turn-notifications)).
 - **`/.well-known/assetlinks.json`**, naming the app and its signing certificate, so that
-  `https://<host>/t/<code>` opens the app ([§7.5](#75-links-qr-codes-and-sharing)).
-- **A Firebase project and its service-account key** on the server. The key is a secret, kept out
-  of every repository.
+  `https://online.ewhist.ro/t/<code>` opens the app ([§7.5](#75-links-qr-codes-and-sharing)). The
+  web app's image serves that address, from `deploy/Caddyfile` in `romanian_whist_web`, so this file
+  belongs in the web repository. The same file sends only `/ws`, `/version` and `/health` on to the
+  server: `delegate`'s address has to be added to it.
+- **A Firebase project and its service-account key** on the server. The key is a secret, kept out of
+  every repository.
+
+New message types and fields need a new protocol version only if a client that does not know them
+would break. `appState`, `registerPush` and `delegate` come from the client, so the web app is
+untouched by them. The server refuses a message it does not know, so it has to know these before an
+app that sends them is released.
 
 ### 3.4 W6: old app versions
 
-The web page is deployed with the server it was built against (server plan §12), so it can be out of
-date only when it was left open across a deploy. Then the server plan's §6.8 has it reload itself.
-An app cannot do that. People update apps days or months late, and some never do. So:
+The web app is deployed with the server it was built against, so it can be out of date only when it
+was left open across a deploy, and then it reloads itself. An app cannot do that. People update apps
+days or months late, and some never do. So:
 
 - **The server accepts two protocol versions:** its current one and the one before. A change to the
   protocol is made so that the previous version still works, or it waits for a second change.
-- **Anything older gets `error {code: "version"}`**, which the app shows as an "Update needed" page
-  with Google Play's in-app update ([§11.5](#115-old-app-versions-and-the-server)).
+- **Anything older gets `error {code: "version"}`**, which the server sends today. The app shows it
+  as an "Update needed" page with Google Play's in-app update
+  ([§11.5](#115-old-app-versions-and-the-server)).
 - **A server deploy that drops a protocol version waits** until the app release that speaks the
   newer one is published on Google Play.
 - **Solo games never depend on this.** The core ships inside the app, so its protocol always
@@ -245,42 +341,50 @@ An app cannot do that. People update apps days or months late, and some never do
 
 ## 4. The app
 
-### 4.1 One protocol, two transports
+### 4.1 One protocol, three sources
 
-- **`GameLink`** is the only way the app reaches a game: `send(message)` and a flow of the
-  server's messages, in order.
-- **`RemoteLink`** is a WebSocket to `wss://<host>/ws` (OkHttp). It sends `hello` with the token
-  and the app's language, reconnects with back-off, and pings.
-- **`LocalLink`** is the JNI bridge to the core on the phone ([§4.4](#44-solo-on-the-phone)).
-- **Both carry the same JSON.** The protocol's types are Kotlin classes, decoded with
-  kotlinx.serialization. They are written by hand from `PROTOCOL.md`, as the web page's
-  `protocol.ts` is, and checked against the server repository's fixtures
-  ([§9.2](#92-the-protocol)).
+- **`GameLink`** is the only way the app reaches a game: `send(message)` and a flow of the server's
+  messages, in order. It has three implementations:
+  - **`RemoteLink`**, a WebSocket to `wss://online.ewhist.ro/ws` (OkHttp). It sends `hello` with the
+    token and the app's language, answers pings, and reconnects with the web app's waits: 1, 2, 4,
+    8, then 15 seconds (`src/net/connection.ts`);
+  - **`LocalLink`**, the JNI bridge to the core on the phone ([§4.4](#44-solo-on-the-phone));
+  - **`LessonLink`**, the tutorial's script ([§4.9](#49-the-tutorial)).
+- **All three carry the same messages.** The protocol's types are Kotlin classes, decoded with
+  kotlinx.serialization. They are written by hand from `PROTOCOL.md`, as the web app's
+  `src/net/protocol.ts` is, and checked against the server repository's fixtures
+  ([§9.2](#92-the-protocol)). `LessonLink` makes its messages as those classes, with no JSON.
+- **Until phase 7, New Game plays solo on the server**, with `createSolo` over `RemoteLink`, in
+  development builds only. The messages are the ones `LocalLink` will carry, so nothing above
+  `GameLink` changes when it arrives ([D36](#14-decisions-with-defaults)). The server's limits apply
+  until then: one game at Instant speed from one network, and a game left for ten minutes is closed.
 
 ### 4.2 Technology
 
 - **Kotlin and Jetpack Compose.** Material 3 supplies the controls, sheets and pages, themed with
-  the desktop client's colours and fonts. The table itself is drawn on a Canvas
+  the clients' colours and fonts. The table itself is drawn on a Canvas
   ([§6.2](#62-canvas-and-composables)).
 - **No dynamic colour, and no light theme.** Android 12 and later would otherwise recolour
-  Material's controls from the wallpaper. The app keeps the desktop's dark design whatever the
-  wallpaper or the system's theme, as the desktop client's table does.
+  Material's controls from the wallpaper. The app keeps the game's dark design whatever the
+  wallpaper or the system's theme.
 - **AndroidX:**
   - Activity Compose and Navigation Compose;
+  - NavigationEvent, for Back ([§7.3](#73-back));
   - Lifecycle and ViewModel;
-  - DataStore, for settings, identity and the solo record;
+  - DataStore, for settings and identity;
   - Core, for insets and shortcuts;
   - AppCompat, for the per-app language;
   - WindowManager, for the window's size.
 - **OkHttp** for the WebSocket, **kotlinx.serialization** and **kotlinx.coroutines**.
-- **The NDK and CMake** for the core and the engine.
-- **ZXing's core** to draw QR codes, **Google's code scanner** (ML Kit) to read them, and
-  **Firebase Cloud Messaging**.
+- **The NDK (r28 or later) and CMake** for the core and the engine.
+- **ZXing's core** to draw QR codes, **Google's code scanner** (ML Kit) to read them, and **Firebase
+  Cloud Messaging**.
 - **Tests:** JUnit, Robolectric, Compose's UI tests, and Roborazzi for screenshots.
 - **Versions:** the current stable releases when phase 1 starts, pinned in
   `gradle/libs.versions.toml`.
-- **SDK levels:** `minSdk` 26 ([D3](#14-decisions-with-defaults)). `targetSdk` is the level
-  Google Play requires when the app ships, 36 as this is written.
+- **SDK levels:** `minSdk` 26 ([D3](#14-decisions-with-defaults)). `targetSdk` is the level Google
+  Play requires when the app ships: 36 as this is written, and by the usual yearly step 37 from
+  August 2027.
 
 ### 4.3 Repository layout
 
@@ -288,81 +392,97 @@ An app cannot do that. People update apps days or months late, and some never do
 romanian_whist_android/             GPL-3.0, like the desktop client
 ├── app/
 │   ├── src/main/java/…/
-│   │   ├── link/       GameLink, RemoteLink, LocalLink, the protocol's types and decoder
-│   │   ├── play/       the store, the playback queue, the solo record
-│   │   ├── window/     the layout choice, the scaled density, the rotate and too-small pages
-│   │   ├── layout/     pure Kotlin: seat ring, plates, band, side panels, hand, the desk's table space
-│   │   ├── table/      the table drawn: top, racks, cards, plates, hand, chip, panels, bid strip
-│   │   ├── sheets/     side, bottom and centred sheets, and what they hold
-│   │   ├── pages/      main menu, New Game, Join, the lobby
+│   │   ├── link/       GameLink and its implementations, the protocol's types and decoder
+│   │   ├── play/       the store, the playback queue, the Forehead notice's hold, the solo record
+│   │   ├── window/     the choice of table, the scaled density, the turn and too-small pages
+│   │   ├── layout/     pure Kotlin: the ports of the web app's geometry
+│   │   ├── table/      the table drawn: top, racks, cards, players, tray, hand, chip, panels, bids
+│   │   ├── sheets/     the sheets' frames, and what each holds
+│   │   ├── pages/      main menu, New Game, Play online, Create a table, the lobby, Settings
+│   │   ├── tutorial/   the lesson: script, steps, coach
 │   │   ├── system/     notifications, links, sharing, QR codes, shortcuts, haptics
-│   │   ├── i18n/       Qt's plural rule, gender agreement
-│   │   └── theme/      colours, fonts and panels from the desktop client's theme
+│   │   ├── i18n/       gender agreement
+│   │   └── theme/      colours, fonts and panels
 │   ├── src/main/cpp/   the JNI bridge, and the CMake that builds the core and the engine
 │   ├── src/main/res/   strings (en, ro), fonts, the imported art
-│   └── src/test/       JVM tests: layout, protocol, store, queue, screenshots
+│   └── src/test/       JVM tests: layouts, protocol, store, queue, screenshots
 ├── libs/romanian_whist_server/     submodule: server/core, protocol/, and the engine inside it
-├── tools/              asset import, translation import, screenshot pairing
+├── tools/              asset, string and fixture imports, the layouts' numbers, screenshot pairing
 ├── docs/
 │   ├── android-client-plan.md      this file
-│   └── android-client-mockup/
+│   └── android-client-mockup/      the first mock-up, out of date (§6.1)
 └── CLAUDE.md           the owner's machine rules (§10)
 ```
 
-The app is licensed under GPL-3.0, as this repository and the desktop client are. It embeds the
-engine and `server/core`, which are AGPL-3.0-or-later. GPLv3 §13 allows that combination, as in
-the desktop client. The About screen links to the source at the release's commit
-([phase 10](#phase-10-release--m)).
+**The web repository is not a submodule.** The tools read a checkout of it beside this one, or the
+path given with `--web`, at a commit they write into what they make. What they make is committed, so
+neither the build nor CI needs the web repository.
+
+**Licences.** The app is GPL-3.0, as this repository and the desktop client are. It embeds the
+engine and `server/core`, which are AGPL-3.0-or-later, and GPLv3 §13 allows that combination, as in
+the desktop client. The code ported from the web app is AGPL-3.0-or-later there and becomes part of
+a GPL-3.0 app here: the owner holds the rights to both and may license it either way. The About
+screen links to the source at the release's commit ([phase 11](#phase-11-release--m)).
 
 ### 4.4 Solo on the phone
 
 - **One local game at a time.** `LocalLink` loads the core's library and creates a game. The core
-  runs the engine on a thread of its own, as the server plan's `GameRun` does, and the computer
-  players think on it.
-- **Threads.** The core calls back on its own threads. The bridge attaches each one to the JVM
-  once, and the Kotlin callback only puts the bytes into a channel that the store reads. Nothing
-  on the UI thread waits for the core.
-- **Pause.** The protocol's `pause` and `resume` (server plan §6.3). The app pauses a solo game
-  while the pause menu is open, while the app is in the background, and while the window is upright
-  or too small.
-- **Ending a game** calls `whist_local_destroy`, which joins the game thread. That can wait for a
+  runs the engine on a thread of its own (`GameRun`), and the computer players think on it.
+- **Threads.** The core calls back on its own threads. The bridge attaches each one to the JVM once,
+  and the Kotlin callback only puts the bytes into a channel that the store reads. Nothing on the UI
+  thread waits for the core.
+- **Pause.** The protocol's `pause` and `resume`. The app pauses a solo game while the menu list or
+  a sheet the player opened is up, while the app is in the background, and while the window is
+  upright or too small.
+- **Ending a game** calls `whist_local_destroy`, which joins the game's thread. That can wait for a
   computer player's decision, so it never runs on the UI thread.
-- **Cost.** Reckoner Gamma and Delta think hardest. Phase 6 measures their decisions on the
-  reference phone ([D21](#14-decisions-with-defaults)) and writes the numbers into its outcome.
+- **Cost.** Reckoner Gamma and Delta think hardest: on a desktop computer, Delta takes up to about a
+  quarter of a second for a card and a sixth for a bid. A phone is several times slower. Phase 7
+  measures their decisions on the reference phone ([D21](#14-decisions-with-defaults)) and writes
+  the numbers into its outcome.
 
 ### 4.5 The store and the playback queue
 
-This is the page plan's §5, unchanged in substance:
+These are ports of the web app's `src/play/store.ts` and `src/play/queue.ts`, with their tests:
 
 - **Every message goes into one queue, handled in order.**
   - A `game` message animates its event, then renders its snapshot.
-  - A `prompt` becomes live when the queue reaches it.
+  - A `prompt` becomes live when the queue reaches it. Its countdown runs from when it arrived.
   - A `sync` empties the queue.
 - **The store** is one `StateFlow` holding the table's state, the latest snapshot, the live prompt,
   the round history, the last trick and the round hold. Composables read it and nothing else.
-- **Falling behind.** When more than a few messages are waiting, the queue applies them without
-  animation. This covers Instant bots, a slow phone, and the app coming back from the background.
+- **Falling behind.** When more than four messages are waiting, the queue applies them without
+  animation until it is empty. This covers Instant computer players, a slow phone, and the app
+  coming back from the background.
 - **Your own card moves as soon as you play it.** The `cardPlayed` that follows confirms it without
-  animating it again.
-- **A bid shows at once and goes to the table after four seconds**, unless Undo takes it back (the
-  mock-up). With a turn timer, a bid made with less than six seconds left goes at once
-  ([D18](#14-decisions-with-defaults)). The four seconds wait while a solo game is paused.
-- **The last trick** comes from the sync and from each `trickWon`, kept across rounds, as on the
-  desktop. **The round history** comes from the sync and each `roundScored`. The mock-up showed
-  fixed ones.
+  animating it again. An error puts the card back.
+- **The Forehead notice holds the queue.** A Forehead round you play in opens with a notice: you see
+  everyone's card but your own. While it is up, the other players' bids and the question that
+  follows them wait. OK lets them go, each as long after the one before as it arrived after it, and
+  never more than a second. With a turn timer the notice closes by itself when half the time to bid
+  is gone. A press in its first 0.4 seconds does nothing, so a double tap on Continue cannot close
+  it unread. The port is of `src/play/foreheadNotice.ts`, which has no browser in it and no timer of
+  its own, and of its unit tests. All of its cases are in there: a sync while it is up, a table that
+  closes, a bid made elsewhere.
+- **The last trick** comes from the sync and from each `trickWon`, kept across rounds. **The round
+  history** comes from the sync and each `roundScored`.
+- **The countdown.** A prompt with a deadline shows a ring round your own plate for its last 15
+  seconds.
 
 ### 4.6 A solo game survives the app being killed
 
-- **Android may end a background app at any time**, and a game of 29 rounds takes longer than a
-  bus ride. The core hands the app the game's record as it grows (W3): the settings, the seed and
-  every decision. The app writes it to a file after each decision.
-- **On launch, an unfinished record puts the game on the main menu**, as the mock-up's resume card:
-  "Your game · Round 11 of 29 · 4 computer players". Resume hands the record back to the core,
-  which replays it with the observers silenced and goes on live.
+- **Android may end a background app at any time**, and a game of 29 rounds takes longer than a bus
+  ride. The core hands the app the game's record as it grows (W3): the settings, the seed and every
+  decision. The app writes it to a file after each decision.
+- **On launch, an unfinished record puts the game on the main menu**, as a card: "Your game · Round
+  11 of 29 · 4 computer players". Resume hands the record back to the core, which replays it with
+  the observers silenced and goes on live.
+- **A record the core cannot replay** (the app was updated in between, and the engine has changed
+  too much) is said so on that card, with New Game beside it, and is deleted.
 - **A finished or abandoned game deletes its record.** Starting a New Game while one waits asks
   first.
-- **At an online table**, the server keeps the game. The app comes back with `hello` and its
-  token, and the server answers with a `sync` (server plan §6.7).
+- **At an online table**, the server keeps the game. The app comes back with `hello` and its token,
+  and the server answers with a `sync`.
 
 ### 4.7 At an online table, in the background
 
@@ -372,163 +492,253 @@ This is the page plan's §5, unchanged in substance:
 - **No foreground service.** Android restricts them, and holding a game's connection is not what
   they are for ([D4](#14-decisions-with-defaults)).
 - **Back in the foreground**, the app reconnects if it must, says `hello`, and renders the `sync`.
-- **Losing the connection while the app is visible** brings the mock-up's offline banner. It says
-  the seat is kept for the server's grace period (30 s, server plan D8), counts down, and offers Try
-  now.
+  If a computer player has the seat by then, the player has it back from the next decision.
+- **Losing the connection while the app is visible** brings the web app's notice, "The connection
+  was lost. Trying again…", until it is back. Android says when the network returns
+  (`ConnectivityManager.NetworkCallback`), and the app then tries at once instead of waiting out the
+  back-off.
+- **The other notices of an online table** are the web app's (`src/lobby/notices.ts`), with its
+  order and times: "Are you still there?" with its button, waiting for a player who went away, who
+  left and who came back (8 seconds), errors (6 seconds), and the banner that says the server is
+  about to restart.
+- **One connection per member.** The server lets a token be used in one place at a time, and closes
+  the older connection with `openElsewhere`. The app then says so and does not reconnect by itself;
+  like the web app it offers Play here, which takes the player back.
 
 ### 4.8 What the screens remember
 
 The game's state comes from the core or the server. What the player was doing on the screens must
-survive too, both when the window changes (rotating, unfolding, split screen, a new language) and
-when Android ends the app in the background:
+survive too, both when the window changes (unfolding, split screen, a new language) and when Android
+ends the app in the background:
 
-- the New Game form, half filled;
-- the code being typed on Join;
-- the open sheet, its tab, and where it was scrolled to;
-- the page the player was on.
+- a form, half filled: New Game, Play online, Create a table;
+- the open sheet, its view, and where it was scrolled to;
+- the page the player was on;
+- which panels the player opened or closed with a tab, which the web app keeps until it is closed.
 
 Navigation Compose restores the page. The rest is kept with `rememberSaveable`, or in a ViewModel's
 `SavedStateHandle`. A lifted card is not kept: the live prompt decides what the hand may do
 ([§9.9](#99-state-restoration)).
 
+**Kept for good**, in DataStore: the last New Game, with its two folded sections as they were left,
+and what [§7.4](#74-settings-and-identity) lists.
+
+### 4.9 The tutorial
+
+The lesson is the desktop client's, and the web app has already fitted it to the two tables this app
+has. Port `src/tutorial/`:
+
+- **It needs no server and no core.** `lesson.ts` and `messages.ts` hold one round of three cards
+  against three computer players and turn it into the protocol's messages. `lessonTable.ts` holds
+  each one back until the coach lets it go, and refuses a bid or a card that was not asked for.
+  Together they are `LessonLink`.
+- **`steps.ts` holds the 45 steps as data:** what starts each, what it lights and rings, what ends
+  it, its title and its text. `coach.ts` is the state machine over them. The app has the texts for a
+  touch screen with no menu bar, so of each step's variants only those are needed.
+- **`coachLayer.ts` and `placement.ts` draw it:** the dim with holes, the rings, and a bubble that
+  covers nothing lit. On a phone the bubble sometimes cannot help it, and then it has a button that
+  folds it to a small tab.
+- **Only the press a step asks for works.** On the web that takes `guard.ts`, which stops every
+  other press and key. In Compose one layer over the table takes all the touches and passes on the
+  right one, and TalkBack finds only what is lit.
+- **The other players' cards are face up**, which happens nowhere else. `placePhoneRows` and
+  `placeCompactRows` in `src/table/openCards.ts` place them.
+- **Back asks before it leaves the lesson.**
+- **A lesson is not saved.** If Android ends the app, the tutorial starts again from the main menu.
+
 ---
 
 ## 5. The window and the layouts
 
-Every number here is the mock-up's. Line numbers are those of
-`docs/android-client-mockup/source/mockup.js` at commit `aaa4afe`.
+Names in this section are the web app's, in `src/table/` of `romanian_whist_web` at 2.1.0, unless it
+says otherwise. Every number is in those files, and the port takes it from there. The numbers below
+are the few a reader needs to follow along.
 
-### 5.1 Choosing a layout
+### 5.1 Choosing a table
 
-`chooseLayout` (line 160) takes the window's size in dp, `w` × `h`, and the system font scale `f`:
+Port `layoutChoice.ts`, without the steps that lead to the desktop's table. `w` × `h` is the
+window's size in dp and `f` is the system's font scale:
 
-| Window | Layout |
+| Window | Table |
 |---|---|
-| Taller than wide | **The rotate page:** "Turn your phone sideways" |
-| `w/f` ≥ 1100 and `h/f` ≥ 740 | **The desktop layout** ([§5.4](#54-the-desktop-layout)) |
-| `s = min(w/640, h/360)` < 1 | **The too-small page:** the game needs 640 × 360 dp |
-| Otherwise | **The scaled layout** at scale `s` ([§5.3](#53-the-scaled-table)): "small" below `s` = 1.25, "medium" above |
+| Taller than wide | **None:** the turn page, "Turn your phone sideways: the table needs the room." |
+| `w/f` ≥ 950 and `h/f` ≥ 600 (`COMPACT_FROM`), and the compact table fits | **The compact table** ([§5.4](#54-the-compact-table)) |
+| `s = min(w/640, h/360)` ≥ 0.6 (`SCALE_FLOOR`) | **The phone's table**, at scale `s` ([§5.3](#53-the-phones-table)) |
+| Otherwise | **None:** the too-small page, which asks for a bigger window |
 
-- **The window's size is the window's, not the screen's.** In split screen or a freeform window
-  they differ. Read it with WindowManager's `WindowMetricsCalculator`.
-- **Material's window size classes are not used.** The game's thresholds come from what its table
-  needs, and the owner settled them with the mock-up (2026-10-30).
-- **The font scale counts as a smaller window** only when choosing the desktop layout. At 130 %
-  text, a 1280 × 800 tablet gets the scaled layout at × 2.00, rather than the desktop layout with
-  its small panel text.
+What that gives, worked out with the web app's own functions:
 
-### 5.2 Drawing at 640 × 360 and scaling
+| Window, in dp | Text size | Table |
+|---|---|---|
+| 640 × 360, 800 × 360 (phones) | any | The phone's, × 1.00 |
+| 915 × 412 (a large phone) | any | The phone's, × 1.14 |
+| 569 × 320 (a phone with its display size turned up) | any | The phone's, × 0.89 |
+| 841 × 701 (a foldable, open) | 100 % and more | The phone's, × 1.31 |
+| 960 × 600 (a small tablet) | 100 % | Compact |
+| 1280 × 800 (a 10-inch tablet) | up to 130 % | Compact |
+| 1280 × 800 | 150 % and more | The phone's, × 2.00 |
 
-- **In Compose, the scaled layout is a density.** The table is composed inside
-  `CompositionLocalProvider(LocalDensity provides Density(density * s, fontScale = 1f))`. Every dp
-  and sp inside it grows by `s`, as the mock-up's CSS transform does. The table lays out in a
-  window of `w/s` × `h/s` design dp, which is at least 640 × 360.
-- **The table's text ignores the system font scale.** The window's scale already sets it, and on a
-  phone it is as large as the screen allows (the mock-up's README).
-- **Pages and sheets take the font scale in full, once.** Their font scale is
-  `f × plain / s`, where `plain` is the scale the window would have at the default text size. A
-  page's text grows 1.3 times at 130 % on every device. Without that, the big tablet's would grow
-  2.6 times: 1.3 for the text, and twice for the scaled layout the large text chose. The mock-up's
-  `makeContext` (line 2489) does this.
+- **The window's size is the window's, not the screen's.** In split screen or a freeform window they
+  differ. Read it with WindowManager's `WindowMetricsCalculator`. The on-screen keyboard does not
+  count: it covers the window and does not change its size, and a page scrolls its field into view
+  above it.
+- **The font scale acts as a browser's zoom does in the web app:** larger text is a smaller window.
+  It decides between the two tables, and never sends anyone to the too-small page, whose `s` is the
+  real window's.
+- **Material's window size classes are not used.** The thresholds come from what the game's table
+  needs.
+- **Whether the compact table fits** is asked of the layout itself (`layOutCompact` gives nothing
+  when it does not), for the table being played. It fitted in every sideways window tried from 950 ×
+  600 up, with 2 to 6 players, so this is a safety net.
+
+### 5.2 Drawing and scaling
+
+- **The phone's table is a density.** It is composed inside
+  `CompositionLocalProvider(LocalDensity provides Density(density * s, fontScale = 1f))`, in a
+  window of `w/s` × `h/s` units, which is at least 640 × 360. Every dp and sp inside grows by `s`,
+  as the web app's CSS transform does.
+- **The compact table is laid out in a window of `w/z` × `h/z`** and drawn at a density of
+  `density * z`, where `z = f × k` and `k = max(1, min((w/f)/1366, (h/f)/686))`. Its text has fixed
+  least sizes (15 for the panels, 22 for names), so on an ordinary tablet `k` is 1 and only the text
+  size counts. `k` is this app's own addition: the web app gives the desktop's table to windows from
+  1366 × 686 up, and this app has none, so there the compact table grows as a whole
+  ([D38](#14-decisions-with-defaults)). The web app's solver was tried on 1,322 such window sizes,
+  with 2 to 6 players, and fits them all.
+- **The tables' text ignores the system's font scale** beyond that. On a phone it is already as
+  large as the screen allows.
+- **Sheets and pages take the font scale in full, once.** On the phone's table the web app draws
+  them at the table's scale, and so does the app. A tablet at 150 % text gets the phone's table at ×
+  2.00, and its sheets would then grow 3 times and not 1.5. So their font scale inside the density
+  is `f × d / s`, where `d` is the scale this window's table has at the default text size: `s` on a
+  phone, and `k` on a tablet. Beside the compact table they are composed at a density of
+  `density * k`, with the system's font scale.
+- **Touch targets are at least 48 dp on the screen**, where the web app has 44 px. In the phone's
+  table one unit is `s` dp, so a target needs 48/`s` units:
+  - the three buttons stand 48/`s` apart where that is more than the web app's 45;
+  - the bids stand 48/`s` apart where that is more than its 46, or as near to it as the row's room
+    allows. The web app's narrowest row, with bids 42 apart, is not used
+    ([D39](#14-decisions-with-defaults));
+  - the tabs and the round chip look as they do there and take touches in a larger area round them,
+    which stops halfway to the next target.
+
+  These spacings are parameters of the ported functions. The checks against the web app's numbers
+  use the web app's values, and the app uses its own ([§9.1](#91-the-layouts)). The web app's
+  overlap tests were run with 48 in place of 45 and 46, and nothing overlaps.
 - **Insets** (the status and navigation bars when shown, and the camera cutout) arrive as
-  `WindowInsets` and are divided by `s` inside the scaled layout.
+  `WindowInsets` and are divided by the table's scale. The table is laid out in what they leave
+  ([§7.2](#72-edge-to-edge-immersive-the-cutout)).
 
-### 5.3 The scaled table
+### 5.3 The phone's table
 
-`layoutScaled` (line 448) places everything in design dp. In order:
+Port `geometry/phone.ts`: `layoutPhone`, `handSlots`, `handPlacement`, `noticeBox`, and what they
+use from `geometry/spots.ts`, `seats.ts`, `trick.ts` and `rack.ts`. `layoutPhone` takes the window
+in units, the number of seats, whether you only watch, and how large each panel is with real names
+in the real language (`PhoneMeasures`). Its `control` is the browser's full-screen button, so the
+app always passes `null`. What it returns is every place on the table:
 
-- **Cards.** The hand's cards are `cw` = clamp(0.2 × h, 62, 92) wide and `ch` = `cw` × 726/500
-  tall. A legal card lifts by 0.12 × `ch`, and by 0.28 × `ch` while a finger is on it or the
-  keyboard has selected it.
-- **Your plate.** 184 × 38, one line: portrait, name and taken/bid as "0/1". It is centred at the
-  foot of your hand, 4 above the bottom inset, as on the desktop. It is opaque, and a tap on it
-  goes through to the card under it.
-- **The hand.** Its top is min(`h` − bottom − 0.64 × `ch`, plate's top − 0.31 × `ch`), so the
-  top 31 % of every card, where its rank and suit are, shows above the plate (the owner's call,
-  2026-10-30). The fan:
-  - each card turns 2.2° from the next, on an arc of 0.7;
-  - the step between cards is at most 0.84 × `cw`;
-  - the fan is at most 560 wide and never less than 240, which still shows a third of each of
-    eight cards;
-  - its half width stops 16 from the screen's edge, 126 from the right edge (the corner buttons),
-    and short of any seat beside the hand, counting a lifted card;
-  - it is narrowed by the outer cards' lean, `ch`/2 × sin(3.5 × 2.2°).
-- **The corners** hold the few controls. The seats keep out of them (`avoid`):
-  - the pause button, or Menu at an online table: 48, top left;
-  - the round chip: 172 wide, top right. It holds the round, the trick and the trump, and opens
-    the scoreboard;
-  - Round history and Last trick: 48 each, 10 apart, bottom right.
-- **The seats** (`seatRing`, line 373):
-  - Each opponent sits in the desktop client's direction for that number of players: the
-    directions from `SeatLayout.cpp`'s panel corners, `CORNERS` and `DIRECTIONS` in the mock-up.
-  - Every plate's nearest edge lies on one circle, as large as fits between the top inset + 4 and
-    the hand.
-  - The plates are 128 × 54. They come in over the wood, as far as 0.62 of its radius
-    (`SEAT_INSET`), so the table can take the screen's whole height.
-  - Where six players would crowd their plates into each other on the smallest screens, the
-    plates shrink in steps of 0.02, all alike, down to 0.8 at most, until neighbours keep 4 apart
-    (`platesClear`, line 545).
-- **The played cards** go round the logo, as on the desktop (`trickScale`, line 429):
-  - the racks stand 30 units inside their seats;
-  - the cards stop short of the lead mark, and are never taller than 1.1 × your hand's;
-  - the logo is at least 0.42 of their height.
-- **The band** runs across the table between the seats above it and those beside or below it, 4
-  clear of each. Nothing is played there while you bid or wait for a connection, so it holds:
-  - the bid strip: one row of bids, 48 × 48 and 8 apart, with "Your bid" beside them. It is as
-    wide as min(`w` − 48, 600), or the room between the side panels;
-  - the offline banner;
-  - the bid's undo bar.
+- **At the top left, three buttons:** the menu, Round history and Last trick, 40 units each.
+- **At the top right, the round chip,** in two short lines: the round, and the cards dealt with how
+  the bids stand. A tap on it opens and closes the scores.
+- **The table** is as large as the height allows. The desktop's directions decide where each player
+  sits.
+- **The players are plates** of 132 × 36: a portrait, the name, and taken/bid as "1/2" in a pill
+  ("?/?" before a bid). They come in over the table's rim. Each one's cards stand in a small rack
+  beside the plate. Yours is thinner, 184 × 26, over the foot of your hand.
+- **The trump is in its tray** in the middle of the felt, in every round, and says "No trump" where
+  there is none. The played cards stand round it, each turned towards its player.
+- **Your hand** shows the tops of its cards; the rest is below the window's edge. At least half of
+  each card is in view.
+- **The bids are one row above your hand,** with "Your bid" before them where it fits. The forbidden
+  bid is struck through.
+- **The line above your hand** says what to do: "Your turn. You lead.", or "Your turn. You must
+  follow ♦." It shows only when it is your turn to play a card.
+- **The panels stand at the window's foot,** the trick panel on the left of your hand and the scores
+  on the right. Each is open from the start only if it covers nothing. Where room is short the
+  scores leave out the streak, then the points, and then close; the trick panel leaves out its last
+  line, and then closes. The scores have room first.
+- **Arrow tabs stand over the panels.** A double arrow shows or hides the whole panel. A single
+  arrow, there only when columns were left out, shows them all. What a player opens may cover the
+  bids or a card: that is their choice, and it is kept until the app is closed. Nothing else on the
+  table moves.
+- **In a Forehead round** each other player's card lies face up over their portrait. When they play
+  it, it goes to the felt and the portrait comes back. The notice that opens the round stands where
+  `noticeBox` finds room for it: the place nearest the middle that covers no plate, card or button.
+  It has one sentence and OK.
 
-  When the strip and its note are taller than the band, the strip drops the note. The line above
-  your hand then gives the short reason instead: "Not 2: the bids would add up to 7".
-- **The side panels** fill the gaps beside the table on phones wider than 16:9:
-  - The gap is the smaller of the room beside the wood (`cx` − `R`) and beside the seats, less
-    16.
-  - Panels show when that is at least 116, are at most 168 wide, and start at the top inset + 80.
-  - The trick's details go left and the scores right; the RUN column shows from 132.
-  - While they show, the round chip drops its trick line.
-  - On a 915 × 412, 800 × 360 or 780 × 360 phone they show at every table size. On 640 × 360 they
-    show only with two players.
-- **The line above your hand** shows only when you have something to do. Its bottom edge sits at
-  the hand's top − 0.28 × `ch` − 6, clear of a lifted card. It grows upwards, as wide as the seats
-  beside it allow.
-- **Notices** (connection news at an online table) sit at the top centre, at most
-  `w` − 2 × (172 + 18) wide, and fade after five seconds. On phones they briefly cover the top
-  players' plates ([D11](#14-decisions-with-defaults)).
+**The layout depends only on the window, the seats and the panels' sizes,** never on the moment of
+the game, so nothing moves between a bid and a card. The panels' sizes are measured once for each
+game, each at the largest it can get, by composing them off screen.
 
-### 5.4 The desktop layout
+### 5.4 The compact table
 
-`layoutDesk` (line 557) is the desktop client's table space:
+Port `layOutCompact` from `geometry/layout.ts`, with the solver it runs (`attempt`, and the forms
+and rules marked compact), `roundLinesFor`, `tabReach`, and `geometry/edges.ts`. That file also
+holds the desktop's table; the port leaves that part out. It is the web app's table for tablets:
 
-- **Fitted as `TableView::fitTable()` fits it.** The box (−172, −150, 1880 × 1324) goes uniformly
-  into the window, less 16 at each side and the system bars, at
-  S = min((`w` − 32)/1880, (`h` − top − bottom − 18)/1324), centred.
-- **Plaques** are the desktop's, at the desktop's corners (`SeatLayout.cpp`), 259 × 118 at
-  1.15 × S, a little larger than the desktop's, for fingers.
-- **The corner panels** (the trick panel top left, the scoreboard top right) are drawn at
-  max(1.2 × S, 0.86). One that would then reach a plaque shrinks from its corner just enough to
-  clear it, sideways or above.
-- **The corner buttons** (Pause, Round history, Last trick) are drawn at max(S, 0.72), above the
-  gesture bar.
-- **Sheets are centred dialogs.** The lobby is the web client's: the seats round the table with
-  the invitation in the middle. It also gets the turn-notification panel the mock-up left out at
-  this size.
+- **At the top left, three icon buttons** of 48 dp: the menu, Round history and Last trick.
+- **At the top right, the round panel,** on one line, or two in a window under 1150 wide.
+- **Every player's card is slim,** a portrait with the name and taken/bid. Yours stands over your
+  hand, as low as leaves half of each of your cards in view; where that is not enough it takes one
+  row.
+- **The bids** stand between the trump's tray and your hand, with the question over them where it
+  fits. TalkBack always reads the question.
+- **The trick panel and the scores** are in the bottom corners, open where they cover nothing and
+  otherwise nothing but a tab at the window's edge. A tab opens its panel over the table; the tab,
+  or a tap on the panel, closes it.
+- **The tray, the racks, the played cards and your fan** are the desktop's, larger than on the
+  phone's table. In a Forehead round the card a player holds up is also drawn over their portrait,
+  larger, all the time: the desktop shows it when the mouse points at the player, which a finger
+  cannot do.
 
-### 5.5 Pages and sheets
+Each piece has a scale and a place of its own, which the solver finds for the window. The app places
+each composable by its rectangle and scales it, as the web app's scene does.
 
-- **Pages**, below the desktop size: an app bar with Back, the title and the page's one action
-  (Deal, Take a seat, Start the game), always in reach; the content scrolls under it. The main
-  menu puts the logo beside its buttons.
-- **A side sheet** for the scoreboard, the round history and the last trick, at
-  min(420, 0.46 × `w`) wide, so the table stays in view. The scoreboard's sheet holds the trick's
-  details and three tabs: Scores, History, Last trick.
-- **Bottom sheets** for the end of a round, settings, the pause menu, the final results and
-  sharing, with their actions at the bottom.
-- **A sheet opened from another returns to it** when it closes: the round history from the end of
-  a round, settings and rules from the pause menu. Back closes the top one. The screen under a
-  sheet takes no input.
-- **Join** has the mock-up's four states: the table found, looking it up, a wrong code (scanning
-  becomes the main way in), and a full table (a game of your own becomes the main action).
+### 5.5 Menus, pages and sheets
+
+**Where each one goes** is the web app's choice, from `src/sheets/placement.ts`:
+
+| What | Beside the phone's table | Beside the compact table |
+|---|---|---|
+| Last trick | A side sheet, min(420, 0.46 × `w`) wide, so the table stays in view | A centred dialog |
+| The end of a round, the final results, the menu list, leaving a table | A bottom sheet, its actions pinned at its foot | A centred dialog |
+| Round history, the score race, the rules | A page, with Back in its bar | A centred dialog |
+| New Game, Play online, Create a table, the lobby | A page, with Back and its one action in its bar: Deal, Join, Create, Start game | A centred dialog |
+| **Settings** | A page, reached from the main menu and the menu list ([§7.4](#74-settings-and-identity)) | A page |
+
+- **A page's action is always in reach.** The form scrolls under the bar. When the action cannot be
+  used, the bar says why.
+- **A sheet opened from another returns to it** when it closes: the history from the end of a round,
+  the rules from the menu list. Back closes the top one. The screen under a sheet takes no input.
+- **The menu list** (`src/sheets/menuListSheet.ts`) is what the menu button and Back open at a
+  table: Round history, Last trick, Settings, Rules, and Main menu for a solo game or Leave table
+  for an online one, with Resume or Back to the table as its action. A solo game pauses while it is
+  open; an online one says that it does not.
+- **The main menu** has the logo beside its buttons: New Game, Tutorial, Play online, and at the
+  foot Settings and Rules. When a solo game waits, its card with Resume comes first
+  ([§4.6](#46-a-solo-game-survives-the-app-being-killed)).
+- **New Game** (`src/lobby/newGameSheet.ts`, `setup.ts`) opens small: your name and gender, a line
+  that says who you play against and how long it takes, and Deal. Under More options are playing or
+  only watching, the opponents, on a slider with a number under each stop, and the shape and the
+  pace of the game. The fixed deal is under Technical options, inside it. "Wait for me after each
+  round" is on from the start. Names follow the web app's rules, which are the server's.
+- **Play online** (`src/lobby/onlineSheet.ts`): your name, gender and portrait, and a table's code,
+  typed, pasted as a whole link, or scanned. Beside Join is Create a table. When a link opened it,
+  the code is filled in and fixed.
+- **Create a table** (`createTableSheet.ts`): the seats and who is in each, the shape and pace of
+  the game, who stands in for a player who goes away, and how long a turn may take.
+- **The lobby** (`lobbySheet.ts`): the seats, the settings, the code with Share and its QR code
+  ([§7.5](#75-links-qr-codes-and-sharing)), and the request for notifications
+  ([§7.6](#76-turn-notifications)). The host starts the game, and can fill the open seats with
+  computer players.
+- **The end of a round** (`roundSheet.ts`): a Result column, such as "34 +6 → 40", and Continue when
+  the game waits for you. **The history** (`historySheet.ts`): "2 1 40" for each player, the bid
+  struck through when it was missed. **The final results** (`gameOverSheet.ts`), with Main menu,
+  Round history, Score race and Play again; at an online table, Leave table and Back to the table.
+- **The score race** (`raceSheet.ts`, with its timing in `scoreRace.ts`): the game again as bars,
+  with play, pause and a slider over the rounds. With card animations Off the rounds show one after
+  another.
+- **The rules** (`rulesSheet.ts`, `fullRules.ts`): At a glance and Full rules, two tabs, opened on
+  the one looked at last.
 
 ---
 
@@ -536,123 +746,140 @@ Every number here is the mock-up's. Line numbers are those of
 
 ### 6.1 Who decides what
 
-- **The mock-up decides where everything goes, and how the app behaves.** That covers:
-  - [§5](#5-the-window-and-the-layouts)'s layouts;
-  - the plates, the round chip, the side panels, the band and the line above your hand;
-  - the sheets and the pages;
-  - every designed state: joining, first launch, offline, a bid's undo, a refused card.
+In this order:
 
-  Its README says why for each.
-- **The desktop client decides what the pieces they share look like.** That covers:
-  - the cards and their art, and the card back;
-  - the wood and the felt, and the logo;
-  - the racks, the played cards' places round the logo, and the lead mark;
-  - the plaques, the scoreboard and the trick panel at the desktop size;
-  - colours, gradients, panels, fonts and motion.
+1. **The web app's phone and compact tables decide how the game looks:** where everything goes, what
+   is shown, hidden or folded, what each sheet and page holds, and the words. This is the owner's
+   decision ([#49](https://github.com/conectionist/romanian_whist_web/issues/49), "Who decides").
+2. **Android's guidelines decide how the app behaves as an app:** Back, links, sharing,
+   notifications, the language, text size, controls and touch targets.
+   [§2.4](#24-where-android-does-it-its-own-way) lists each place where that changes something the
+   web app does.
+3. **The desktop client decides the look of the pieces all three clients share:** the cards and
+   their back, the wood and the felt, the racks, the tray, the lead mark, colours, gradients,
+   panels, fonts and motion. The web app ported them from there. Where a web port had to approximate
+   something CSS cannot do, go back to the desktop's code ([§6.4](#64-from-the-web-apps-source)'s
+   last column).
+4. **The old mock-up decides four pieces neither has:** the resume card on the main menu, joining by
+   QR code, the request for notifications, and the turn notification. Everything else in
+   `docs/android-client-mockup/` is out of date.
 
-  The mock-up drew these from the desktop's source, but some only approximately. Its racks are a
-  CSS tilt where the desktop's are projective, and its card back is a sketch of the desktop's
-  painted one.
-- **Where the two differ on a shared piece, port the desktop's.** As the page plan's §2 says,
-  before porting any mock-up function, find the desktop code that draws the same piece
-  ([§6.4](#64-from-the-mock-ups-script)'s last column) and compare sizes, positions, colours,
-  fonts, shadows, motion and wording.
-- **What neither has** follows Android's own patterns, in the desktop's colours and fonts, as the
-  mock-up drew it. That covers the turn notification, the share sheet's preview, and joining by QR
-  code.
+**The web app keeps changing.** This plan was brought up to date against its 2.1.0. Before each
+phase, read what `romanian_whist_web` has merged since then under `src/table/`, `src/sheets/` and
+`src/lobby/`, and take it in. A new feature there is a question for the owner, not a default.
 
 ### 6.2 Canvas and composables
 
-- **The table is a Canvas:** wood, felt, gold circle, logo, racks, the played cards, the lead mark
-  and the cards in your hand. The plates, the chip, the side panels, the bid strip, the lines,
-  notices and buttons are composables placed by the layout's numbers. They get touch, focus and
-  TalkBack's semantics from Compose.
-- **The racks are projective, as the desktop's are.** `RackItem.cpp` maps each rack with
-  `QTransform::quadToQuad`. Android's `Matrix.setPolyToPoly(src, 0, dst, 0, 4)` is the same map,
-  so port the quad maths rather than the mock-up's tilt.
+- **The table is a Canvas:** wood, felt, logo, tray, racks, the played cards, the lead mark and the
+  cards in your hand. The players' plates and cards, the chip, the panels and their tabs, the bids,
+  the lines, notices and buttons are composables placed by the layout's numbers. They get touch,
+  focus and TalkBack's semantics from Compose.
+- **The hand is both:** its cards are drawn on the Canvas, and each has an invisible composable over
+  it, which takes the touch and carries the label.
+- **The racks are projective, as the desktop's are.** `geometry/rack.ts` maps each rack's card with
+  a quad, as `RackItem.cpp` does with `QTransform::quadToQuad`. Android's
+  `Matrix.setPolyToPoly(src, 0, dst, 0, 4)` is the same map.
 - **Cards** are the imported art ([§6.5](#65-assets)), drawn with filtering.
-  - A legal card lifts and lights, as on the desktop.
-  - An illegal card dims; the mock-up uses brightness 0.5 and saturation 0.55. Check those against
-    the desktop.
-  - **The winning card has a gold ring and a wide halo, and no star** (the owner's call,
-    2026-10-30).
-- **Each piece is created once and updated from each snapshot**, keyed by seat and by card, so
-  animations survive the updates (page plan §6).
+  - A legal card lifts and lights. An illegal card dims.
+  - **The winning card has a glow and no star,** once two cards are down
+    ([D10](#14-decisions-with-defaults)).
+- **Each piece is created once and updated from each snapshot,** keyed by seat and by card, so
+  animations and focus survive the updates.
 - **Seats are turned so that you sit at the bottom:** displayed seat = (seat − you + n) mod n. A
   watcher sees seat 0 at the bottom.
 
 ### 6.3 Motion and touch
 
-- **The desktop's motion:** the paths, timings and easing of `Motion.cpp`, for a card's flight, the
-  sweep to the trick's winner, bid bubbles and arrivals. They run on Compose's `Animatable`s, driven
-  by the playback queue.
-- **Playing a card.**
-  - A tap plays a card, when the finger lifts.
-  - The card under the finger stands higher until then ([§5.3](#53-the-scaled-table)), and a finger
-    that slides off it plays nothing.
-  - A flick upwards of more than 22 dp plays it at once.
-  - Only a primary pointer counts.
-  - Once a card is played, the hand takes nothing more until the next prompt, a press already
-    under way included.
-- **A refused card shakes**, and the line above your hand says why ("You must follow ♦: the 8♥
-  stays in your hand").
-- **Animation speed** has the desktop's four stops. Android's animator duration scale of 0
-  ("Remove animations") counts as Off.
+- **The motion is the web app's** (`src/play/motion.ts`), which is the desktop's: a card's flight
+  takes 360 ms, the sweep to the trick's winner 480 ms, a bid's bubble 1.6 s, with its curves. They
+  run on Compose's `Animatable`s, driven by the playback queue.
+- **Card animations** has four stops, which multiply those times: Off, Quick (half), Normal, and
+  Slow (1.6 times). Android's animator duration scale of 0 ("Remove animations") counts as Off.
+- **One tap plays a card** ([D19](#14-decisions-with-defaults)):
+  - the card plays when the finger lifts, if it is still on the card. A finger that slides off plays
+    nothing;
+  - only a primary pointer counts, so a second finger does nothing;
+  - once a card is played, the hand takes nothing more until the next prompt, a press already under
+    way included;
+  - after a press the hand rests for 0.4 seconds, so a double tap cannot play the next card too
+    (`PRESS_REST` in `src/table/hand.ts`).
+- **A card that may not be played is dimmed, and a tap on it does nothing,** as in the web app. The
+  line above your hand, or the trick panel at the compact table, already says what suit must be
+  followed ([D35](#14-decisions-with-defaults)).
+- **A flick upwards plays a card too,** when it starts on the card and moves up more than 22 units,
+  before the finger lifts. Android has a gesture of its own that starts in the same place: a swipe
+  up from the bottom edge goes Home, and while the bars are hidden it shows them. So:
+  - a flick that starts inside the system's gesture area (`WindowInsets.systemGestures` at the
+    bottom) is ignored;
+  - phase 4 tries it on a phone with gesture navigation, and if swipes to go Home play cards, the
+    flick goes.
+- **A bid is made with one tap and goes at once.** There is no way to take it back, on the desktop,
+  in the web app or here ([D18](#14-decisions-with-defaults)).
 
-### 6.4 From the mock-up's script
+### 6.4 From the web app's source
 
-"Gone" is about how the app is built. Everywhere else, [§6.1](#61-who-decides-what) decides what the
-app draws. Desktop paths are in the desktop repository.
+What to port from where. Web paths are in `src/` of `romanian_whist_web`; desktop paths are in the
+desktop repository. "Rewritten" means the file's rules and numbers hold, and its code is for a
+browser.
 
-| Mock-up | Lines | In the app | Desktop source for the shared look |
-|---|---|---|---|
-| `DEVICES`, `MODE_TEXT`, `SCREENS`, `render`, `fit`, the real-size view | 140, 173, 2329, 2537, 2598 | **Gone.** The viewer's own chrome | – |
-| The sample game: `PEOPLE` to `seatsFor`, `trick3Base`, the `mount*` screens' data | 184–316, 1545–1907 | **Gone.** The core and the protocol supply the game. Fixtures stand in for it in tests | – |
-| `later`, `every`, `pauseLive`, `resumeLive` | 1493–1538 | **Gone.** The playback queue, and the core's pause | – |
-| `chooseLayout`, `makeContext`, `mountRotate`, `mountTooSmall` | 160, 2489, 2518, 2528 | `window/` ([§5.1](#51-choosing-a-layout), [§5.2](#52-drawing-at-640--360-and-scaling)) | – |
-| `seatRing`, `trickScale`, `layoutScaled`, `platesClear`, `playedPlace`, `handSlots` | 373–616 | `layout/`, pure Kotlin, with tests ([§9.1](#91-the-layouts)) | `SeatLayout.cpp` (directions), `TrickItem.cpp`, `HandItem.cpp`, `src/core/HandLayout.cpp` |
-| `layoutDesk`, `panelRect`, `FIT`, `CORNERS` | 322–344, 557 | `layout/` ([§5.4](#54-the-desktop-layout)) | `TableSpace.h`, `TableSpace.cpp`, `TableView.cpp`, `SeatLayout.cpp` |
-| `tableEl`, `rack`, `medal`, `ornament` | 618–693 | `table/`, on the Canvas | `TableTopItem.cpp`, `RackItem.cpp` (projective) |
-| `backSvg` | 122 | The desktop's painted back, ported | `src/paint/CardRenderer.cpp` (`back()`) |
-| `seatEl`, `pillEl`, `seatLabel`, `countdown` | 694–807 | Plates, your plate and plaques; presence; the turn ring; TalkBack's label | `SeatItem.cpp` for the plaques; the mock-up for the plates |
-| `handEls`, `wireHand`, `flyToTable`, `sweep`, `bubble` | 808–937 | The hand, its gestures, and motion | `HandItem.cpp`, `src/core/CardOrder.cpp`, `Motion.cpp`, `BidBubbleItem.cpp` |
-| `scoreTable`, `scoreboard`, `trickPanel` | 938–971 | The desk's corner panels, and the side sheet's scores | `ScoreboardItem.cpp`, `TrickPanelItem.cpp` |
-| `infoChip`, `sideTrick`, `sideScores` | 972–1004 | The round chip and the side panels: the mock-up's own | `Theme.cpp`, `Panel.cpp`, for their style |
-| `promptChip`, `bidPanel`, `showNotice`, `bannerEl` | 1005–1073 | The line above your hand, the bid strip, notices, the offline banner | `BidStripItem.cpp` for the bids; `PersonText.cpp` for sentences about people |
-| `renderTable`, `measureTable` | 1074–1177 | The table screen. Its measured fits become Compose layouts that measure their children | – |
-| `openSheet` and the sheets' bodies | 1178–1329, 1413–1492 | `sheets/`: Material 3 bottom sheets, a side sheet, dialogs | `Overlay.cpp`, `RoundSheet.cpp`, `HistorySheet.cpp`, `LastTrickSheet.cpp`, `SettingsSheet.cpp`, `RulesSheet.cpp`, `PauseOverlay.cpp`, `GameOverPanel.cpp`, for content and wording |
-| `switchRow`, `slider`, `radios`, `checkRow`, `seg` | 1330–1412 | Material 3's Switch, Slider, RadioButton and Checkbox, themed | – |
-| `pageEl`, `menuPage`, `newGameForm`, `joinForm`, `mountLobby`, `mountLobbyTable`, `qrSvg`, `openShare`, `notifyAsk`, `snackbar` | 1908–2286 | `pages/` and `system/` | `MainMenuPage.cpp`, `NewGameDialog.cpp`, `LanguageDialog.cpp`; the server plan's §7 for tables and the lobby |
-| `mountNotification` | 2287 | **Replaced** by a real notification, built by the app from the push ([§7.6](#76-turn-notifications)) | – |
+| Web app | In the app | The desktop's source for the shared look |
+|---|---|---|
+| `table/layoutChoice.ts`, `table/layoutWatch.ts` | `window/` ([§5.1](#51-choosing-a-table)). The second is about a browser's keyboard and full screen, and is not needed | – |
+| `table/geometry/phone.ts`, `spots.ts`, `seats.ts`, `trick.ts`, `rack.ts`, `hand.ts`, `edges.ts`, and the compact part of `layout.ts` | `layout/`, **ported line by line**, checked against the web app's numbers ([§9.1](#91-the-layouts)) | `src/table/TableLayout.cpp`, `SeatLayout.cpp`, `src/core/HandLayout.cpp` |
+| `table/tableTop.ts`, `trumpTray.ts`, `rack.ts`, `trick.ts`, `leadMark.ts`, `cards.ts`, `card.ts` | `table/`, on the Canvas, rewritten | `TableTopItem.cpp`, `TrumpTrayItem.cpp`, `RackItem.cpp`, `TrickItem.cpp`, `LeadMarkItem.cpp`, `src/paint/CardRenderer.cpp`, `CardShadow.cpp` |
+| `table/seatPanel.ts` | `table/`: the plate, the slim card, the pill's words (`pillFor`), presence and the countdown ring, rewritten | `SeatItem.cpp` |
+| `table/hand.ts` | `table/`: the hand and its touches ([§6.3](#63-motion-and-touch)), rewritten | `HandItem.cpp`, `src/core/CardOrder.cpp` |
+| `table/bidStrip.ts`, `bidBubble.ts`, `foreheadNotice.ts` | `table/`: the bids, the bubble over a player, and the notice, rewritten | `BidStripItem.cpp`, `BidBubbleItem.cpp`, `ForeheadNoticeItem.cpp` |
+| `table/phoneChrome.ts`, `roundPanel.ts`, `trickPanel.ts`, `scoreboard.ts`, `edgePanel.ts`, `buttons.ts` | `table/`: the chip, the line above your hand, the panels, their tabs and the buttons. What each says (`chipLinesFor`, `promptLineFor`, `fieldsFor`, `rowsFor`) is ported; the drawing is rewritten | `RoundPanelItem.cpp`, `TrickPanelItem.cpp`, `ScoreboardItem.cpp`, `PanelTabItem.cpp`, `TableButtonItem.cpp` |
+| `table/view.ts`, `renderer.ts` | The table screen, which gives each piece its place, rewritten | `TableScene.cpp` |
+| `play/store.ts`, `queue.ts`, `foreheadNotice.ts`, `model.ts`, `motion.ts` | `play/`, ported with their tests ([§4.5](#45-the-store-and-the-playback-queue)) | `src/table/Motion.cpp` |
+| `play/sheets.ts`, `flow.ts` | `play/`: which sheet is up, and when a solo game pauses, ported | – |
+| `play/announce.ts`, `table/names.ts`, `cardNames.ts` | TalkBack's announcements and labels, ported ([§8](#8-accessibility)) | `src/table/CardText.cpp` |
+| `i18n/person.ts` | `i18n/`: sentences about people, ported ([§6.6](#66-languages)) | `src/table/PersonText.cpp` |
+| `sheets/*.ts`, `lobby/*Sheet.ts`, `lobby/menuPage.ts` | `sheets/` and `pages/`, rewritten ([§5.5](#55-menus-pages-and-sheets)) | `src/ui/`, for the sheets both have |
+| `sheets/scoreRace.ts` | `sheets/`: the race's order, scale and timing, ported with its tests | `src/ui/ScoreRace.cpp` |
+| `lobby/setup.ts`, `online.ts`, `lobby.ts`, `profile.ts`, `catalogue.ts` | `pages/`: the forms' rules, ported with their tests | `NewGameDialog.cpp` |
+| `lobby/notices.ts`, `net/stillHere.ts`, `lobby/restartNotice.ts` | `table/` and `pages/`: the notices' words, order and times, ported | – |
+| `net/connection.ts` | `link/`: when to reconnect, and when not to, ported ([§4.1](#41-one-protocol-three-sources)) | – |
+| `tutorial/*.ts`, `table/openCards.ts` | `tutorial/` ([§4.9](#49-the-tutorial)) | `src/tutorial/`, `src/ui/CoachLayer.cpp` |
+| `table/fullscreen.ts`, `phoneControl.ts`, `rotateHint.ts`, `tooSmall.ts`, `menu/`, `play/keyboard.ts`, `lobby/languageDialog.ts`, `flags.ts`, `address.ts`, `net/forgotten.ts`, `storage/`, `about/`, `dom/`, `look/`, `dev/` | **Not ported.** They serve the browser, the desktop's table or the web app's own tests. The keyboard's keys are in [§8](#8-accessibility), and what is stored in [§7.4](#74-settings-and-identity) | – |
 
 ### 6.5 Assets
 
-- **One import tool**, `tools/import_assets.py`, using Pillow as `build_mockup.py` and the page
-  plan's §9 do. It reads the desktop repository's `resources/` at a given commit and writes:
-  - the cards as WebP, wide enough for the largest card on the densest screen (about 400 px; phase
-    1 measures it);
+- **One import tool**, `tools/import_assets.py`, using Pillow, as the web repository's tool of the
+  same name does. It reads the desktop repository's `resources/` at a given commit and writes:
+  - the cards as WebP, wide enough for the largest card on the densest screen (about 400 px; phase 1
+    measures it);
   - the portraits and the table's textures as WebP;
   - the fonts (Cinzel Decorative, Belleza, Alegreya Sans) into `res/font`, with their OFL licences;
-  - `avatars.json` and `player_names.json`, copied;
   - a manifest that records the desktop commit.
+- **The names and portraits players may have** (`player_names.json`, `avatars.json`) come from the
+  server submodule's `protocol/catalogues/`, the copies the core is built with.
 - **The card back** is painted by the desktop client, not loaded from a file. Port it as a Compose
-  drawing.
+  drawing, from `CardRenderer.cpp`'s `paintBack()`.
 - **Size.** The App Bundle splits the native libraries by ABI and the art by density. Aim for a
   download under about 15 MB.
 
 ### 6.6 Languages
 
-- **Android's string resources** (`values/` and `values-ro/`), imported from the desktop's
-  `i18n/romanian_whist_desktop_ro_RO.ts` (211 strings) by `tools/import_ts.py`, as the page plan's
-  §10 imports them for the page. The new strings (the pages, online play, notifications) are
-  added by hand in both languages.
-- **Plurals follow Qt's Romanian rule**, ported as a Kotlin function. Android's `<plurals>` follow
-  CLDR, which disagrees with Qt's rule on some numbers above 100 (page plan §10), and the reviewed
-  translation was written against Qt's.
-- **Gender agreement:** port `src/table/PersonText.cpp`.
-- **The per-app language.** The main menu's language button calls
-  `AppCompatDelegate.setApplicationLocales`. A `locales_config.xml` lists English and Romanian, so
-  Android's own settings offer them too.
+- **The words are the web app's**, in English and Romanian. Its two catalogues,
+  `src/i18n/ro.desktop.json` (417 entries, from the desktop client) and `src/i18n/ro.page.json` (238
+  of its own), hold wording the owner has already reviewed on small touch screens.
+  `tools/import_strings.py` turns the entries the app uses into Android's string resources
+  (`values/` and `values-ro/`), with names made from their context and source. It runs from phase 1,
+  so no screen is ever built in one language only.
+- **Words about a browser are not taken over.** The app has its own for each, in both languages: the
+  reload message, the wait after too many connections ("The page tries again…"), "What this page
+  keeps in your browser", "Press Ctrl+C", full screen, and every "click". Where the web app has two
+  wordings, for a mouse and for a finger, the app has the finger's.
+- **Plurals are Android's `<plurals>`.** The Romanian was written against Qt's plural rule, and the
+  web repository checked that Android's rule, CLDR's, agrees with it on every whole number.
+- **Gender agreement:** port `src/i18n/person.ts`.
+- **The per-app language.** The app starts in the phone's language: Romanian if that is Romanian,
+  and English otherwise. Settings has a Language row, which calls
+  `AppCompatDelegate.setApplicationLocales`. A `locales_config.xml` lists the two, so Android's own
+  settings offer them too, and AppCompat keeps the choice on Android 12 and earlier
+  (`autoStoreLocales`).
 - **No sentences arrive from outside.** The protocol carries none, and a notification's text is
   written by the app from the push's data.
 
@@ -662,60 +889,88 @@ app draws. Desktop paths are in the desktop repository.
 
 ### 7.1 Orientation and size
 
-- **The activity asks for `sensorLandscape`.** It declares `android:appCategory="game"`, which
-  exempts it from Android 16's rule that large screens ignore an app's orientation when it targets
-  API 36.
-- **It stays resizable**, and split screen and freeform windows are allowed. The window decides
-  ([§5.1](#51-choosing-a-layout)): taller than wide brings the rotate page, and under 640 × 360 the
-  too-small page. A solo game pauses while either shows.
+- **The activity asks for `sensorLandscape`,** so the phone turns the app and not the player.
+  Android 16 and 17 ignore such a request on large screens, except for games. The app declares
+  `android:appCategory="game"`, which makes it one.
+- **It stays resizable,** and split screen and freeform windows are allowed. There Android decides
+  the window's shape, and the window decides the table ([§5.1](#51-choosing-a-table)): taller than
+  wide brings the turn page, and one too small for the game brings the too-small page. A solo game
+  pauses while either shows.
+- **The turn page** also says what helps in split screen: a wider window, or turning the device,
+  which puts the two apps one above the other.
 
 ### 7.2 Edge to edge, immersive, the cutout
 
-- **Edge to edge everywhere**, which Android enforces for apps targeting API 35.
-- **During a game in the small layout** (a phone held sideways), the system bars are hidden with
-  `WindowInsetsControllerCompat`, and a swipe shows them for a moment. On larger windows they stay,
-  as in the mock-up's foldable and tablets.
-- **The camera cutout.** The table may run under it, and the controls keep clear of it, using
-  `WindowInsets.displayCutout`.
+- **Edge to edge everywhere,** which Android enforces for apps that target API 35 and later.
+- **At the phone's table the system bars are hidden,** with `WindowInsetsControllerCompat`, and a
+  swipe shows them for a moment. This is what the web app's Full screen button is for, and here
+  nobody has to press it. On the menus, the pages and the compact table they stay.
+- **The camera cutout.** The table's wood and the background may run under it. The buttons, the
+  chip, the plates, the panels and your cards keep clear of it, with `WindowInsets.displayCutout`:
+  the layout is given the window less the cutout.
 
 ### 7.3 Back
 
-- **At a table, Back opens the pause menu** (solo) or the menu (online), so Back never throws a
-  game away. In a sheet, Back closes the sheet. On a page, it goes to the main menu.
-- **On the main menu, Back leaves the app.** There is no Quit, and a game in progress waits on the
-  main menu.
-- **Predictive back:** `enableOnBackInvokedCallback`, and Compose's `PredictiveBackHandler` for
-  the sheets.
+- **At a table, Back opens the menu list,** which pauses a solo game, so Back never throws a game
+  away. With the list open, Back closes it and the game goes on.
+- **In a sheet or on a page, Back closes the top one.** In a form it keeps what was typed for the
+  next time it opens, until the app is closed.
+- **In the lobby,** Back asks before it leaves the table, with the sheet that Leave table opens.
+- **In the tutorial,** Back asks before it leaves the lesson.
+- **On the main menu, Back leaves the app.** There is no Exit button, and a game in progress waits
+  on the main menu.
+- **The predictive animation** (the sheet or page starts to move with the finger) comes with
+  AndroidX's NavigationEvent library, which replaced Compose's `PredictiveBackHandler`. It is on by
+  default for apps that target API 36.
 
 ### 7.4 Settings and identity
 
-- **DataStore** holds:
-  - the animation speed;
-  - vibrate when it's my turn, and keep the screen on;
-  - notifications for online tables;
-  - your name, gender and portrait;
-  - the server's token (server plan §9).
-- **The token is backed up** with the app's data, so a new phone carries on as the same member.
-  That is harmless: the token only reclaims a seat.
+**The Settings screen** is a page of its own, reached from the main menu and from the menu list. Its
+rows apply as they are changed; nothing has to be saved:
+
+- **The game:** bot speed and "Wait for me after each round", for a solo game that is on, as in the
+  web app; card animations.
+- **This phone:** the language; vibrate when it's my turn; keep the screen on; turn notifications,
+  which shows whether Android allows them and opens Android's own setting when it does not.
+- **About:** the app's version and commit, the server's and the protocol's, the licence, the link to
+  the source, the open-source licences ([§11.8](#118-licences)), the privacy policy and "Report a
+  problem". What the web app's About sheet says about the browser is not here.
+
+**DataStore** holds:
+
+- those settings;
+- your name, gender and portrait for online tables;
+- the last New Game ([§4.8](#48-what-the-screens-remember)), once, and not once for each language as
+  in the web app;
+- the server's token, and the FCM token, in a file of their own.
+
+**The server's token stays on this phone.** It is what tells the server who you are, and the server
+lets it be used in one place at a time. If it were part of a backup, a new tablet set up from this
+phone's backup would be the same player: each time one connected, the other would be thrown out of
+its table. So the two tokens are left out of backups ([§11.11](#1111-network-and-backups)), and a
+new device is a new player with the same name and portrait. A token the server does not know is
+replaced by the one in its `welcome`.
 
 ### 7.5 Links, QR codes and sharing
 
-- **App Links.** `https://<host>/t/<code>` with `autoVerify`; the server serves `assetlinks.json`
-  (W5). A link opens Join with the code filled in. On a phone without the app, the same link opens
-  the web client.
-- **QR codes.**
-  - The lobby draws the table's link as a QR code with ZXing's core.
-  - Join's "Scan the table's QR code" opens Google's code scanner, which needs no camera
-    permission.
-  - On a phone without Google Play services, the camera app reads the code and the App Link opens
-    the app.
-- **Share link** opens Android's share sheet (`Intent.ACTION_SEND`) with the link.
+- **App Links.** `https://online.ewhist.ro/t/<code>` with `autoVerify`, and `assetlinks.json` on
+  that address (W5). A link opens Play online with the code filled in. On a phone without the app,
+  the same link opens the web app.
+- **When Android does not open the app for a link** (the player turned it off, or the check failed),
+  the web app opens, and the game is played there. Nothing is lost.
+- **The lobby has Share and Show QR code.** Share opens Android's share sheet (`Intent.ACTION_SEND`)
+  with the link, whose own Copy is there too. The QR code is drawn with ZXing's core, large, dark on
+  a light ground whatever the app's theme.
+- **Play online's "Scan a QR code"** opens Google's code scanner, which needs no camera permission.
+  On a phone without Google Play services the button is not shown: the camera app reads the code,
+  and the App Link opens the app.
+- **A link opened during a game never ends that game by itself.** The app asks whether to leave the
+  table you are at and join the other. A solo game that is left this way waits on the main menu.
 
 ### 7.6 Turn notifications
 
 - **Asked for in context.** The lobby says what notifications are for, and asks for the
-  `POST_NOTIFICATIONS` permission only after a tap (the mock-up's `notifyAsk`). The app never asks
-  at launch.
+  `POST_NOTIFICATIONS` permission only after a tap. The app never asks at launch.
 - **Two channels:** "Your turn at an online table" (high importance), and "Table news" (low) for
   drops and returns.
 - **The notification** is built by the app from the push's data, in the app's language:
@@ -726,15 +981,19 @@ app draws. Desktop paths are in the desktop repository.
   - **Open** goes straight to the table, with the time left on your turn timer.
   - **Let the computer play** calls the server's `delegate` over HTTPS (W5), from a broadcast
     receiver with `goAsync()`. It needs no WebSocket and no open app.
+- **It goes away by itself** when the move is made, when its time is up, and when the app is opened.
+- **"Are you still there?"** comes the same way when the app is in the background, and Open answers
+  it.
 - **Solo games never notify.** They wait.
 
 ### 7.7 Shortcuts, haptics, the screen
 
 - **Launcher shortcuts:** New Game and Join a table always, and Resume while a solo game waits
   (`ShortcutManagerCompat`).
-- **A short buzz when your turn comes.** It is a setting, on by default.
-- **The screen stays on** during a game (`View.keepScreenOn`). It is a setting, on by default.
-- **A splash screen with the logo**, through AndroidX's SplashScreen library, so that Android 8 to
+- **A short buzz when your turn comes,** for a bid or a card. It is a setting, on by default.
+- **The screen stays on** while a game is on the screen (`View.keepScreenOn`), but not while it is
+  paused or over. It is a setting, on by default.
+- **A splash screen with the logo,** through AndroidX's SplashScreen library, so that Android 8 to
   11 show the same as 12 and later. It stays until the saved solo game, if there is one, has been
   read, so the main menu opens with its Resume card already in place.
 
@@ -742,29 +1001,32 @@ app draws. Desktop paths are in the desktop repository.
 
 ## 8. Accessibility
 
-- **Touch targets are at least 48 dp**, with at least 8 dp between the bids. In the scaled layout
-  they are 48 design dp, so at least 48 dp on the screen.
+- **Touch targets are at least 48 dp** on the screen ([§5.2](#52-drawing-and-scaling) says how). Two
+  cases are smaller: the cards of a full hand, which overlap, so each shows about half its width;
+  and, on a phone with its display size turned up, nine bids in one row.
 - **TalkBack:**
-  - every seat is labelled with its name, its taken/bid, and whether the player is playing, away
-    or replaced (the mock-up's `seatLabel`);
-  - every card is labelled as the desktop plan's §20 says: "Queen of spades, playable";
+  - every player is labelled with their name, taken/bid, and whether they are playing, away or
+    replaced (`seatLabelFor` in the web app's `src/table/names.ts`);
+  - every card is labelled as `handLabelFor` there says it: "Queen of spades, playable";
   - each bid is a button, "Bid 3", or "2, not allowed";
-  - moves are announced in a polite live region ("Ana plays the queen of hearts"), as the page
-    plan's §11 says;
-  - a card is a button, so TalkBack's double tap, which is a tap, plays the card it has just read.
+  - the round chip is read as one sentence (`chipSentence`), which also says that it opens the
+    scores;
+  - moves are announced in a polite live region, with the sentences of `src/play/announce.ts`: "Ana
+    plays the queen of hearts";
+  - an icon button has its name as its label, and shows it on a long press;
+  - a card is a button, so TalkBack's double tap plays the card it has just read.
 - **Colour is never the only cue.**
   - Legal cards are lifted as well as lit.
-  - The forbidden bid is struck through.
-  - Your turn is marked with an arrow and a ring.
-  - The winning card's halo is light, not a hue. It must stay distinct in greyscale; check it with
+  - The forbidden bid is struck through, and so is a missed bid in the history.
+  - Your turn is said by the line above your hand and marked on your plate.
+  - The winning card's glow is light, not a hue. It must stay distinct in greyscale; check it with
     the developer option "Simulate color space", set to monochromacy.
-- **Text size.** [§5.2](#52-drawing-at-640--360-and-scaling) says how the layouts take it. Check
-  130 % and Android's largest, 200 %.
-- **Reduced motion:** "Remove animations" counts as the animation speed Off.
-- **Keyboard**, for tablets with keyboards and ChromeOS: the desktop plan's §20 keys. Digits bid,
-  arrows move the selection, Enter plays, and Esc closes a sheet.
-- **Compose's controls carry their roles.** The mock-up's own switches, sliders and tabs did not,
-  and its README lists them as left to the app.
+- **Text size.** [§5.2](#52-drawing-and-scaling) says how the tables, sheets and pages take it.
+  Check 130 % and Android's largest, 200 %.
+- **Reduced motion:** "Remove animations" counts as the card animations' Off.
+- **Keyboard,** for tablets with keyboards and ChromeOS: the web app's keys (`src/play/keys.ts`),
+  without its menu shortcuts. Digits bid and play, arrows move the selection, Enter plays, Space
+  goes on between rounds, and Esc closes a sheet.
 
 ---
 
@@ -772,42 +1034,54 @@ app draws. Desktop paths are in the desktop repository.
 
 ### 9.1 The layouts
 
-`layout/` is pure Kotlin, so it is tested on the JVM, without a device. The tests port the
-mock-up's overlap checker, the script that guarded the mock-up through three reviews. They run
-for:
+`layout/` is pure Kotlin, so it is tested on the JVM, without a device. Two sets of tests hold it:
 
-- every window from 640 × 360 to 1280 × 800: the mock-up's devices, plus 780 × 360 and 800 × 360;
-- every table size, 2 to 6;
-- font scales 1, 1.3 and 2.
+**The numbers are the web app's.** `tools/layout_numbers/` holds a small script that runs the web
+app's own functions (`layoutChoiceFor`, `layoutPhone`, `handSlots`, `noticeBox`, `layOutCompact`,
+`placePhoneRows` and `placeCompactRows`) in Node and writes what they give to JSON under
+`app/src/test/resources/layouts/`, with the web commit it ran at. The Kotlin port must give the same
+numbers, each within 1e-6.
 
-They assert:
+- They cover the windows of the web app's own tests (`tests/unit/phone.test.ts`,
+  `compactLayout.test.ts`) and the ones in [§5.1](#51-choosing-a-table)'s second table, 2 to 6
+  players, played and watched, with the short and the long panel sizes those tests use.
+- The web repository's own tools are enough to run it. Vite brings a bundler, `rolldown`, which
+  turns the TypeScript into one file that Node runs. This was tried when the plan was updated, and
+  takes under a second.
+- When the web app's layout changes, the script runs again, the numbers change, and the tests show
+  what the port has to follow.
 
-- **No two pieces overlap**, among the seats, the controls, the strips and the hand, with a lifted
-  card counted.
-- **The side panels stay off the wood.**
-- **The bid strip fits its band**, or has dropped its note.
-- **The hand shows a third of every card**, and **your plate leaves 31 % of every card** above it.
-- **Nothing that takes a tap** lies under the system bars or the camera cutout.
-- **Plates keep 4 apart**, or have reached the 0.8 floor, which the test reports.
+**The app's own sizes overlap nothing.** With 48 dp targets the app's numbers are not the web app's,
+so the overlap checks of the web app's two test files are ported too, and run with the app's
+parameters, for every window from the smallest the app draws to 1920 × 1080, every number of
+players, and font scales 1, 1.3 and 2. They assert:
+
+- **no two pieces overlap,** among the players, the buttons, the chip, the bids, the panels that are
+  open from the start with their tabs, and your plate;
+- **at least half of each card in your hand shows;**
+- **a target takes 48 dp,** or the test reports the window and how much it has;
+- **everything is inside the window** less the system's insets and the cutout, but for the foot of
+  your hand.
 
 ### 9.2 The protocol
 
 The tests decode every fixture in the server repository's `protocol/fixtures/`, read through the
 submodule, with the app's own decoder. A field renamed in the app fails here at once, and one
-renamed in the server fails once the submodule moves to that commit (server plan §6.9).
+renamed in the server fails once the submodule moves to that commit.
 
 ### 9.3 The store and the queue
 
-These run scripted sequences of fixtures, on kotlinx-coroutines-test's virtual time, with Turbine
-reading the flows. The four seconds of Undo, a turn timer's minute and the animations' timings then
-take no real time, and land on the exact millisecond. They check that:
+The web app's tests of `store.ts`, `queue.ts` and `foreheadNotice.ts` are ported with the code. They
+run scripted sequences of messages, on kotlinx-coroutines-test's virtual time, with Turbine reading
+the flows. A turn timer's minute and the animations' timings then take no real time, and land on the
+exact millisecond. They check that:
 
-- snapshots apply in order;
-- each event is animated before its snapshot shows;
+- snapshots apply in order, and each event is animated before its snapshot shows;
 - the queue catches up without animation when it falls behind;
 - a sync replaces everything;
-- the hand locks after a play;
-- Undo has its four seconds, and they wait while a game is paused.
+- the hand locks after a play, and rests after a press;
+- the Forehead notice holds the bids, lets them go in order when OK is pressed, closes at half the
+  time to bid, and gives way to anything else that happens.
 
 ### 9.4 The core on the phone
 
@@ -816,51 +1090,56 @@ check the bridge:
 
 - a scripted solo game runs to the end;
 - destroying a game joins its thread;
-- a record replays to the same snapshot it was taken at.
+- a record replays to the same snapshot it was taken at;
+- the library loads on a device with 16 KB memory pages (an emulator image has them).
 
 They run on Gradle's managed devices ([§11.3](#113-emulators-when-wanted)): on the owner's machine
 only when the owner asks ([§10](#10-building-and-running-locally)), and on CI before a release.
 
 ### 9.5 The look
 
-- **Roborazzi, on Robolectric's native graphics, renders each screen from fixtures**, with no
-  device. It renders at the mock-up's devices (640 × 360, 915 × 412, 829 × 690, 960 × 600,
-  1280 × 800, a phone held upright and split screen), at the default and 130 % text.
+- **Roborazzi, on Robolectric's native graphics, renders each screen from fixtures,** with no
+  device. The table states are the server's `protocol/look/*.json` and the web app's
+  `tests/look/fixtures/*.json`: 42 of them, most of the sheets among them, which
+  `tools/import_fixtures.py` copies. It renders at the windows of [§5.1](#51-choosing-a-table)'s
+  second table, at the default and 130 % text, in both languages.
 - **The screens' previews are the screenshot tests.** Each screen has Compose previews at those
-  devices and text sizes, fed from fixtures. Roborazzi's preview support turns every preview into a
+  windows and text sizes, fed from fixtures. Roborazzi's preview support turns every preview into a
   screenshot test, so a new screen gets its tests by getting its previews, which Android Studio
   shows too. Tests that need a touch or a timing (a lifted card, a sheet half open) are written by
   hand.
 - **Its pictures are committed as references, and CI checks every pull request against them**
-  ([§11.2](#112-screenshot-references)). A change to how a screen looks shows up in the pull
-  request as a changed picture.
-- **The mock-up's pictures of the same screens are the reference** for where things go. Phase 1
-  commits a script that takes them, and the pictures, under `docs/android-client-mockup/`. A
-  script pairs each of the app's shots with its namesake as
-  `compare-<device>-<screen>.png`, app on the left and mock-up on the right, in a git-ignored
-  folder.
-- **For the shared pieces, the desktop client's pictures are the reference:** its
-  `tests/ScreenshotTool.cpp` shots, against the app's desktop layout
-  ([§6.1](#61-who-decides-what)).
-- **Each visual phase ends by linking these comparisons**, with a line or two on what matches and
-  what still differs, as the desktop repository does for its redesign phases.
-- **Every difference that remains is one the platform forces or the owner has accepted**, and the
+  ([§11.2](#112-screenshot-references)). A change to how a screen looks shows up in the pull request
+  as a changed picture.
+- **The web app's pictures of the same states are what the app is compared with.** Its look page
+  (`look.html?shot=…&lang=…`, built with `npm run build:look`) draws any of those fixtures in any
+  window. `tools/web_shots/` opens it at the app's sizes, under a finger, and `tools/pair_shots.py`
+  puts each of the app's shots beside its namesake as `compare-<window>-<state>.png`, app on the
+  left and web app on the right, in a git-ignored folder.
+- **For the pieces drawn on the Canvas,** compare with the desktop client's pictures too: its
+  `tests/ScreenshotTool.cpp` shots.
+- **Each visual phase ends by linking these comparisons,** with a line or two on what matches and
+  what still differs.
+- **Every difference that remains is one the platform forces, one
+  [§2.4](#24-where-android-does-it-its-own-way) lists, or one the owner has accepted,** and the
   phase's outcome names it.
 
 ### 9.6 End to end
 
-- **Phase 7:** the app on an emulator and two browser pages play a game, with a drop and a return,
-  at a local server. The server and the page are built from a `romanian_whist_web` checkout whose
-  submodule points at the server commit this repository's submodule points at (its README says how).
-  App Links are tested with `adb shell am start` on a table's link.
-- **Phase 8:** the turn notification, against a test Firebase project.
-- **On a real phone, once per phase from phase 6:** the developer option "Don't keep activities"
-  and `adb shell am kill` during a solo game; the game must resume at the same trick.
+- **Phase 4:** the app on an emulator plays a whole solo game at a local server, built from this
+  repository's submodule.
+- **Phase 6:** the app and two browser tabs with the web app play a game, with a drop and a return,
+  at the same local server. App Links are switched on by hand for the debug build
+  (`adb shell pm set-app-links`) and tested with `adb shell am start` on a table's link.
+- **Phase 9:** the turn notification, against a test Firebase project.
+- **On a real phone, once per phase from phase 7:** the developer option "Don't keep activities" and
+  `adb shell am kill` during a solo game; the game must resume at the same trick.
 
 ### 9.7 Accessibility checks
 
 The UI tests run with Android's Accessibility Test Framework checks on: touch targets, contrast and
 missing labels. A failure fails the test, so [§8](#8-accessibility) stays true as screens change.
+The two cases [§8](#8-accessibility) allows are the only suppressions, each named in the code.
 
 ### 9.8 Performance
 
@@ -870,14 +1149,14 @@ missing labels. A failure fails the test, so [§8](#8-accessibility) stays true 
 
 Compose's `StateRestorationTester` checks [§4.8](#48-what-the-screens-remember) for each screen:
 what was typed, chosen, opened or scrolled is still there after the state is saved and restored.
-Phase 6's `am kill` test does the same for a whole solo game.
+Phase 7's `am kill` test does the same for a whole solo game.
 
 ---
 
 ## 10. Building and running locally
 
 **The owner's machine rules apply unchanged.** The section "Never freeze the owner's computer" in
-the desktop repository's `CLAUDE.md` goes into this repository's `CLAUDE.md`, with their Android
+the web repository's `CLAUDE.md` goes into this repository's `CLAUDE.md`, with their Android
 equivalents:
 
 - **Gradle** runs as `nice -n 19 ./gradlew …`, with `org.gradle.workers.max=2` and a capped heap
@@ -890,19 +1169,26 @@ equivalents:
 - **The emulator only when the owner asks**, headless (`-no-window`) for tests and with two cores
   (`-cores 2`). Roborazzi's JVM screenshots are the day-to-day check.
 
-The comment rules in the desktop and engine repositories' `CLAUDE.md` go in too.
+The comment rules in the other repositories' `CLAUDE.md` go in too, and so does the web repository's
+rule on its name: it is "the web app", never "the page", in everything written here.
 
-**What the owner's machine needs**, to be checked in phase 1 (none of it may be installed yet):
+**What the owner's machine needs.** As of 2026-12-27:
 
-- a JDK, 17 or 21;
-- the Android SDK's command-line tools, the platform and build tools;
-- an NDK, and the SDK's CMake;
-- an x86_64 emulator image.
+- **It has** a JDK (21) and, in `~/Android/Sdk`, the platforms up to 36, build tools, platform tools
+  (`adb`), the emulator and an Android 16 system image. The tools are not on the `PATH`, and
+  `ANDROID_HOME` is not set.
+- **It lacks** an NDK (r28 or later), the SDK's CMake, the SDK's command-line tools, and, for the
+  managed devices, an Android 8.0 image and one with 16 KB pages. Phase 1 installs the first three,
+  and asks first: the NDK is large.
+
+**A local server** for the debug build is the submodule's own server, built and run as its
+`README.md` says, under its machine rules.
 
 **CI** runs on GitHub's machines, never on the owner's ([§11.1](#111-continuous-integration)).
 
-**Pull requests:** change a PR's title or description through the REST API, as the other
-repositories do. `gh pr edit` fails on the owner's repositories with a "Projects (classic)" error.
+**Pull requests** go against `master`. Change a PR's title or description through the REST API, as
+the other repositories do. `gh pr edit` fails on the owner's repositories with a "Projects
+(classic)" error.
 
 ---
 
@@ -910,14 +1196,16 @@ repositories do. `gh pr edit` fails on the owner's repositories with a "Projects
 
 ### 11.1 Continuous integration
 
-- **GitHub's own Linux runners, and no self-hosted ones** (the owner's call, 2026-10-30). CI never
-  runs on the owner's machine, so the machine rules do not bind it, but it keeps fixed worker counts
-  so that its runs are predictable.
+- **GitHub's own Linux runners, and no self-hosted ones** ([D23](#14-decisions-with-defaults)). CI
+  never runs on the owner's machine, so the machine rules do not bind it, but it keeps fixed worker
+  counts so that its runs are predictable.
 - **One workflow runs on every pull request and every push to `master`:**
   - **formatting and static analysis:** ktlint and detekt for Kotlin, Android Lint with warnings as
     errors, and the Kotlin compiler's warnings as errors;
   - **the debug and release builds.** The release build runs R8 with resource shrinking, so a
     missing keep rule (for kotlinx.serialization or the JNI bridge) fails on CI, not on a phone;
+  - **the 16 KB check,** once there is native code: every `.so` file in the bundle is aligned for 16
+    KB memory pages, which Google Play requires;
   - **the JVM tests:** layouts, protocol, store and queue, and the UI flows on Robolectric;
   - **the screenshot check** against the committed references ([§11.2](#112-screenshot-references));
   - **the size check** ([§11.6](#116-performance)) and **the licence check**
@@ -936,33 +1224,33 @@ repositories do. `gh pr edit` fails on the owner's repositories with a "Projects
   `contents: read` unless a job needs more.
 - **So is where libraries come from.** The build's projects may not add repositories of their own
   (`FAIL_ON_PROJECT_REPOS`), and Google's repository serves only Google's and AndroidX's groups.
-- **`master` takes a pull request only when CI is green.** Branch protection, with the workflow as
-  a required check, is set by the owner in GitHub's settings; phase 1 asks for it.
+- **`master` takes a pull request only when CI is green.** Branch protection, with the workflow as a
+  required check, is set by the owner in GitHub's settings; phase 1 asks for it. On GitHub's free
+  plan it works only on a public repository ([§11.9](#119-the-repository)).
 - **Dependency updates come as pull requests** from Dependabot, weekly and grouped, for the version
   catalog, the Gradle wrapper and the workflows' actions. Each must pass CI like any other pull
   request.
 
 ### 11.2 Screenshot references
 
-- **Roborazzi's reference pictures are committed to git directly, not to Git LFS** (the owner's
-  call, 2026-10-30), under `app/src/test/screenshots/`.
+- **Roborazzi's reference pictures are committed to git directly, not to Git LFS**
+  ([D24](#14-decisions-with-defaults)), under `app/src/test/screenshots/`.
 - **They are recorded and checked on Linux only**, by Robolectric's native graphics with the app's
   own bundled fonts. CI and the owner's machine then render the same pixels, where a Mac or another
   font would not.
 - **A reference changes only on purpose:** in a pull request that means to change how a screen
   looks, in a commit of its own, recorded with Roborazzi's record task. The reviewer sees the old
   and new pictures in the diff.
-- **The mock-up's pictures are not CI's references.** They stand beside the app's in the side-by-side
-  comparisons of [§9.5](#95-the-look), which a person judges.
+- **The web app's pictures are not CI's references.** They stand beside the app's in the
+  side-by-side comparisons of [§9.5](#95-the-look), which a person judges.
 - **Size.** A few hundred pictures of tens of kilobytes each. Every re-recording adds to the
   history, which is why references change only on purpose.
 
 ### 11.3 Emulators, when wanted
 
-- **Gradle's managed devices** declare two headless emulators in the build: Android 8.0 (the
-  oldest, [D3](#14-decisions-with-defaults)) and the newest, both phone-sized and held sideways.
-  One Gradle task starts them, runs the instrumented tests ([§9.4](#94-the-core-on-the-phone)) and
-  stops them.
+- **Gradle's managed devices** declare two headless emulators in the build: Android 8.0 (the oldest,
+  [D3](#14-decisions-with-defaults)) and the newest, both phone-sized and held sideways. One Gradle
+  task starts them, runs the instrumented tests ([§9.4](#94-the-core-on-the-phone)) and stops them.
 - **On the owner's machine** they run only when the owner asks, as the machine rules say.
 - **On CI** they run in a workflow started by hand, and in the release workflow. GitHub's Linux
   runners have the hardware acceleration the emulator needs.
@@ -970,8 +1258,8 @@ repositories do. `gh pr edit` fails on the owner's repositories with a "Projects
 ### 11.4 Releases
 
 - **Versions come from tags.** A tag `vX.Y.Z` on `master` names the release. `versionName` is
-  `X.Y.Z`, and `versionCode` is X × 10 000 + Y × 100 + Z, so it only ever grows. Each release has
-  an entry in `CHANGELOG.md`.
+  `X.Y.Z`, and `versionCode` is X × 10 000 + Y × 100 + Z, so it only ever grows. Each release has an
+  entry in `CHANGELOG.md`.
 - **The tag starts the release workflow**, which:
   - builds the signed App Bundle;
   - uploads it to Google Play's internal testing track, with Gradle Play Publisher, along with R8's
@@ -982,23 +1270,31 @@ repositories do. `gh pr edit` fails on the owner's repositories with a "Projects
   key, as GitHub secrets in a `release` environment that waits for the owner's approval. The Play
   service account's key is a secret there too. Nothing secret is ever in the repository. If the
   upload key leaks, Google Play can replace it.
-- **The Firebase configuration file, `google-services.json`, is committed.** It holds the
-  project's public identifiers, not secrets. The server's service-account key (W5) is the secret.
-- **Moving a release on** from internal to closed testing, and to production with a staged
-  rollout, is the owner's, in the Play Console. A rollout widens only while Android vitals stay
-  within [§11.6](#116-performance)'s targets.
-- **`assetlinks.json`** (W5) names the app signing certificate's fingerprint, which the Play
-  Console shows once the app is set up.
+- **The Firebase configuration file, `google-services.json`, is committed.** It holds the project's
+  public identifiers, not secrets. The server's service-account key (W5) is the secret.
+- **Moving a release on** from internal to closed testing, and to production with a staged rollout,
+  is the owner's, in the Play Console. A rollout widens only while Android vitals stay within
+  [§11.6](#116-performance)'s targets.
+- **`assetlinks.json`** (W5) names the app signing certificate's fingerprint, which the Play Console
+  shows once the app is set up there, which can be done long before the release. The debug build is
+  not named in it. Its links are switched on by hand, with `adb shell pm set-app-links`.
+- **A new personal developer account cannot publish at once.** If the owner's Google Play account is
+  a personal one made after 13 November 2023, Google asks for a closed test with at least 12 people
+  who stay in it for 14 days before the app may go to production. Find the testers before phase 11
+  starts.
+- **The target API moves every year.** Google Play sets the least `targetSdk` for updates each
+  August. Raising it is a pull request of its own, after reading that Android version's behaviour
+  changes.
 
 ### 11.5 Old app versions and the server
 
-- **The app sends its protocol version in `hello`.** The server accepts the current and the
-  previous one (W6, [§3.4](#34-w6-old-app-versions)).
-- **An app too old for the server shows an "Update needed" page** instead of the lobby, with
-  Google Play's in-app update (the immediate flow). Solo games still work on it.
-- **The order of a change to the protocol:** the server learns the new version while keeping the
-  old one; the app release that speaks the new one is published; only then may a later deploy drop
-  the old one.
+- **The app sends its protocol version in `hello`,** 2 as this is written. The server is to accept
+  the current and the previous one (W6, [§3.4](#34-w6-old-app-versions)).
+- **An app too old for the server shows an "Update needed" page** instead of the lobby, with Google
+  Play's in-app update (the immediate flow). Solo games and the tutorial still work on it.
+- **The order of a change to the protocol:** the server learns the new version while keeping the old
+  one; the app release that speaks the new one is published; only then may a later deploy drop the
+  old one.
 
 ### 11.6 Performance
 
@@ -1013,9 +1309,8 @@ Budgets, measured on the reference phone ([D21](#14-decisions-with-defaults)):
 | Crashes, in Android vitals' user-perceived crash rate | Under 0.5 %. Google Play's threshold for bad behaviour is 1.09 % |
 | Freezes, in Android vitals' user-perceived ANR rate | Under 0.1 %. Google Play's threshold is 0.47 % |
 
-- **Macrobenchmark** measures the start and a scripted trick's frame times
-  (`StartupTimingMetric`, `FrameTimingMetric`). It runs on a real phone, when the owner asks and
-  before each release.
+- **Macrobenchmark** measures the start and a scripted trick's frame times (`StartupTimingMetric`,
+  `FrameTimingMetric`). It runs on a real phone, when the owner asks and before each release.
 - **A Baseline Profile** recorded from the same journeys ships in the app. It makes Compose's first
   frames faster.
 - **CI checks the download size** with bundletool's size estimate for a reference phone, and fails
@@ -1024,8 +1319,9 @@ Budgets, measured on the reference phone ([D21](#14-decisions-with-defaults)):
 ### 11.7 Crash and freeze reports
 
 - **Google Play's own reports only** (Android vitals): crashes and freezes from players who allow
-  their phones to send them. No crash reporting library, and nothing else that sends data
-  (the owner's call, 2026-10-30).
+  their phones to send them. No crash reporting library, no analytics, and nothing else that sends
+  data ([D22](#14-decisions-with-defaults)). The visit counting that the web app and the server are
+  getting is not for the app.
 - **Each release uploads R8's mapping and the native debug symbols** (`debugSymbolLevel` set to
   `FULL`), so a crash in Kotlin or in the core reads as source lines in the Play Console.
 - **The app logs nothing personal**, and its logs never leave the phone.
@@ -1042,10 +1338,16 @@ Budgets, measured on the reference phone ([D21](#14-decisions-with-defaults)):
 
 ### 11.9 The repository
 
+- **It is private as this is written, and has to be public by the release.** The app is GPL-3.0 and
+  its About screen links to its source. GitHub's free plan also gives branch protection, and an
+  environment that waits for an approval ([§11.4](#114-releases)), only to public repositories.
+  Making it public is the owner's to do; phase 1 asks when.
 - **`CLAUDE.md`:** the machine rules and their Android equivalents
-  ([§10](#10-building-and-running-locally)), the comment rules, and how to edit a pull request.
-- **`README.md`:** what the app is, how to build, run and test it, how to record screenshots, and
-  links to this plan and the mock-up.
+  ([§10](#10-building-and-running-locally)), the comment rules, the web app's name, and how to edit
+  a pull request.
+- **`README.md`:** what the app is, how to build, run and test it, how to record screenshots, how to
+  bring in the web app's changes (the layouts' numbers, the strings, the fixtures), and a link to
+  this plan.
 - **`.editorconfig`:** Kotlin in Kotlin's own style, which ktlint enforces. C++ in `src/main/cpp/`
   in the owner's house style, with Allman braces, as in the desktop client
   ([D26](#14-decisions-with-defaults)).
@@ -1060,193 +1362,229 @@ Budgets, measured on the reference phone ([D21](#14-decisions-with-defaults)):
 
 - **Debug** has its own application id (`.debug` on the end) and its own name and icon, so it
   installs beside the Play version and is never mistaken for it. Its server address comes from
-  `local.properties` when that names one, such as a local copy of the server at `10.0.2.2`
-  from the emulator. Otherwise it is the real server ([D30](#14-decisions-with-defaults)).
+  `local.properties` when that names one, such as a local copy of the server at `10.0.2.2` from the
+  emulator. Otherwise it is the live server ([D30](#14-decisions-with-defaults)).
 - **Release** is built only on CI, signed with the upload key, with R8 and resource shrinking. Its
-  server address is fixed at the real server.
+  server address is fixed at the live server.
 - **No product flavours yet.** FCM stays behind one small interface, so a build without it, which
-  F-Droid would need ([D17](#14-decisions-with-defaults)), would be a flavour rather than a
-  rewrite.
+  F-Droid would need ([D17](#14-decisions-with-defaults)), would be a flavour rather than a rewrite.
 
 ### 11.11 Network and backups
 
-- **The network security configuration allows only HTTPS in a release build.** The debug source
-  set has its own configuration, which allows plain connections to the local hosts the debug
-  server may be on (`10.0.2.2` and `localhost`), and trusts user-installed certificates for a
-  debugging proxy. A release build never contains it.
+- **The network security configuration allows only HTTPS in a release build.** The debug source set
+  has its own configuration, which allows plain connections to the local hosts the debug server may
+  be on (`10.0.2.2` and `localhost`), and trusts user-installed certificates for a debugging proxy.
+  A release build never contains it.
 - **Backups follow explicit rules,** `dataExtractionRules` for Android 12 and later and
-  `fullBackupContent` before that. Google's cloud backup and the transfer to a new phone both
-  carry the settings, the identity (name, gender, portrait and the server's token) and the solo
-  record ([D31](#14-decisions-with-defaults)). Nothing else is stored to back up: the art ships in
-  the app.
+  `fullBackupContent` before that. Google's cloud backup and the transfer to a new phone both carry
+  the settings, your name, gender and portrait, the last New Game and the solo record
+  ([D31](#14-decisions-with-defaults)). They leave out the file with the server's token and the FCM
+  token ([§7.4](#74-settings-and-identity)).
 
 ---
 
 ## 12. Phases
 
-Each phase is a branch and a pull request. Its outcome is written under it when it closes: what
-was built, what the owner decided, and where the build departed from this plan. Sizes are
-relative: S, M, L.
+Each phase is a branch and a pull request. Its outcome is written under it when it closes: what was
+built, what the owner decided, and where the build departed from this plan. Sizes are relative: S,
+M, L.
 
-Phases 1–5 need nothing from the server repository. They run on hand-written fixtures in the
-protocol's shape (server plan §6.5 and §6.6), replaced by the server repository's own fixtures as
-soon as those exist. Phase 6 waits for W2 and W3, phase 7 for W1, W4 and W6, and phase 8 for W5
-([§3](#3-phase-0-what-the-other-repositories-provide)).
+| # | Phase | Size | Waits for |
+|---|---|:-:|---|
+| 1 | [Skeleton](#phase-1-skeleton--s) | S | – |
+| 2 | [The two layouts](#phase-2-the-two-layouts--l) | L | – |
+| 3 | [The table, drawn](#phase-3-the-table-drawn--l) | L | – |
+| 4 | [Play, up to a solo game on the server](#phase-4-play-up-to-a-solo-game-on-the-server--l) | L | – |
+| 5 | [Menus, pages and sheets](#phase-5-menus-pages-and-sheets--l) | L | – |
+| 6 | [Online tables](#phase-6-online-tables--l) | L | – |
+| 7 | [Solo on the phone](#phase-7-solo-on-the-phone--m-needs-w2-and-w3) | M | W2, W3 |
+| 8 | [The tutorial](#phase-8-the-tutorial--m) | M | – |
+| 9 | [Turn notifications and the system's pieces](#phase-9-turn-notifications-and-the-systems-pieces--m-needs-w5) | M | W5 |
+| 10 | [Accessibility and the Romanian review](#phase-10-accessibility-and-the-romanian-review--m) | M | – |
+| 11 | [Release](#phase-11-release--m) | M | W6, `assetlinks.json` |
+
+W2, W3, W5 and W6 are described in [section 3](#3-what-the-other-repositories-provide). If phase 7
+or 9 is waiting for one, phase 8 or 10 can go first.
 
 ### Phase 1: skeleton — S
 
 - **Work:**
   - the Gradle project, with one app module and the version catalog;
+  - the server repository as a submodule, for its fixtures and catalogues;
   - the repository's files: `CLAUDE.md`, `README.md`, `.editorconfig`, `.gitignore` and the pull
     request template ([§11.9](#119-the-repository));
   - CI ([§11.1](#111-continuous-integration)): formatting, static analysis, lint, both builds, the
     JVM tests, the screenshot check, the size and licence checks; Dependabot;
-  - Roborazzi and its preview support, with the first references: the rotate and too-small pages
+  - Roborazzi and its preview support, with the first references: the turn and too-small pages
     ([§11.2](#112-screenshot-references));
   - the build types, the network security configuration and the backup rules
     ([§11.10](#1110-build-types), [§11.11](#1111-network-and-backups));
   - the splash screen;
   - the agent commands ([§11.9](#119-the-repository));
-  - the hand-written fixtures, under `app/src/test/resources/fixtures/`;
-  - `tools/import_assets.py`, and the imported art, fonts and catalogues;
-  - the theme: colours, fonts and panels from the desktop client's `Theme.cpp` and `Panel.cpp`,
-    dark only and without dynamic colour ([§4.2](#42-technology));
-  - a script that takes the mock-up's pictures of every screen on every device, and the pictures;
-  - one activity, landscape, edge to edge and immersive on phones, with the rotate and too-small
-    pages.
+  - the protocol's types and decoder, tested against all 33 fixtures ([§9.2](#92-the-protocol));
+  - the imports: `tools/import_assets.py` with the art and fonts, `tools/import_strings.py` with
+    both languages, and `tools/import_fixtures.py` ([§6.5](#65-assets), [§6.6](#66-languages),
+    [§9.5](#95-the-look));
+  - the theme: colours, fonts and panels, dark only and without dynamic colour
+    ([§4.2](#42-technology));
+  - one activity, landscape, edge to edge and immersive, with the turn and too-small pages.
 - **Done when:**
   - it builds and tests under the machine rules, on the owner's machine and on CI;
-  - CI is green on this phase's pull request, and `master` requires it (the owner sets this);
+  - CI is green on this phase's pull request, and `master` requires it as far as GitHub's plan
+    allows (the owner sets this);
   - the debug app from this phase's pull request installs on a phone from GitHub;
-  - on a phone, the app shows the rotate page held upright, and the too-small page in a small
-    split-screen window.
+  - on a phone, the app turns itself sideways, and shows the turn and too-small pages in split
+    screen.
 
-### Phase 2: the window and the layouts — M
+### Phase 2: the two layouts — L
 
 - **Work:**
-  - `window/`: the layout choice, the scaled density and the text-size rule
-    ([§5.1](#51-choosing-a-layout), [§5.2](#52-drawing-at-640--360-and-scaling));
-  - `layout/`: the scaled table ([§5.3](#53-the-scaled-table)) and the desktop layout
-    ([§5.4](#54-the-desktop-layout)), ported from the mock-up's numbers and the desktop's
-    directions and table space.
+  - `window/`: the choice of table, the scaled densities and the text-size rule
+    ([§5.1](#51-choosing-a-table), [§5.2](#52-drawing-and-scaling));
+  - `tools/layout_numbers/`, and the numbers it writes ([§9.1](#91-the-layouts));
+  - `layout/`: the phone's table ([§5.3](#53-the-phones-table)) and the compact table
+    ([§5.4](#54-the-compact-table)), with the spacings for 48 dp targets as parameters.
 - **Done when:**
-  - [§9.1](#91-the-layouts)'s tests pass for every window, table size and font scale;
-  - a debug screen draws each layout's boxes in outline at every device size, and they match the
-    mock-up's pictures.
+  - the port gives the web app's numbers for every window, number of players and panel size in the
+    files;
+  - the overlap tests pass with the app's own spacings, at font scales 1, 1.3 and 2;
+  - a debug screen draws each layout's boxes in outline at the windows of
+    [§5.1](#51-choosing-a-table), and they lie on the web app's pictures of the same windows.
 
 ### Phase 3: the table, drawn — L
 
-- **Work**, still and from fixtures:
-  - the table top: wood, felt, gold circle and logo;
-  - the racks (projective), the played cards, the lead mark and the winning card's halo;
-  - the plates and your plate, and the hand: fan, lift and dimming;
-  - the round chip, the side panels and the corner buttons;
-  - the desk's plaques and corner panels;
-  - the bid strip, the line above your hand, notices and the offline banner;
-  - previews of each, at the mock-up's devices and text sizes, which are the screenshot tests
-    ([§9.5](#95-the-look)).
+- **Work**, still and from fixtures, on both tables:
+  - the table top, the trump's tray, the racks, the played cards, the lead mark and the winning
+    card's glow;
+  - the players' plates and slim cards, with their pills and presence;
+  - the hand: fan, lift and dimming, and the cards held up in a Forehead round;
+  - the round chip and the round panel, the buttons, the trick panel and the scores in each of their
+    forms, and their tabs;
+  - the bids, the line above your hand, the Forehead notice, and the notices at the top;
+  - previews of each, which are the screenshot tests ([§9.5](#95-the-look)).
 - **Done when:**
-  - the comparisons are linked, at every device size:
-    - with the mock-up's table screens (bidding, your turn, 2 to 6 players, offline, a player
-      drops);
-    - with the desktop's `table-*` and `hand-*` shots, for the shared pieces;
+  - the comparisons with the web app are linked, for 2 to 6 players, bidding, playing and Forehead,
+    in both languages, at every window of [§5.1](#51-choosing-a-table);
+  - the pieces drawn on the Canvas are compared with the desktop's pictures;
   - every difference is named;
   - the owner approves.
 
-### Phase 4: play — M
+### Phase 4: play, up to a solo game on the server — L
 
 - **Work:**
-  - the store and the playback queue ([§4.5](#45-the-store-and-the-playback-queue)), on scripted
-    fixture sequences, tested on virtual time ([§9.3](#93-the-store-and-the-queue));
-  - motion ([§6.3](#63-motion-and-touch));
-  - the hand's gestures: the tap, a finger that slides off, the flick, the lock, primary pointers
-    only, refused cards;
-  - bidding with Undo;
-  - the turn timer's ring;
-  - the animation speed, and reduced motion.
+  - the store and the playback queue ([§4.5](#45-the-store-and-the-playback-queue)), with the web
+    app's tests;
+  - motion ([§6.3](#63-motion-and-touch)), the four stops of card animations, and reduced motion;
+  - the hand's touches: the tap, a finger that slides off, the rest after a press, the lock, primary
+    pointers only, and the flick;
+  - bidding, the Forehead notice's hold, the panels' tabs, and the countdown ring;
+  - `RemoteLink`: `hello`, the token, `sync`, reconnecting;
+  - a bare New Game in debug builds that sends `createSolo`, a Continue between rounds, and the last
+    trick.
 - **Done when:**
-  - a scripted round plays out on screen from fixtures, with every animation, in each layout;
-  - the gesture tests pass, and no sequence of touches plays two cards.
+  - a whole solo game is played at the live server, on a phone and on a tablet or an emulator of
+    one;
+  - a phone that loses its network in the middle and gets it back goes on;
+  - the touch tests pass, and no sequence of touches plays two cards;
+  - swipes to go Home, from the bottom edge, play no card on a phone with gesture navigation, or the
+    flick is gone ([§6.3](#63-motion-and-touch)).
 
-### Phase 5: sheets and pages — L
+### Phase 5: menus, pages and sheets — L
 
 - **Work:**
-  - the main menu, with the resume card and the first-launch state;
-  - New Game, and Join with its four states;
-  - the lobby: the page, and the desk's round table, both with the turn-notification panel;
-  - the pause menu, settings, rules and the language;
-  - the scoreboard's side sheet (Scores, History, Last trick), the end of a round and the final
-    results, all from the store;
-  - the sheet stack and Back ([§7.3](#73-back));
-  - the desk's centred dialogs;
-  - Material 3's controls;
+  - the main menu, and New Game with its folded sections;
+  - the sheets' frames (side, bottom, page, and the compact table's dialog), one opened from
+    another, and Back ([§7.3](#73-back));
+  - the menu list, leaving a table, the end of a round, the round history, the last trick, the final
+    results;
+  - the rules at a glance and in full;
+  - the score race;
+  - the Settings screen ([§7.4](#74-settings-and-identity)), with the language and About;
   - what the screens remember ([§4.8](#48-what-the-screens-remember)).
 - **Done when:**
-  - the comparisons with the mock-up's pages and sheets are linked;
+  - the comparisons with the web app's sheets and pages are linked, on both tables;
   - Back does what [§7.3](#73-back) says on every screen;
   - [§9.9](#99-state-restoration)'s tests pass for every page and sheet;
+  - the app changes language in Settings and in Android's own settings, with a game on;
   - the owner approves.
 
-### Phase 6: solo on the phone — M (needs W2 and W3)
+### Phase 6: online tables — L
 
 - **Work:**
-  - the NDK build of the core and the engine;
+  - Play online, Create a table and the lobby;
+  - the "Update needed" page and the in-app update ([§11.5](#115-old-app-versions-and-the-server));
+  - App Links, QR codes and the share sheet ([§7.5](#75-links-qr-codes-and-sharing));
+  - presence, drops and returns, the turn timer, the round hold;
+  - every notice of an online table, and what the server says when it is busy or about to restart
+    ([§4.7](#47-at-an-online-table-in-the-background));
+  - going to the background and coming back.
+- **Done when:**
+  - two phones and a browser finish a game at the live server;
+  - an app that says a protocol the server does not know shows "Update needed";
+  - a phone sent to the background mid-game and brought back carries on, also after a computer
+    player took its seat;
+  - how long a phone may be away before it loses its seat is measured and written down, for W5
+    ([D13](#14-decisions-with-defaults));
+  - a link and a QR code each open Play online with the code filled in.
+
+### Phase 7: solo on the phone — M (needs W2 and W3)
+
+- **Work:**
+  - the NDK build of the core and the engine, with 16 KB pages, and CI's check for them;
   - the JNI bridge and `LocalLink`;
-  - New Game to a local game, and watching computer players;
-  - pause, from the menu and in the background;
+  - New Game starts a local game, played or only watched. Solo games on the server are removed;
+  - pause, from the menu list and in the background;
   - the solo record, and resuming after the app is killed
     ([§4.6](#46-a-solo-game-survives-the-app-being-killed)).
 - **Done when:**
   - a whole solo game is played with the network off, on the reference phone;
   - the app killed mid-trick resumes at the same trick;
-  - Reckoner Gamma and Delta's decision times on the reference phone are written into the
-    outcome.
+  - Reckoner Gamma and Delta's decision times on the reference phone are written into the outcome.
+    If they make the game wait noticeably, the owner decides what to do.
 
-### Phase 7: online tables — L (needs W1, W4 and W6)
+### Phase 8: the tutorial — M
 
-- **Work:**
-  - `RemoteLink`: `hello`, the token, `sync` and reconnection;
-  - the "Update needed" page and the in-app update ([§11.5](#115-old-app-versions-and-the-server));
-  - creating and joining tables, and the lobby;
-  - App Links, QR codes and the share sheet;
-  - presence, drops and returns, the turn timer, the round hold and the offline banner;
-  - going to the background and coming back.
+- **Work:** [§4.9](#49-the-tutorial): the script as a source of messages, the 45 steps, the coach's
+  bubble with its fold, the dim and the rings, the open cards, and the Tutorial button.
 - **Done when:**
-  - two phones and a browser finish a game at the deployed server;
-  - an app speaking an older protocol than the server accepts shows "Update needed";
-  - a phone sent to the background mid-game and brought back carries on;
-  - a link and a QR code each open Join with the code filled in.
+  - the lesson can be walked from the first step to the last on both tables, in both languages, with
+    the network off;
+  - a test walks it at the windows of [§5.1](#51-choosing-a-table) and checks what the web app's
+    `tests/look/tutorialTables.spec.ts` does: the bubble is inside the window, off what is lit where
+    it can be, and its words fit;
+  - it can be followed with TalkBack.
 
-### Phase 8: notifications and the system's pieces — M (needs W5)
+### Phase 9: turn notifications and the system's pieces — M (needs W5)
 
 - **Work:**
   - FCM; the permission, asked in the lobby; the channels;
   - the turn notification, with its countdown and actions;
-  - launcher shortcuts, the buzz, keeping the screen on;
-  - the per-app language.
+  - launcher shortcuts, the buzz, keeping the screen on.
 - **Done when:**
-  - a phone in the background gets the turn notification, and Open goes to the table with the
-    time left;
+  - a phone in the background gets the turn notification, and Open goes to the table with the time
+    left;
   - Let the computer play makes that move;
+  - a player who answers the notification in time has not lost their seat;
   - the shortcuts work.
 
-### Phase 9: Romanian and accessibility — M
+### Phase 10: accessibility and the Romanian review — M
 
 - **Work:**
-  - the imported translations, and the new strings in Romanian;
-  - Qt's plural rule and gender agreement;
-  - TalkBack's labels, the live region and custom actions;
+  - TalkBack's labels, the live region and custom actions, on both tables;
   - the keyboard;
-  - text sizes up to 200 %.
+  - text sizes up to 200 %;
+  - the owner's review of the app's own Romanian: the words the web app does not have.
 - **Done when:**
   - the owner has reviewed the Romanian;
   - a game can be played with TalkBack alone, and with a keyboard alone;
-  - [§9.1](#91-the-layouts)'s tests pass at 200 % text.
+  - nothing is cut off in any sheet or page at 200 % text.
 
-### Phase 10: release — M
+### Phase 11: release — M
 
 - **Work:**
-  - the Play Console listing, and Play App Signing;
+  - the repository made public, and branch protection ([§11.9](#119-the-repository));
+  - the Play Console listing, Play App Signing, and `assetlinks.json` with its fingerprint (W5);
+  - W6, live on the server;
   - the release workflow ([§11.4](#114-releases)): versions from tags, the signed App Bundle, the
     upload key in a protected environment, Gradle Play Publisher, R8's mapping and the native
     symbols;
@@ -1257,10 +1595,12 @@ soon as those exist. Phase 6 waits for W2 and W3, phase 7 for W1, W4 and W6, and
     data collected beyond Google Play's own reports;
   - the About screen's link to the source, and the open-source licences screen
     ([§11.8](#118-licences));
-  - internal testing, then closed testing, and the pre-launch report.
+  - internal testing, then closed testing, with 12 testers for 14 days if Google asks for them
+    ([§11.4](#114-releases)), and the pre-launch report.
 - **Done when:**
   - a tag on `master` puts a signed bundle on the internal testing track, through CI alone;
   - the budgets are met on the reference phone;
+  - a table's link opens the released app with no question asked;
   - the app is on the closed testing track, and the pre-launch report has no crashes.
 
 ---
@@ -1269,19 +1609,23 @@ soon as those exist. Phase 6 waits for W2 and W3, phase 7 for W1, W4 and W6, and
 
 | Risk | What keeps it small |
 |---|---|
-| The server and its protocol are not built yet | Phases 1–5 need nothing from them. Fixtures in the protocol's shape stand in, and [§3](#3-phase-0-what-the-other-repositories-provide) says what blocks what |
-| The core stops building for Android as the server repository changes | `server/core` is Drogon-free by design (server plan §4.3). An NDK build in the server repository's CI catches a regression where it is made |
-| Android kills a solo game | Records and replay ([§4.6](#46-a-solo-game-survives-the-app-being-killed)), tested with `am kill` from phase 6 on |
-| Reckoners think slowly on old phones | Measured in phase 6. The strategy list can say which players think longest ([D21](#14-decisions-with-defaults)) |
-| An overlap at a size nobody tried | [§9.1](#91-the-layouts)'s tests over every window, table size and font scale, as the mock-up's checker did |
+| The web app's design moves while the app is being built | The layouts' numbers, the strings and the fixtures are imported by tools at a recorded commit, so a change shows up as a difference and not as a surprise. [§6.1](#61-who-decides-what) says to look before each phase |
+| The layout port is wrong in a window nobody looks at | It has to give the web app's numbers for a grid of windows, and pass the overlap tests with its own spacings ([§9.1](#91-the-layouts)) |
+| The core does not build with the NDK | `server/core` has no Drogon in it and few dependencies. The two doubtful points, `std::jthread` and jsoncpp, are named in [§3.1](#31-w2-the-core-on-the-phone), and W2 can be tried in the server repository at any time, long before phase 7 needs it |
+| The core stops building for Android as the server repository changes | An NDK build in the server repository's CI catches it where it is made |
+| W2, W3 or W5 is late | Only phases 7 and 9 wait for them. The rest can be finished first |
+| Android kills a solo game | Records and replay ([§4.6](#46-a-solo-game-survives-the-app-being-killed)), tested with `am kill` from phase 7 on |
+| An update to the app cannot replay an older record | The record carries every decision, so nobody is asked again, and the engine's version. Where it still cannot be replayed, the player is told ([§3.2](#32-w3-records-and-replay)) |
+| Reckoners think slowly on old phones | Measured in phase 7 ([D21](#14-decisions-with-defaults)) |
+| A flick is taken for the gesture to go Home, or the other way round | Flicks that start in the system's gesture area are ignored. Phase 4 tries it on a phone, and the flick goes if it gets in the way |
 | The scaled density surprises Compose (text rendering, touch slop, ripples) | Phase 2's debug screen shows it early. The fallback is `graphicsLayer` scaling for the table alone |
-| Turn notifications arrive late or never (Doze, makers' battery savers) | High-priority FCM data messages. The server's grace period and the computer player are the safety net: a missed notification costs a move, not the game |
-| Phone connections drop more than computers' | The server plan's grace period. Phase 7 measures how often switching apps trips it ([D13](#14-decisions-with-defaults)) |
-| The mock-up's approximations ported as if they were final | [§6.1](#61-who-decides-what)'s rule, and [§6.4](#64-from-the-mock-ups-script)'s last column |
-| The look takes longer than planned | Phases 3 and 5 are sized L. Comparisons close every visual phase |
+| Turn notifications arrive late or never (Doze, makers' battery savers) | High-priority FCM data messages. The computer player is the safety net: a missed notification costs a move, not the game |
+| A player who looks at another app loses their seat | Today they do after about a minute, and get it back when they return. W5 gives them their turn timer instead ([§3.3](#33-w5-what-the-server-adds-for-android)) |
+| The look takes longer than planned | Phases 2, 3 and 5 are sized L. Comparisons close every visual phase |
 | An old app meets a newer server | The server accepts the previous protocol version too (W6), and the app asks to be updated past that ([§11.5](#115-old-app-versions-and-the-server)) |
+| Google Play refuses the app or delays it | The known rules are in the plan: the target API and the testers ([§11.4](#114-releases)), and 16 KB pages, which CI checks |
 | Screenshots differ between machines, and the check fails for no reason | References are recorded and checked on Linux only, with the app's own fonts ([§11.2](#112-screenshot-references)) |
-| The repository grows with every re-recorded screenshot | References change only on purpose, in commits of their own. Git LFS was considered and declined (D24) |
+| The repository grows with every re-recorded screenshot | References change only on purpose, in commits of their own. Git LFS was considered and declined ([D24](#14-decisions-with-defaults)) |
 | The upload key leaks | It lives only in a protected GitHub environment. Google Play holds the signing key and can replace the upload key |
 | A dependency update breaks the app | Dependabot's pull requests pass CI before they merge |
 | A crash nobody can read | R8's mapping and the native symbols go up with every release ([§11.7](#117-crash-and-freeze-reports)) |
@@ -1291,32 +1635,33 @@ soon as those exist. Phase 6 waits for W2 and W3, phase 7 for W1, W4 and W6, and
 
 ## 14. Decisions, with defaults
 
-The plan assumes each default until the owner decides otherwise.
+The plan assumes each default until the owner decides otherwise. A decision that was replaced keeps
+its number and says what replaced it.
 
 | # | Question | Default |
 |---|---|---|
-| D1 | Native, or the web page in a Trusted Web Activity? | Native: Kotlin and Jetpack Compose. It is the only way to offline solo games, notifications from the server, and the system's pieces. A Trusted Web Activity would also need the web page to gain the mock-up's layouts |
-| D2 | Where do solo games run? | On the phone, in the server repository's `server/core` built with the NDK. The server is for online tables |
+| D1 | Native, or the web app in a Trusted Web Activity (a browser window without its bars)? | Native: Kotlin and Jetpack Compose. It is the only way to solo games with no connection, notifications from the server, and the system's pieces. When this was first decided the web app also had no layout for a phone. It has one now, but the other reasons stand |
+| D2 | Where do solo games run? | On the phone, in the server repository's `server/core` built with the NDK. The server is for online tables. See D36 for the time until then |
 | D3 | The oldest Android? | 8.0 (`minSdk` 26). Older phones are few, and older versions lack pieces this plan uses, such as notification channels |
 | D4 | Turn notifications: push, or a foreground service? | Push (FCM), which needs the server's W5 |
 | D5 | Held upright? | **Decided by the owner, 2026-10-30:** the app asks to be turned |
-| D6 | The smallest window? | **Decided by the owner, 2026-10-30:** 640 × 360 dp. Below it, the app asks for a bigger window |
-| D7 | How does the layout grow? | **Decided by the owner, 2026-10-30:** one design, scaled. The scoreboard and the trick's details wait behind the round chip below 1100 × 740 dp, and the desktop layout takes over from there. Large text counts as a smaller window for that choice |
-| D8 | Wide phones? | **Decided by the owner, 2026-10-30:** the trick's details and the scores sit beside the table, and the hand spreads wider |
-| D9 | Your own plate? | **Decided by the owner, 2026-10-30:** centred over the foot of your hand, with at least 30 % of every card showing above it |
-| D10 | The winning card? | **Decided by the owner, 2026-10-30:** a stronger glow, and no star |
-| D11 | Connection notices cover the top plates on phones for five seconds | Keep them at the top, where the mock-up has them. The other place is above your hand, where the line about your move already is |
+| D6 | The smallest window? | ~~640 × 360 dp, the owner's call of 2026-10-30.~~ **Replaced on 2026-12-27** by the web app's rule: the phone's table is drawn smaller down to 0.6 of its size, which is 384 × 216 dp. A phone with its display size turned up is under 640 × 360, and the old limit would have locked it out |
+| D7 | How does the layout grow? | ~~One design, scaled, and the desktop's layout from 1100 × 740 dp, the owner's call of 2026-10-30.~~ **Replaced on 2026-12-27** by the web app's two tables (D33). Large text still counts as a smaller window |
+| D8 | Wide phones? | ~~The trick's details and the scores sit beside the table.~~ **Replaced on 2026-12-27** by the web app's panels at the window's foot, beside your hand, with their tabs |
+| D9 | Your own plate? | ~~At least 30 % of every card shows above it.~~ **Replaced on 2026-12-27** by the web app's: a thinner plate over the foot of your hand, and at least half of each card in view |
+| D10 | The winning card? | **Decided by the owner, 2026-10-30:** a glow, and no star. The web app has the same |
+| D11 | Where do notices go? | At the table, at the top between the buttons and the round chip, as in the web app. On the menus and in the lobby, a snackbar |
 | D12 | "Let the computer play" on the turn notification? | Yes, which needs the server's `delegate` (W5) |
-| D13 | The grace period for phones? | The server's 30 s (server plan D8). Phase 7 measures whether switching apps trips it too often |
+| D13 | How long does a phone in the background keep its seat? | As long as its turn timer gives it, for a member with a push token (W5). Everyone else keeps the server's 30 s of grace. Phase 6 measures what happens today |
 | D14 | Reading QR codes | Google's code scanner, which needs no camera permission. Without Play services, the camera app and the App Link |
 | D15 | Screenshot tests | Roborazzi on Robolectric's native graphics |
 | D16 | The application id | `io.github.conectionist.romanianwhist`. Once published, it cannot change |
 | D17 | Where is the app published? | Google Play only. F-Droid would need a build without FCM, so later, if wanted |
-| D18 | A bid's Undo with a turn timer | The four seconds, except when less than six seconds are left; then the bid goes at once |
-| D19 | Playing a card | **Decided by the owner, 2026-12-26:** one tap, as on the desktop and in the web app. By default a flick upwards plays it too, and there is no setting for two taps |
+| D18 | Can a bid be taken back? | ~~For four seconds, before it goes to the table.~~ **Dropped by the owner on 2026-12-27:** a bid goes at once, as on the desktop and in the web app |
+| D19 | Playing a card | **Decided by the owner, 2026-12-26:** one tap, as on the desktop and in the web app. A flick upwards plays it too (confirmed 2026-12-27), and there is no setting for two taps |
 | D20 | Languages | English and Romanian, as Android's per-app language |
-| D21 | The reference phone | The slowest phone at hand with a 360 dp short side and Android 8 or later. Phase 6 measures the Reckoners on it |
-| D22 | Crash reports | **Decided by the owner, 2026-10-30:** Google Play's own reports only |
+| D21 | The reference phone | The slowest phone at hand with a 360 dp short side and Android 8 or later. Phase 7 measures the Reckoners on it |
+| D22 | Crash reports | **Decided by the owner, 2026-10-30:** Google Play's own reports only. No analytics either |
 | D23 | Where CI runs | **Decided by the owner, 2026-10-30:** GitHub's own runners, no self-hosted ones |
 | D24 | Where the screenshot references live | **Decided by the owner, 2026-10-30:** in git directly, not Git LFS |
 | D25 | Dependency updates | Dependabot, weekly and grouped |
@@ -1324,69 +1669,85 @@ The plan assumes each default until the owner decides otherwise.
 | D27 | Versions | Tags `vX.Y.Z` on `master`. `versionCode` = X × 10 000 + Y × 100 + Z |
 | D28 | Performance budgets | [§11.6](#116-performance)'s: start under 2 s, no dropped frames in a trick, a download under 15 MB |
 | D29 | The licences screen | AboutLibraries, with a licence check on CI |
-| D30 | The debug build's server | The real server, unless `local.properties` names another, such as a local copy at `10.0.2.2` |
-| D31 | What is backed up | The settings, the identity and the solo record, to Google's backup and to a new phone |
+| D30 | The debug build's server | The live server, unless `local.properties` names another, such as a local copy at `10.0.2.2` |
+| D31 | What is backed up | The settings, your name, gender and portrait, the last New Game and the solo record, to Google's backup and to a new phone. Not the server's token, which this plan first had there: two devices with one token throw each other out of their table |
 | D32 | Crash and freeze targets | [§11.6](#116-performance)'s: crashes under 0.5 % and freezes under 0.1 %, in Android vitals. A rollout widens only within them |
+| D33 | Which tables does the app have? | **Decided by the owner, 2026-12-27:** the web app's phone table and its compact table. No desktop table and no menu bar, at any size |
+| D34 | Which of the features added since October are in the first release? | **Decided by the owner, 2026-12-27:** the tutorial, the full rules and the score race. The game timer comes later |
+| D35 | What does the app add to the web app's touches? | **Decided by the owner, 2026-12-27:** a flick upwards plays a card, and the phone buzzes when your turn comes. A card that may not be played does nothing on a tap: it does not shake, and nothing new appears to say why |
+| D36 | When do solo games run on the phone? | **Decided by the owner, 2026-12-27:** in the first release. The app is built against the live server first, and solo games run there, in development builds, until phase 7 |
+| D37 | What becomes of this repository's mock-up? | **Decided by the owner, 2026-12-27:** it stays, marked as out of date. It counts only for the pieces the web app does not have: the resume card, joining by QR code, the request for notifications and the turn notification |
+| D38 | How does the compact table use a very large window? | It grows as a whole from 1366 × 686 up ([§5.2](#52-drawing-and-scaling)). Left alone, its text would stay at its least size on the largest tablets and in ChromeOS windows |
+| D39 | Nine bids on the narrowest phones: 48 dp each, or the web app's 42? | 48 dp. The cost is on phones 360 dp high: the wider row leaves the scores less room beside your hand. On one 640 wide they start behind their tab, one tap away, where with 42 they would start open with names, bids and tricks taken. With the longest names that is so up to 780 wide |
 
 ---
 
 ## 15. References
 
-**This repository**
+**The web app** (`romanian_whist_web`)
 
-- `docs/android-client-mockup/`: the mock-up, its `README.md`, and `source/mockup.js`, whose
-  numbers [§5](#5-the-window-and-the-layouts) uses.
+- [`docs/page-plan.md`](https://github.com/conectionist/romanian_whist_web/blob/master/docs/page-plan.md):
+  §5 and §6 (the playback queue and rendering), §10 (languages), §11 (touch and small screens), and
+  in §15 phase 8b and the tutorial.
+- Issues [#49](https://github.com/conectionist/romanian_whist_web/issues/49), the design for small
+  screens, and [#40](https://github.com/conectionist/romanian_whist_web/issues/40), what the
+  desktop's changes became there.
+- [§6.4](#64-from-the-web-apps-source): its source, file by file.
+- `tests/unit/`: the tests ported with the code. `tests/look/`: its fixtures and pictures.
 
 **The server** (`romanian_whist_server`)
 
-- `docs/server-plan.md`:
-  - §4.1, §4.3 and §4.4: the server, `server/core` and its objects;
-  - §5: drops and replacement;
-  - §6: the protocol;
-  - §7: tables and players;
-  - §9: security and fairness;
-  - phase 11: records and replay.
-- Once built: `protocol/PROTOCOL.md`, `protocol/fixtures/` and `server/core/`.
-
-**The page** (`romanian_whist_web`)
-
-- `docs/page-plan.md`:
-  - §2: who decides the look;
-  - §5 and §6: the playback queue, and rendering;
-  - §9 and §10: assets and languages;
-  - §11: keyboard, screen readers and touch;
-  - phase 10: the core in another runtime.
+- [`protocol/PROTOCOL.md`](https://github.com/conectionist/romanian_whist_server/blob/master/protocol/PROTOCOL.md),
+  with `protocol/fixtures/`, `protocol/look/` and `protocol/catalogues/`.
+- [`docs/server-plan.md`](https://github.com/conectionist/romanian_whist_server/blob/master/docs/server-plan.md):
+  §4 (the server, `server/core` and its objects), §5 (drops and replacement), §9 (security and
+  fairness) and phase 11 (records and replay).
+- `server/core/`: `Service.h`, `Connection.h`, `Wait.h` and `GameRun.h` first.
 
 **The desktop client** (`romanian_whist_desktop`)
 
-- `docs/ui-redesign/IMPLEMENTATION_PLAN.md`: every decision about the look, phase by phase.
-- `docs/QT_CLIENT_PLAN_proposal1.md`: §18 (colour is never the only cue) and §20 (keyboard and
-  accessible names).
-- [§6.4](#64-from-the-mock-ups-script)'s last column, for the code behind each shared piece.
-- `src/paint/Theme.cpp`, `Panel.cpp`, `Fonts.cpp` and `CardRenderer.cpp`: colours, panels, fonts
-  and the card back.
-- `src/table/PersonText.cpp`: sentences about people, with Romanian agreement.
-- `i18n/romanian_whist_desktop_ro_RO.ts`, `resources/`: strings and art.
-- `tests/ScreenshotTool.cpp`: the pictures to compare the shared pieces against.
+- `CHANGELOG.md`: what players got in each version. This plan covers it up to 2.8.0.
+- `docs/DECISIONS.md`: the decisions that still hold.
+  `docs/archive/ui-redesign/IMPLEMENTATION_PLAN.md`: how the look of the shared pieces came about,
+  phase by phase. It is finished and no longer kept up to date.
+- `src/paint/Theme.cpp`, `Panel.cpp`, `Fonts.cpp` and `CardRenderer.cpp`: colours, panels, fonts and
+  the card back.
+- `resources/`: the art. `tests/ScreenshotTool.cpp`: the pictures to compare the shared pieces
+  against.
 
 **The engine** (`romanian_whist_engine`)
 
 - `README.md`: "Round types and who may see a hand", and "Threading, stopping, and failure".
-- `docs/STRATEGIES.md`: what each computer player costs.
+- `docs/STRATEGIES.md`: the computer players, and what each one costs.
+
+**This repository**
+
+- `docs/android-client-mockup/`: the first mock-up, out of date. [§6.1](#61-who-decides-what) says
+  what of it still counts.
 
 **Android**
 
-- [Android 16 behaviour changes](https://developer.android.com/about/versions/16/behavior-changes-16):
-  orientation and resizability on large screens, and the exemption for games.
+- [Android 16 behaviour
+  changes](https://developer.android.com/about/versions/16/behavior-changes-16) and [Android 17's on
+  resizability and
+  orientation](https://developer.android.com/blog/posts/prepare-your-app-for-the-resizability-and-orientation-changes-in-android-17):
+  large screens, and the exemption for games.
+- [Google Play's target API
+  requirement](https://developer.android.com/google/play/requirements/target-sdk), [16 KB page
+  sizes](https://developer.android.com/guide/practices/page-sizes) and [testing for new personal
+  accounts](https://support.google.com/googleplay/android-developer/answer/14151465).
 - [Insets in Compose](https://developer.android.com/develop/ui/compose/layouts/insets) and
   [immersive mode](https://developer.android.com/develop/ui/views/layout/immersive).
-- [Predictive back](https://developer.android.com/guide/navigation/custom-back/predictive-back-gesture).
+- [Back with
+  NavigationEvent](https://developer.android.com/guide/navigation/navigation-event/handle-back).
 - [App Links](https://developer.android.com/training/app-links).
-- [Notification permission](https://developer.android.com/develop/ui/views/notifications/notification-permission).
-- [Per-app language preferences](https://developer.android.com/guide/topics/resources/app-languages).
+- [Notification
+  permission](https://developer.android.com/develop/ui/views/notifications/notification-permission).
+- [Per-app language
+  preferences](https://developer.android.com/guide/topics/resources/app-languages).
 - [CMake in the NDK](https://developer.android.com/ndk/guides/cmake).
 - [Google code scanner](https://developers.google.com/ml-kit/vision/barcode-scanning/code-scanner).
 - [Firebase Cloud Messaging](https://firebase.google.com/docs/cloud-messaging).
 - [Roborazzi](https://github.com/takahirom/roborazzi).
-- Material 3: [side sheets](https://m3.material.io/components/side-sheets) and
-  [bottom sheets](https://m3.material.io/components/bottom-sheets).
+- Material 3: [side sheets](https://m3.material.io/components/side-sheets) and [bottom
+  sheets](https://m3.material.io/components/bottom-sheets).
