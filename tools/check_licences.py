@@ -2,7 +2,7 @@
 """Fail if AboutLibraries wrote no list of libraries, or one with a library without a licence.
 
     ./gradlew :app:exportLibraryDefinitionsRelease
-    python3 tools/check_licences.py app/build/generated/aboutLibraries/aboutlibraries.json
+    python3 tools/check_licences.py app/build/licences/aboutlibraries.json
 
 The task itself fails on a licence that is not allowed. This checks that it had libraries to judge.
 """
