@@ -42,6 +42,16 @@ class KotlinTokenizerTest(unittest.TestCase):
         source = 'val a = "x ${ y /* inside */ }"\nval b = """${"//"}"""\n'
         self.assertEqual(comments(source), [(1, 1, "inside")])
 
+    def test_a_multi_dollar_string_takes_fewer_dollars_and_a_brace_as_text(self):
+        source = 'val a = $$"cost ${" // one\nval b = $$$"""a $${ "b\n""" // two\n'
+        self.assertEqual([words for _, _, words in comments(source)], ["one", "two"])
+
+    def test_a_multi_dollar_string_opens_a_template_with_its_own_dollars(self):
+        source = 'val a = $$"x $${ y /* inside */ } // not one"\n// one\n'
+        self.assertEqual(comments(source), [(1, 1, "inside"), (2, 2, "one")])
+        source = 'val b = $$"""$$${"//"} $${ z /* deeper */ }"""\n'
+        self.assertEqual(comments(source), [(1, 1, "deeper")])
+
     def test_a_quote_in_a_char_literal_opens_no_string(self):
         source = "val q = '\"' // one\nval s = '\\'' // two\nval u = '\\u0022' // three\n"
         self.assertEqual([words for _, _, words in comments(source)], ["one", "two", "three"])

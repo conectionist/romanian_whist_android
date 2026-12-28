@@ -50,13 +50,23 @@ def block_end(text, start):
     return len(text)
 
 
+def template_opening(text, quote_at):
+    """What starts a template in the string whose quote is at quote_at: as many dollars as stand
+    before the quote, or one if none do, and a brace."""
+    first = quote_at
+    while first > 0 and text[first - 1] == "$":
+        first -= 1
+    return "$" * max(1, quote_at - first) + "{"
+
+
 def string_end(text, start, quote, found):
     """The end of the string whose text begins at start, after its closing quote. A template's
     code is read as code, because it may hold strings and comments of its own."""
+    opening = template_opening(text, start - len(quote))
     index = start
     while index < len(text):
-        if text.startswith("${", index):
-            index = code_end(text, index + 2, found)
+        if text.startswith(opening, index):
+            index = code_end(text, index + len(opening), found)
         elif text.startswith(quote, index):
             # A raw string may end in quotes of its own, so it closes at the last three of a run.
             while quote == '"""' and text.startswith('"', index + 3):
