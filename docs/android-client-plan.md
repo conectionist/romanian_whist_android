@@ -15,6 +15,7 @@
 >
 > **What 2026-12-28 added.** Most phases are cut into parts, and the four things the server still
 > has to build have issues in its repository ([section 3](#3-what-the-other-repositories-provide)).
+> The licence gets a permission for Google's closed libraries ([§11.8](#118-licences)).
 > What the owner's other projects learned the hard way went in where it applies, most of it in
 > sections [9](#9-testing), [11](#11-ci-releases-and-the-project-around-the-app) and
 > [12](#12-phases).
@@ -225,7 +226,7 @@ design (follow the web app). If it is still unclear, ask the owner.
 
 ## 3. What the other repositories provide
 
-The app needs six things it does not build itself. When this plan was first written none of them
+The app needs seven things it does not build itself. When this plan was first written none of them
 existed. As of 2026-12-27:
 
 | # | What | State | What is left | Needed by |
@@ -236,10 +237,11 @@ existed. As of 2026-12-27:
 | W4 | The server deployed, with online tables, drops and replacement | **Done.** 1.1.1 is live at `online.ewhist.ro` | Nothing | Part 4a |
 | W5 | The server's Android pieces: push, `delegate`, `appState` and `assetlinks.json` | **Not started**, and not in the server plan | All of it ([§3.3](#33-w5-what-the-server-adds-for-android), [#39](https://github.com/conectionist/romanian_whist_server/issues/39)) | Part 9b; `assetlinks.json` in part 11a |
 | W6 | The server accepts the previous protocol version as well as its current one | **Not started.** Any other version is refused | The rule and its tests ([§3.4](#34-w6-old-app-versions), [#40](https://github.com/conectionist/romanian_whist_server/issues/40)) | Part 11b, the first public release, and every protocol change after it |
+| W7 | A permission, in the licences of the engine and the server, to combine them with Google's closed libraries | **Not started** | A paragraph in each repository ([§11.8](#118-licences)) | Part 7a |
 
 W2, W3, W5 and W6 are work in the server repository, each with an issue, a branch and a pull request
-of its own there. `assetlinks.json` is the web repository's. Phases 1 to 6, 8 and 10, and part 9a,
-wait for none of them.
+of its own there. `assetlinks.json` is the web repository's, and W7 is the owner's to add in two
+repositories. Phases 1 to 6, 8 and 10, and part 9a, wait for none of them.
 
 ### 3.1 W2: the core on the phone
 
@@ -433,7 +435,8 @@ neither the build nor CI needs the web repository.
 **Licences.** The app is GPL-3.0, as this repository and the desktop client are. It embeds the
 engine and `server/core`, which are AGPL-3.0-or-later, and GPLv3 §13 allows that combination, as in
 the desktop client. The code ported from the web app is AGPL-3.0-or-later there and becomes part of
-a GPL-3.0 app here: the owner holds the rights to both and may license it either way. The About
+a GPL-3.0 app here: the owner holds the rights to both and may license it either way. Google's
+libraries are closed, and need a permission of their own ([§11.8](#118-licences)). The About
 screen links to the source at the release's commit ([phase 11](#phase-11-release--m)).
 
 ### 4.4 Solo on the phone
@@ -1405,11 +1408,25 @@ Budgets, measured on the reference phone ([D21](#14-decisions-with-defaults)):
 
 - **The app is GPL-3.0.** The About screen links to its source at the release's commit
   ([§4.3](#43-repository-layout)).
+- **Google's closed libraries need a permission** ([D40](#14-decisions-with-defaults)). The code
+  scanner and the in-app update (part 6a) and Firebase Cloud Messaging (part 9b) are closed, or
+  bring closed parts with them. The GPL does not allow a program to be handed out in one piece with
+  such libraries, unless the owners of all its code permit it. Section 7 of the GPL and of the AGPL
+  provides for that, as an "additional permission":
+  - **in this repository,** from part 1a: a paragraph beside the licence, in `README.md` and on the
+    About screen, that names the three libraries. It follows the [sample in the GNU
+    FAQ](https://www.gnu.org/licenses/gpl-faq.html#GPLIncompatibleLibs);
+  - **in the engine and the server,** before part 7a puts them into the app (W7): the same
+    paragraph;
+  - **nobody else has to agree.** Every commit in the engine, the server and the web app is the
+    owner's or Claude's. The desktop client has one by somebody else, in its menu bar, which the app
+    does not have;
+  - **no code comes in from somebody else's GPL project,** because it would not have the permission.
 - **An open-source licences screen** lists every library and font with its licence text. It is
   generated at build time with AboutLibraries. The fonts (OFL), the engine and `server/core`
   (AGPL-3.0-or-later) are not Gradle dependencies, so they are added to it by hand.
 - **CI fails on a dependency whose licence is missing or not on the allowed list**, so a new library
-  is a decision, not an accident.
+  is a decision, not an accident. Google's closed libraries are on that list by name.
 
 ### 11.9 The repository
 
@@ -1507,13 +1524,13 @@ Sizes are relative: S, M, L.
 | 4 | [Play, up to a solo game on the server](#phase-4-play-up-to-a-solo-game-on-the-server--l) | L | 4a, 4b | – |
 | 5 | [Menus, pages and sheets](#phase-5-menus-pages-and-sheets--l) | L | 5a, 5b, 5c | – |
 | 6 | [Online tables](#phase-6-online-tables--l) | L | 6a, 6b | – |
-| 7 | [Solo on the phone](#phase-7-solo-on-the-phone--m-needs-w2-and-w3) | M | 7a, 7b | 7a: W2. 7b: W3 |
+| 7 | [Solo on the phone](#phase-7-solo-on-the-phone--m-needs-w2-and-w3) | M | 7a, 7b | 7a: W2 and W7. 7b: W3 |
 | 8 | [The tutorial](#phase-8-the-tutorial--m) | M | – | – |
 | 9 | [Turn notifications and the system's pieces](#phase-9-turn-notifications-and-the-systems-pieces--m-needs-w5) | M | 9a, 9b | 9b: W5 |
 | 10 | [Accessibility and the Romanian review](#phase-10-accessibility-and-the-romanian-review--m) | M | – | – |
 | 11 | [Release](#phase-11-release--m) | M | 11a, 11b | 11a: `assetlinks.json`. 11b: W6 |
 
-W2, W3, W5 and W6 are described in [section 3](#3-what-the-other-repositories-provide). The order
+W2, W3 and W5 to W7 are described in [section 3](#3-what-the-other-repositories-provide). The order
 may change in two places:
 
 - **If 7a, 7b or 9b is waiting for the server,** phase 8, part 9a or phase 10 can go first.
@@ -1527,7 +1544,8 @@ may change in two places:
 - **Work:**
   - the Gradle project, with one app module and the version catalog;
   - the repository's files: `CLAUDE.md`, `README.md`, `.editorconfig`, `.gitignore` and the pull
-    request template ([§11.9](#119-the-repository));
+    request template ([§11.9](#119-the-repository)), and the licence's permission for Google's
+    libraries ([§11.8](#118-licences));
   - CI ([§11.1](#111-continuous-integration)): formatting, static analysis, lint, both builds, the
     JVM tests, the screenshot check, the size and licence checks; Dependabot;
   - the comment scripts, taught to read Kotlin ([§10](#10-building-and-running-locally));
@@ -1724,7 +1742,7 @@ Each part is done when, for the pages and sheets it adds:
 
 ### Phase 7: solo on the phone — M (needs W2 and W3)
 
-#### 7a: the core on the phone (needs W2)
+#### 7a: the core on the phone (needs W2 and W7)
 
 - **Work:**
   - the NDK build of the core and the engine, with 16 KB pages, and CI's check for them;
@@ -1843,6 +1861,7 @@ Each part is done when, for the pages and sheets it adds:
 | A player who looks at another app loses their seat | Today they do after about a minute, and get it back when they return. W5 gives them their turn timer instead ([§3.3](#33-w5-what-the-server-adds-for-android)) |
 | The look takes longer than planned | Phases 2, 3 and 5 are sized L. Comparisons close every visual phase |
 | An old app meets a newer server | The server accepts the previous protocol version too (W6), and the app asks to be updated past that ([§11.5](#115-old-app-versions-and-the-server)) |
+| The app's licence does not allow Google's closed libraries | An additional permission in the app, the engine and the server, and no code from other GPL projects ([§11.8](#118-licences)) |
 | Google Play refuses the app or delays it | The known rules are in the plan: the target API and the testers ([§11.4](#114-releases)), and 16 KB pages, which CI checks |
 | Screenshots differ between machines, and the check fails for no reason | References are recorded and checked on Linux only, with the app's own fonts ([§11.2](#112-screenshot-references)) |
 | The repository grows with every re-recorded screenshot | References change only on purpose, in commits of their own. Git LFS was considered and declined ([D24](#14-decisions-with-defaults)) |
@@ -1903,6 +1922,7 @@ its number and says what replaced it.
 | D37 | What becomes of this repository's mock-up? | **Decided by the owner, 2026-12-27:** it stays, marked as out of date. It counts only for the pieces the web app does not have: the resume card, joining by QR code, the request for notifications and the turn notification |
 | D38 | How does the compact table use a very large window? | It grows as a whole from 1366 × 686 up ([§5.2](#52-drawing-and-scaling)). Left alone, its text would stay at its least size on the largest tablets and in ChromeOS windows |
 | D39 | Nine bids on the narrowest phones: 48 dp each, or the web app's 42? | 48 dp. The cost is on phones 360 dp high: the wider row leaves the scores less room beside your hand. On one 640 wide they start behind their tab, one tap away, where with 42 they would start open with names, bids and tricks taken. With the longest names that is so up to 780 wide |
+| D40 | A GPL app with Google's closed libraries? | **Decided by the owner, 2026-12-28:** yes, with an additional permission in the licences of the app, the engine and the server ([§11.8](#118-licences)). Without those libraries there would be no turn notifications, the camera permission for scanning a code, and only a link to Google Play for an update |
 | D41 | One pull request for each phase? | **Decided by the owner, 2026-12-28:** no. A phase is cut into parts where the cut means something, and a part may still take several pull requests. A phase that is only big is not cut. The web app's phases, one pull request each, came to between 8,288 and 28,509 added lines |
 | D42 | When does CI start an emulator by itself? | Before a release, and from part 7a on pull requests that touch the bridge, `link/`, the native build or the submodule. All other runs stay without one, and on the owner's machine it still runs only when the owner asks |
 
