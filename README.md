@@ -25,6 +25,8 @@ it, without the server's own submodules:
 git submodule update --init
 ```
 
+After pulling a change that moves the submodule, run `git submodule update`.
+
 Then:
 
 ```
