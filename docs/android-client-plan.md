@@ -275,8 +275,8 @@ What the server repository still has to add:
     packages. The NDK has no packages, so it is built from source. `utf8proc` is a submodule
     already;
   - **`std::jthread`**, which `GameRun` runs the game on. LLVM's C++ library had it behind a flag
-    for a long time. Check it with the NDK chosen in part 1a. If it is not there, the fix belongs in
-    the core;
+    for a long time. Check it with the NDK chosen for part 7a. If it is not there, the fix belongs
+    in the core;
   - **16 KB memory pages**, which Google Play requires of native code. NDK r28 and later align for
     them by themselves.
 - **The options a phone starts the core with.** The server's limits guard it against strangers, and
@@ -1179,9 +1179,9 @@ check the bridge:
 - the library loads on a device with 16 KB memory pages. The newest managed device has them, and the
   test fails if it does not.
 
-They run on Gradle's managed devices ([§11.3](#113-emulators-when-wanted)): on the owner's machine
-only when the owner asks ([§10](#10-building-and-running-locally)), and on CI before a release and
-for the pull requests that [§11.3](#113-emulators-when-wanted) lists.
+They run on Gradle's managed devices ([§11.3](#113-emulators)): on the owner's machine
+under its rules for emulators ([§10](#10-building-and-running-locally)), and on CI before a release
+and for the pull requests that [§11.3](#113-emulators) lists.
 
 **Memory errors in the C++ code** are looked for in two ways, because the bridge passes pointers
 between threads and a mistake there may crash only now and then:
@@ -1264,8 +1264,13 @@ equivalents:
   - `set_property(GLOBAL PROPERTY JOB_POOLS compile=2 link=1)`;
   - `CMAKE_JOB_POOL_COMPILE` and `CMAKE_JOB_POOL_LINK` set to them.
 - **One heavy command at a time**, and long jobs in the background.
-- **The emulator only when the owner asks**, headless (`-no-window`) for tests and with two cores
-  (`-cores 2`). Roborazzi's JVM screenshots are the day-to-day check.
+- **Every change to the app is tried on emulated phones first,** headless (`-no-window`), with two
+  cores (`-cores 2`), one emulator at a time, never during a build, and stopped afterwards. The
+  project has two of its own: a small phone with Android 8.0 (640 × 360) and a large one with
+  Android 16 (915 × 412) and a camera cutout.
+- **Then the owner tries it on a real phone,** from a short list, before the pull request is merged.
+  The emulators are the first line of defence and that phone is the second.
+- **Roborazzi's JVM screenshots** are the day-to-day check of the look.
 
 The comment rules in the other repositories' `CLAUDE.md` go in too, and so does the web repository's
 rule on its name: it is "the web app", never "the page", in everything written here.
@@ -1278,15 +1283,15 @@ today, but not "phase 7a", "part 7a", "§4.1", "D19" or "W5". CI runs all three
 ([§11.1](#111-continuous-integration)). The web app took the rules without the scripts, and at least
 four of its pull requests broke them.
 
-**What the owner's machine needs.** As of 2026-12-27:
+**What the owner's machine needs.** As of 2026-12-28:
 
-- **It has** a JDK (21) and, in `~/Android/Sdk`, the platforms up to 36, build tools, platform tools
-  (`adb`), the emulator and an Android 16 system image. The tools are not on the `PATH`, and
-  `ANDROID_HOME` is not set.
-- **It lacks** an NDK (r28 or later), the SDK's CMake, the SDK's command-line tools, and, for the
-  managed devices, an image of the oldest Android they can run, one of Android 8.0 if that is not it
-  ([§11.3](#113-emulators-when-wanted)), and one with 16 KB pages. Part 1a installs the first three,
-  and asks first: the NDK is large.
+- **It has** a JDK (21) and, in `~/Android/Sdk`, the platforms up to 36 and 37.1, build tools up to
+  36.1.0, platform tools (`adb`), the command-line tools, the emulator, and system images of
+  Android 16 and 8.0. The tools are not on the `PATH`, and `ANDROID_HOME` is not set.
+- **It lacks** an NDK (r28 or later), the SDK's CMake, an image with 16 KB pages and, if the oldest
+  Android the managed devices can run turns out to be 8.1, an image of that
+  ([§11.3](#113-emulators)). Nothing uses them before part 7a, which installs them and
+  asks first: the NDK is large.
 
 **A local server** for the debug build is the submodule's own server, built and run as its
 `README.md` says, under its machine rules.
@@ -1321,7 +1326,7 @@ the other repositories do. `gh pr edit` fails on the owner's repositories with a
   - **the debug and release builds.** The release build runs R8 with resource shrinking. That it
     builds does not prove that it runs: R8 may remove or rename Kotlin that only C++ calls, and the
     app then crashes when it gets there. So the shrunk app is also run, by hand in part 4a and by
-    the instrumented tests from part 7a ([§11.3](#113-emulators-when-wanted));
+    the instrumented tests from part 7a ([§11.3](#113-emulators));
   - **the 16 KB check,** once there is native code: every `.so` file in the bundle is aligned for 16
     KB memory pages, which Google Play requires;
   - **the JVM tests:** layouts, protocol, store and queue, and the UI flows on Robolectric;
@@ -1350,7 +1355,7 @@ the other repositories do. `gh pr edit` fails on the owner's repositories with a
       The action by itself only mentions that, and passes.
 - **A check that checked nothing fails:** no test found, no screenshot compared, no `.so` file in a
   bundle that should have one. Each check is seen to fail once, on a commit made for that, before
-  anybody trusts it. The emulator job is the one exception ([§11.3](#113-emulators-when-wanted)).
+  anybody trusts it. The emulator job is the one exception ([§11.3](#113-emulators)).
   Another of the owner's Android projects has a lint job that runs nothing and has been green since
   its first day.
 - **What a run leaves behind:**
@@ -1394,7 +1399,7 @@ the other repositories do. `gh pr edit` fails on the owner's repositories with a
 - **Size.** A few hundred pictures of tens of kilobytes each. Every re-recording adds to the
   history, which is why references change only on purpose.
 
-### 11.3 Emulators, when wanted
+### 11.3 Emulators
 
 - **Gradle's managed devices** declare two headless emulators in the build: the oldest Android they
   can run and the newest, both phone-sized and held sideways. One Gradle task starts them, runs the
@@ -1412,7 +1417,8 @@ the other repositories do. `gh pr edit` fails on the owner's repositories with a
   - the oldest asks for a 64-bit image without Google's services (`require64Bit`, and `aosp` as its
     `systemImageSource`). The default is a 32-bit Intel one, for which the app has no native code,
     and for Android 8.1 Google has no 64-bit Intel image with its services.
-- **On the owner's machine** they run only when the owner asks, as the machine rules say.
+- **On the owner's machine** they run under its rules for emulators
+  ([§10](#10-building-and-running-locally)).
 - **On CI** they run in a workflow started by hand, in the release workflow and, from part 7a, on
   each pull request that touches what they guard ([D42](#14-decisions-with-defaults)): the bridge,
   `link/`, the solo record in `play/` (from 7b), the native build, the submodule, R8's keep rules,
@@ -1438,7 +1444,7 @@ the other repositories do. `gh pr edit` fails on the owner's repositories with a
   stay under 100. Each release has an entry in `CHANGELOG.md`.
 - **Before the tag,** two things are done by hand: the benchmarks ([§11.6](#116-performance)) and,
   if the managed devices cannot run Android 8.0, a try of the app on it
-  ([§11.3](#113-emulators-when-wanted)).
+  ([§11.3](#113-emulators)).
 - **The tag starts the release workflow**, which, in this order:
   - stops if the changelog has no entry for the version, or if Y or Z is over 99;
   - stops if the tagged commit is not the newest on `master`, or if the jobs that list the libraries
@@ -1631,8 +1637,9 @@ does not ([D41](#14-decisions-with-defaults)). Wherever this plan speaks of a pa
 not cut, 8 or 10, counts as one.
 
 - **Every part is done only when** it builds and passes its tests under the machine rules, on the
-  owner's machine and on CI, and its debug app installs on a phone. The lists below do not repeat
-  it.
+  owner's machine and on CI, what it changes in the app has been tried on the emulators, and its
+  debug app installs on a phone and passes the owner's short list there
+  ([§10](#10-building-and-running-locally)). The lists below do not repeat it.
 - **A part is one pull request where it can be, and more when it grows.** About 1,500 lines of code
   written by hand is the sign to cut. Imported files, generated numbers and screenshots do not
   count, and go into commits of their own.
@@ -1907,11 +1914,13 @@ one ([§6.1](#61-who-decides-what)).
 #### 7a: the core on the phone (needs W2 and W7)
 
 - **Work:**
+  - the NDK and CMake on the owner's machine, after asking the owner
+    ([§10](#10-building-and-running-locally));
   - the NDK build of the core and the engine, with 16 KB pages, and CI's check for them;
   - the JNI bridge and `LocalLink`, with their tests ([§9.4](#94-the-core-on-the-phone)), but for
     the one that replays a record, and with that section's two memory checks;
   - the managed devices, which run those tests on the shrunk app, also on CI, where the owner makes
-    their job a required check ([§11.3](#113-emulators-when-wanted));
+    their job a required check ([§11.3](#113-emulators));
   - New Game starts a local game, played or only watched. Solo games on the server are removed;
   - pause for a game on the phone: where 5a has it, and in the background as well.
 - **Done when:**
@@ -1991,7 +2000,7 @@ one ([§6.1](#61-who-decides-what)).
   - the release workflow ([§11.4](#114-releases)): versions from tags, everything that stops it,
     open alerts among them, the signed App Bundle and the check of its signature, the upload key in
     a protected environment, Gradle Play Publisher, R8's mapping and the native symbols;
-  - the managed devices in that workflow ([§11.3](#113-emulators-when-wanted)), and the bundle tried
+  - the managed devices in that workflow ([§11.3](#113-emulators)), and the bundle tried
     on an emulator before it is uploaded;
   - Macrobenchmark, the Baseline Profile, and [§11.6](#116-performance)'s budgets and vitals
     targets;
@@ -2045,7 +2054,7 @@ one ([§6.1](#61-who-decides-what)).
 | The upload key leaks | It lives only in a protected GitHub environment. Google Play holds the signing key and can replace the upload key |
 | A dependency update breaks the app | Dependabot's pull requests pass CI before they merge |
 | A library in the app has a known fault | One rated high or critical fails the pull request that brings it in, and stops a release while its alert is open ([§11.1](#111-continuous-integration), [§11.4](#114-releases)). Neither sees what the native code is built from |
-| The app that players get is not the one that was tested | The instrumented tests run on the shrunk app, and the release workflow starts the very bundle it uploads ([§11.3](#113-emulators-when-wanted), [§11.4](#114-releases)) |
+| The app that players get is not the one that was tested | The instrumented tests run on the shrunk app, and the release workflow starts the very bundle it uploads ([§11.3](#113-emulators), [§11.4](#114-releases)) |
 | A check is green because it checked nothing | Each fails when it finds nothing to do, and is seen to fail once ([§11.1](#111-continuous-integration)) |
 | A newer server sends something an installed app does not know | The app ignores it, or falls back to something plain, and logs it ([§4.1](#41-one-protocol-three-sources)) |
 | Google asks for a registered developer behind the debug app | `adb` stays open. Part 1a finds out what a download from GitHub needs ([§11.10](#1110-build-types)) |
@@ -2102,7 +2111,7 @@ its number and says what replaced it.
 | D39 | Nine bids on the narrowest phones: 48 dp each, or the web app's 42? | 48 dp. The cost is on phones 360 dp high: the wider row leaves the scores less room beside your hand. On one 640 wide they start behind their tab, one tap away, where with 42 they would start open with names, bids and tricks taken. With the longest names that is so up to 780 wide |
 | D40 | A GPL app with Google's closed libraries? | **Decided by the owner, 2026-12-28:** yes, with an additional permission in the licences of the app, the engine and the server ([§11.8](#118-licences)). Without those libraries there would be no turn notifications, the camera permission for scanning a code, and only a link to Google Play for an update |
 | D41 | One pull request for each phase? | **Decided by the owner, 2026-12-28:** no. A phase is cut into parts where the cut means something, and a part may still take several pull requests. A phase that is only big is not cut. The web app's phases, one pull request each, came to between 8,288 and 28,509 added lines |
-| D42 | When does CI start an emulator by itself? | Before a release, and from part 7a on pull requests that touch what the instrumented tests guard. [§11.3](#113-emulators-when-wanted) has the list, and there a red run blocks the merge. All other runs stay without one, and on the owner's machine it still runs only when the owner asks |
+| D42 | When does CI start an emulator by itself? | Before a release, and from part 7a on pull requests that touch what the instrumented tests guard. [§11.3](#113-emulators) has the list, and there a red run blocks the merge. All other runs on CI stay without one. On the owner's machine every change to the app is tried on emulators ([§10](#10-building-and-running-locally)) |
 | D43 | Which known faults in a library block? | Those rated high or critical, in a library that ships with the app: they fail a pull request and stop a release ([§11.1](#111-continuous-integration), [§11.4](#114-releases)). Smaller ones only raise an alert |
 
 ---
