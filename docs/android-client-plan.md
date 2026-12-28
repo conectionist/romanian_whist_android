@@ -15,7 +15,8 @@
 >
 > **What 2026-12-28 added.** Most phases are cut into parts, and the four things the server still
 > has to build have issues in its repository ([section 3](#3-what-the-other-repositories-provide)).
-> The licence gets a permission for Google's closed libraries ([§11.8](#118-licences)).
+> The licence gets a permission for Google's closed libraries ([§11.8](#118-licences)), and the
+> owner made the repository public ([§11.9](#119-the-repository)).
 > What the owner's other projects learned the hard way went in where it applies, most of it in
 > sections [9](#9-testing), [11](#11-ci-releases-and-the-project-around-the-app) and
 > [12](#12-phases).
@@ -235,13 +236,14 @@ existed. As of 2026-12-27:
 | W2 | `server/core` on the phone | **Partly.** It has no Drogon in it, and the two seams a phone needs | A C API and an NDK build ([§3.1](#31-w2-the-core-on-the-phone), [#37](https://github.com/conectionist/romanian_whist_server/issues/37)) | Part 7a |
 | W3 | Game records and replay in `server/core` | **Not started.** The server plan has it as its optional phase 11 | All of it ([§3.2](#32-w3-records-and-replay), [#38](https://github.com/conectionist/romanian_whist_server/issues/38)) | Part 7b |
 | W4 | The server deployed, with online tables, drops and replacement | **Done.** 1.1.1 is live at `online.ewhist.ro` | Nothing | Part 4a |
-| W5 | The server's Android pieces: push, `delegate`, `appState` and `assetlinks.json` | **Not started**, and not in the server plan | All of it ([§3.3](#33-w5-what-the-server-adds-for-android), [#39](https://github.com/conectionist/romanian_whist_server/issues/39)) | Part 9b; `assetlinks.json` in part 11a |
+| W5 | The server's Android pieces: push, `delegate`, `appState` and `assetlinks.json` | **Not started**, and not in the server plan | All of it ([§3.3](#33-w5-what-the-server-adds-for-android), [#39](https://github.com/conectionist/romanian_whist_server/issues/39)). `assetlinks.json` is not in that issue | Part 9b; `assetlinks.json` in part 11a |
 | W6 | The server accepts the previous protocol version as well as its current one | **Not started.** Any other version is refused | The rule and its tests ([§3.4](#34-w6-old-app-versions), [#40](https://github.com/conectionist/romanian_whist_server/issues/40)) | Part 11b, the first public release, and every protocol change after it |
 | W7 | A permission, in the licences of the engine and the server, to combine them with Google's closed libraries | **Not started** | A paragraph in each repository ([§11.8](#118-licences)) | Part 7a |
 
 W2, W3, W5 and W6 are work in the server repository, each with an issue, a branch and a pull request
-of its own there. `assetlinks.json` is the web repository's, and W7 is the owner's to add in two
-repositories. Phases 1 to 6, 8 and 10, and part 9a, wait for none of them.
+of its own there. `assetlinks.json` belongs in the web repository, where it has no issue yet, and W7
+is the owner's to add in two repositories. Phases 1 to 6, 8 and 10, and part 9a, wait for none of
+them.
 
 ### 3.1 W2: the core on the phone
 
@@ -357,21 +359,33 @@ days or months late, and some never do. So:
   messages, in order. It has three implementations:
   - **`RemoteLink`**, a WebSocket to `wss://online.ewhist.ro/ws` (OkHttp). It sends `hello` with the
     token and the app's language, answers pings, and reconnects with the web app's waits: 1, 2, 4,
-    8, then 15 seconds (`src/net/connection.ts`);
+    8, then 15 seconds (`src/net/connection.ts`). It also notices a server that has gone silent
+    (below);
   - **`LocalLink`**, the JNI bridge to the core on the phone ([§4.4](#44-solo-on-the-phone));
   - **`LessonLink`**, the tutorial's script ([§4.9](#49-the-tutorial)).
 - **All three carry the same messages.** The protocol's types are Kotlin classes, decoded with
   kotlinx.serialization. They are written by hand from `PROTOCOL.md`, as the web app's
   `src/net/protocol.ts` is, and checked against the server repository's fixtures
   ([§9.2](#92-the-protocol)). `LessonLink` makes its messages as those classes, with no JSON.
-- **A message or a field the app does not know is ignored and logged,** and never ends a game. An
-  installed app meets newer servers for months, and the server may add either without a new protocol
-  version. kotlinx.serialization refuses unknown fields unless told otherwise (`ignoreUnknownKeys`),
-  and an unknown `type` needs a case of its own.
-- **Until part 7a, New Game plays solo on the server**, with `createSolo` over `RemoteLink`, in
-  development builds only. The messages are the ones `LocalLink` will carry, so nothing above
-  `GameLink` changes when it arrives ([D36](#14-decisions-with-defaults)). The server's limits apply
-  until then: one game at Instant speed from one network, and a game left for ten minutes is closed.
+- **What the app does not know never ends a game:** a message, a field, or a new value in a field it
+  knows. Each is logged. An installed app meets newer servers for months, and the server may add any
+  of the three without a new protocol version.
+  - An unknown message or field is ignored. kotlinx.serialization refuses unknown fields unless told
+    otherwise (`ignoreUnknownKeys`), and an unknown `type` needs a case of its own.
+  - An unknown value has a fallback, in every list that may grow: `level`, `presence`, `roundType`,
+    an error's `code` and its `detail`. A computer player of an unknown level, say, is shown without
+    its level. The web app's decoder refuses the whole message instead, and the port leaves that
+    out.
+- **A server that has gone silent is noticed.** A phone's connection can die without a word, and
+  OkHttp sends no pings unless told to. So `RemoteLink` sends one every 10 seconds (`pingInterval`),
+  and OkHttp ends the connection when the answer to one is missing by the time of the next. The
+  server's `welcome` has 10 seconds to come. After either, the waits above start. The web app has no
+  such limits, so there is nothing to port.
+- **Until part 7a, New Game plays solo on the server**, with `createSolo` over `RemoteLink`, in the
+  debug and shrunk builds ([§11.10](#1110-build-types)), and nothing is released before then. The
+  messages are the ones `LocalLink` will carry, so nothing above `GameLink` changes when it arrives
+  ([D36](#14-decisions-with-defaults)). The server's limits apply until then: one game at Instant
+  speed from one network, and a game left for ten minutes is closed.
 
 ### 4.2 Technology
 
@@ -954,9 +968,10 @@ rows apply as they are changed; nothing has to be saved:
   web app; card animations.
 - **This phone:** the language; vibrate when it's my turn; keep the screen on; turn notifications,
   which shows whether Android allows them and opens Android's own setting when it does not.
-- **About:** the app's version and commit, the server's and the protocol's, the licence, the link to
-  the source, the open-source licences ([§11.8](#118-licences)), the privacy policy and "Report a
-  problem". What the web app's About sheet says about the browser is not here.
+- **About:** the app's version and commit, the server's and the protocol's, the licence with its
+  permission for Google's libraries, the link to the source, the open-source licences
+  ([§11.8](#118-licences)), the privacy policy and "Report a problem". What the web app's About
+  sheet says about the browser is not here.
 
 **DataStore** holds:
 
@@ -1106,9 +1121,10 @@ The tests decode every fixture in the server repository's `protocol/fixtures/`, 
 submodule, with the app's own decoder. A field renamed in the app fails here at once, and one
 renamed in the server fails once the submodule moves to that commit.
 
-For that the tests decode strictly: a field the app does not know is a failure here, though the app
-itself ignores it ([§4.1](#41-one-protocol-three-sources)). Two tests of their own give the app's
-real decoder an unknown field and an unknown message, and the game goes on.
+For that the tests decode strictly: a field or a value the app does not know is a failure here,
+though the app itself carries on ([§4.1](#41-one-protocol-three-sources)). Three tests of their own
+give the app's real decoder an unknown field, an unknown message, and an unknown value in each list
+that may grow. The game goes on after each.
 
 ### 9.3 The store and the queue
 
@@ -1128,7 +1144,8 @@ exact millisecond. They check that:
 token the server refuses, a message that cannot be read, a table opened elsewhere. `RemoteLink` also
 runs against a fake server (OkHttp's MockWebServer) that refuses, says nothing, answers slowly, and
 drops the line between a card and its answer. After each, nothing on the screen waits for an answer
-that can no longer come.
+that can no longer come. A server that says nothing is given up at
+[§4.1](#41-one-protocol-three-sources)'s limits, before `welcome` and in the middle of a game.
 
 ### 9.4 The core on the phone
 
@@ -1137,12 +1154,12 @@ check the bridge:
 
 - a scripted solo game runs to the end;
 - destroying a game joins its thread;
-- a record replays to the same snapshot it was taken at;
+- a record replays to the same snapshot it was taken at (from part 7b, which brings the records);
 - the library loads on a device with 16 KB memory pages (an emulator image has them).
 
 They run on Gradle's managed devices ([§11.3](#113-emulators-when-wanted)): on the owner's machine
 only when the owner asks ([§10](#10-building-and-running-locally)), and on CI before a release and
-for pull requests that touch the bridge.
+for the pull requests that [§11.3](#113-emulators-when-wanted) lists.
 
 ### 9.5 The look
 
@@ -1176,9 +1193,10 @@ for pull requests that touch the bridge.
 
 - **Part 4b:** the app on an emulator plays a whole solo game at a local server, built from this
   repository's submodule.
+- **Part 6a:** a table's link opens the app. App Links are switched on by hand for the debug build
+  (`adb shell pm set-app-links`) and tested with `adb shell am start` on the link.
 - **Part 6b:** the app and two browser tabs with the web app play a game, with a drop and a return,
-  at the same local server. App Links are switched on by hand for the debug build
-  (`adb shell pm set-app-links`) and tested with `adb shell am start` on a table's link.
+  at the same local server.
 - **Part 9b:** the turn notification, against a test Firebase project.
 - **On a real phone, once per part from 7b:** the developer option "Don't keep activities" and
   `adb shell am kill` during a solo game; the game must resume at the same trick.
@@ -1222,9 +1240,10 @@ rule on its name: it is "the web app", never "the page", in everything written h
 
 **The comment rules come with their scripts.** The desktop repository's `check_comment_length.py`,
 `check_comment_caps.py` and `check_comment_history.py`, in its `tools/`, are copied here and taught
-to read Kotlin, whose block comments nest and whose raw strings may hold `//`. CI runs them
-([§11.1](#111-continuous-integration)). The web app took the rules without the scripts, and at least
-four of its pull requests broke them.
+to read Kotlin, whose block comments nest and whose raw strings may hold `//`. The third looks for
+references to a plan's phases, and is taught this plan's names too: it finds "phase 7" today, but
+not "phase 7a" or "part 7a". CI runs all three ([§11.1](#111-continuous-integration)). The web app
+took the rules without the scripts, and at least four of its pull requests broke them.
 
 **What the owner's machine needs.** As of 2026-12-27:
 
@@ -1232,8 +1251,8 @@ four of its pull requests broke them.
   (`adb`), the emulator and an Android 16 system image. The tools are not on the `PATH`, and
   `ANDROID_HOME` is not set.
 - **It lacks** an NDK (r28 or later), the SDK's CMake, the SDK's command-line tools, and, for the
-  managed devices, an Android 8.0 image and one with 16 KB pages. Part 1a installs the first three,
-  and asks first: the NDK is large.
+  managed devices, an image of the oldest Android they can run ([§11.3](#113-emulators-when-wanted))
+  and one with 16 KB pages. Part 1a installs the first three, and asks first: the NDK is large.
 
 **A local server** for the debug build is the submodule's own server, built and run as its
 `README.md` says, under its machine rules.
@@ -1272,6 +1291,8 @@ the other repositories do. `gh pr edit` fails on the owner's repositories with a
   - **the 16 KB check,** once there is native code: every `.so` file in the bundle is aligned for 16
     KB memory pages, which Google Play requires;
   - **the JVM tests:** layouts, protocol, store and queue, and the UI flows on Robolectric;
+  - **the import tools' own tests, and the checksums of the files they wrote** ([§6.5](#65-assets)),
+    from part 1b, and for `tools/layout_numbers/` from part 2a;
   - **the screenshot check** against the committed references ([§11.2](#112-screenshot-references));
   - **the size check** ([§11.6](#116-performance)) and **the licence check**
     ([§11.8](#118-licences)).
@@ -1282,9 +1303,10 @@ the other repositories do. `gh pr edit` fails on the owner's repositories with a
 - **What a run leaves behind:**
   - **the debug app**, named after its branch and kept for 7 days. The owner can install a pull
     request's build on a phone straight from GitHub, beside the Play version
-    ([§11.10](#1110-build-types)). GitHub's free plan has 500 MB for such files in a private
-    repository, and when the desktop client's were full its `master` had no green run for three
-    weeks. The upload fails when there is no file (`if-no-files-found: error`);
+    ([§11.10](#1110-build-types)). A pull request open for longer gets a new one when CI runs again.
+    GitHub's limit of 500 MB for such files counts for private repositories only, so it does not
+    bind this one ([§11.9](#119-the-repository)). The upload fails when there is no file
+    (`if-no-files-found: error`);
   - **on a failed screenshot check, Roborazzi's comparison pictures**: the reference, the new
     picture and their difference;
   - **the JVM tests' results, in the pull request's checks.** The one job that writes them gets
@@ -1296,8 +1318,8 @@ the other repositories do. `gh pr edit` fails on the owner's repositories with a
 - **So is where libraries come from.** The build's projects may not add repositories of their own
   (`FAIL_ON_PROJECT_REPOS`), and Google's repository serves only Google's and AndroidX's groups.
 - **`master` takes a pull request only when CI is green.** Branch protection, with the workflow as a
-  required check, is set by the owner in GitHub's settings; part 1a asks for it. On GitHub's free
-  plan it works only on a public repository ([§11.9](#119-the-repository)).
+  required check, is set by the owner in GitHub's settings; part 1a asks for it
+  ([§11.9](#119-the-repository)).
 - **Dependency updates come as pull requests** from Dependabot, weekly and grouped, for the version
   catalog, the Gradle wrapper and the workflows' actions. Each must pass CI like any other pull
   request.
@@ -1308,7 +1330,8 @@ the other repositories do. `gh pr edit` fails on the owner's repositories with a
   ([D24](#14-decisions-with-defaults)), under `app/src/test/screenshots/`.
 - **They are recorded and checked on Linux only**, by Robolectric's native graphics with the app's
   own bundled fonts. CI and the owner's machine then render the same pixels, where a Mac or another
-  font would not. Part 1a checks that they do, with CI's exact image.
+  font would not. Part 1a checks that they do, with CI's exact image, and part 1b checks it again
+  once the app's fonts are in: until then the only text is in Android's.
 - **A reference changes only on purpose:** in a pull request that means to change how a screen
   looks, in a commit of its own, recorded with Roborazzi's record task. The reviewer sees the old
   and new pictures in the diff.
@@ -1319,14 +1342,25 @@ the other repositories do. `gh pr edit` fails on the owner's repositories with a
 
 ### 11.3 Emulators, when wanted
 
-- **Gradle's managed devices** declare two headless emulators in the build: Android 8.0 (the oldest,
-  [D3](#14-decisions-with-defaults)) and the newest, both phone-sized and held sideways. One Gradle
-  task starts them, runs the instrumented tests ([§9.4](#94-the-core-on-the-phone)) and stops them.
+- **Gradle's managed devices** declare two headless emulators in the build: the oldest Android they
+  can run and the newest, both phone-sized and held sideways. One Gradle task starts them, runs the
+  instrumented tests ([§9.4](#94-the-core-on-the-phone)) and stops them.
+- **The oldest may have to be Android 8.1.** The app's own oldest is 8.0, API 26
+  ([D3](#14-decisions-with-defaults)), and Google supports managed devices [from API 27
+  up](https://developer.android.com/studio/test/gradle-managed-devices). The Android Gradle plugin
+  has an undocumented flag for older ones,
+  `android.experimental.testOptions.managedDevices.allowOldApiLevelDevices`, and part 7a tries it.
+  If it does not work, the managed device is 8.1, and the app is tried on 8.0 by hand, on an
+  ordinary emulator, before each release.
 - **On the owner's machine** they run only when the owner asks, as the machine rules say.
 - **On CI** they run in a workflow started by hand, in the release workflow and, from part 7a, on
-  each pull request that touches the bridge, `link/`, the native build or the submodule
-  ([D42](#14-decisions-with-defaults)). A suite that only runs by hand protects nobody. GitHub's
-  Linux runners have the hardware acceleration the emulator needs.
+  each pull request that touches what they guard ([D42](#14-decisions-with-defaults)): the bridge,
+  `link/`, the native build, the submodule, R8's keep rules, the version catalog or the Gradle
+  files. Dependabot's updates of libraries are among those. A suite that only runs by hand protects
+  nobody. GitHub's Linux runners have the hardware acceleration the emulator needs.
+- **A red run blocks the merge.** The job starts on every pull request, passes at once when nothing
+  on that list has changed, and is one of the required checks. A workflow that GitHub starts only
+  for some files could not be one: it would block every pull request that it does not start for.
 - **They test the shrunk app** ([§11.10](#1110-build-types)), so that what R8 took away by mistake
   is missed here first.
 
@@ -1339,8 +1373,9 @@ the other repositories do. `gh pr edit` fails on the owner's repositories with a
   - stops if the changelog has no entry for the version, or if Y or Z is over 99;
   - runs the instrumented tests on the managed devices, and stops if they fail;
   - builds the signed App Bundle, once;
-  - makes that bundle's own APKs with bundletool, installs them on a managed device, starts the app
-    and plays a scripted game;
+  - makes that bundle's own APKs with bundletool, installs them on an ordinary emulator that the
+    workflow starts, since a managed device runs only what Gradle has just built, and plays a
+    scripted game there;
   - uploads that same file to Google Play's internal testing track, with Gradle Play Publisher,
     along with R8's mapping and the native debug symbols ([§11.7](#117-crash-and-freeze-reports));
   - attaches the bundle to a GitHub release.
@@ -1370,6 +1405,12 @@ the other repositories do. `gh pr edit` fails on the owner's repositories with a
   the current and the previous one (W6, [§3.4](#34-w6-old-app-versions)).
 - **An app too old for the server shows an "Update needed" page** instead of the lobby, with Google
   Play's in-app update (the immediate flow). Solo games and the tutorial still work on it.
+- **The update itself can only be tried through Google Play.** Part 6a tests the page with Google's
+  `FakeAppUpdateManager`. Part 11a tries the real thing by [Google's
+  steps](https://developer.android.com/guide/playcore/in-app-updates/test): an older version, built
+  to say a protocol the server does not know, is installed from an internal app sharing link, one
+  with a higher version code is uploaded there, and the older one updates itself. The account on the
+  phone must have had the app from Google Play before.
 - **The order of a change to the protocol:** the server learns the new version while keeping the old
   one; the app release that speaks the new one is published; only then may a later deploy drop the
   old one.
@@ -1413,9 +1454,9 @@ Budgets, measured on the reference phone ([D21](#14-decisions-with-defaults)):
   bring closed parts with them. The GPL does not allow a program to be handed out in one piece with
   such libraries, unless the owners of all its code permit it. Section 7 of the GPL and of the AGPL
   provides for that, as an "additional permission":
-  - **in this repository,** from part 1a: a paragraph beside the licence, in `README.md` and on the
-    About screen, that names the three libraries. It follows the [sample in the GNU
-    FAQ](https://www.gnu.org/licenses/gpl-faq.html#GPLIncompatibleLibs);
+  - **in this repository:** a paragraph that names the three libraries, beside the licence and in
+    `README.md` from part 1a, and on the About screen from part 5c. It follows the [sample in the
+    GNU FAQ](https://www.gnu.org/licenses/gpl-faq.html#GPLIncompatibleLibs);
   - **in the engine and the server,** before part 7a puts them into the app (W7): the same
     paragraph;
   - **nobody else has to agree.** Every commit in the engine, the server and the web app is the
@@ -1430,13 +1471,16 @@ Budgets, measured on the reference phone ([D21](#14-decisions-with-defaults)):
 
 ### 11.9 The repository
 
-- **It is private as this is written, and has to be public by the release.** The app is GPL-3.0 and
-  its About screen links to its source. GitHub's free plan also gives branch protection, and an
-  environment that waits for an approval ([§11.4](#114-releases)), only to public repositories.
-  Making it public is the owner's to do; part 1a asks when.
-- **Its settings.** From part 1a: merged branches are deleted by GitHub, and Dependabot alerts are
-  on, with the build's libraries reported to GitHub by `setup-gradle`, so that a known fault in one
-  is heard of. Once it is public: secret scanning and push protection, which are free there.
+- **It is public,** since 2026-12-28. The app is GPL-3.0 and its About screen links to its source.
+  GitHub's free plan also gives three things to public repositories only: branch protection, an
+  environment that waits for an approval ([§11.4](#114-releases)), and CI on GitHub's standard
+  runners without a limit on its minutes.
+- **Its settings** are the owner's to switch on, in part 1a:
+  - branch protection for `master` ([§11.1](#111-continuous-integration));
+  - merged branches are deleted by GitHub;
+  - Dependabot alerts, with the build's libraries reported to GitHub by `setup-gradle`, so that a
+    known fault in one is heard of;
+  - secret scanning and push protection, which are free for a public repository.
 - **`CLAUDE.md`:** the machine rules and their Android equivalents
   ([§10](#10-building-and-running-locally)), the comment rules, the web app's name, how a pull
   request is reviewed ([§12](#12-phases)), and how to edit one.
@@ -1471,8 +1515,10 @@ Budgets, measured on the reference phone ([D21](#14-decisions-with-defaults)):
   the `README.md`.
 - **Release** is built only on CI, signed with the upload key, with R8 and resource shrinking. Its
   server address is fixed at the live server.
-- **Shrunk** is the release build signed with the debug key, and differs in nothing else. It is for
-  trying what R8 leaves: by hand in part 4a, and by the instrumented tests from part 7a.
+- **Shrunk** is the release build signed with the debug key. It is for trying what R8 leaves: by
+  hand in part 4a, and by the instrumented tests from part 7a. Until 7a it also has the ways into a
+  solo game on the server ([§4.1](#41-one-protocol-three-sources)), without which there would be no
+  game to try. From then on it differs in nothing else.
 - **No product flavours yet.** FCM stays behind one small interface, so a build without it, which
   F-Droid would need ([D17](#14-decisions-with-defaults)), would be a flavour rather than a rewrite.
 
@@ -1494,8 +1540,12 @@ Budgets, measured on the reference phone ([D21](#14-decisions-with-defaults)):
 
 The phases are the steps towards the app, in order. Nine of the eleven are cut into parts: 1a, 1b
 and so on. A part ends in something that can be seen working, or waits for something its neighbour
-does not ([D41](#14-decisions-with-defaults)).
+does not ([D41](#14-decisions-with-defaults)). Wherever this plan speaks of a part, a phase that is
+not cut, 8 or 10, counts as one.
 
+- **Every part is done only when** it builds and passes its tests under the machine rules, on the
+  owner's machine and on CI, and its debug app installs on a phone. The lists below do not repeat
+  it.
 - **A part is one pull request where it can be, and more when it grows.** About 1,500 lines of code
   written by hand is the sign to cut. Imported files, generated numbers and screenshots do not
   count, and go into commits of their own.
@@ -1505,8 +1555,9 @@ does not ([D41](#14-decisions-with-defaults)).
   [§13](https://github.com/conectionist/romanian_whist_server/blob/master/docs/server-plan.md#13-phases):
   a reviewer who starts cold, findings rated for severity and for the work to fix them, and nothing
   fixed before the owner decides. The findings go into the pull request as a table, each with what
-  became of it. The fixes are reviewed too: in the other projects, a review of the fixes alone found
-  between 4 and 24 more problems each time.
+  became of it. The owner decides each time whether the fixes get a cold review of their own. It is
+  worth asking: in the other projects, a review of the fixes alone found between 4 and 24 more
+  problems each time.
 - **A new test is seen to fail once,** with the code it guards broken on purpose.
 - **A part's outcome is written under it** when it closes: what was built, what the owner decided,
   where the build departed from this plan, and what was not tried, on which kinds of phone. What is
@@ -1524,7 +1575,7 @@ Sizes are relative: S, M, L.
 | 4 | [Play, up to a solo game on the server](#phase-4-play-up-to-a-solo-game-on-the-server--l) | L | 4a, 4b | – |
 | 5 | [Menus, pages and sheets](#phase-5-menus-pages-and-sheets--l) | L | 5a, 5b, 5c | – |
 | 6 | [Online tables](#phase-6-online-tables--l) | L | 6a, 6b | – |
-| 7 | [Solo on the phone](#phase-7-solo-on-the-phone--m-needs-w2-and-w3) | M | 7a, 7b | 7a: W2 and W7. 7b: W3 |
+| 7 | [Solo on the phone](#phase-7-solo-on-the-phone--m-needs-w2-w3-and-w7) | M | 7a, 7b | 7a: W2 and W7. 7b: W3 |
 | 8 | [The tutorial](#phase-8-the-tutorial--m) | M | – | – |
 | 9 | [Turn notifications and the system's pieces](#phase-9-turn-notifications-and-the-systems-pieces--m-needs-w5) | M | 9a, 9b | 9b: W5 |
 | 10 | [Accessibility and the Romanian review](#phase-10-accessibility-and-the-romanian-review--m) | M | – | – |
@@ -1533,9 +1584,13 @@ Sizes are relative: S, M, L.
 W2, W3 and W5 to W7 are described in [section 3](#3-what-the-other-repositories-provide). The order
 may change in two places:
 
-- **If 7a, 7b or 9b is waiting for the server,** phase 8, part 9a or phase 10 can go first.
+- **If 7a, 7b or 9b is waiting for the server,** phase 8, part 9a or phase 10 can go first. Then:
+  - the shortcut that resumes a game comes with whichever of 7b and 9a is later;
+  - Romanian that is written after phase 10, such as the resume card's and the notifications', is
+    reviewed by the owner in the part that brings it.
 - **If a game on a phone is wanted sooner,** the compact table (2b and 3c) can wait until after 4b.
-  What 4b tries on a tablet is then tried in 3c.
+  Then 3a draws its pieces at the phone's places only, and 3c draws them at the compact table's too.
+  What 4b tries on a tablet is tried in 3c.
 
 ### Phase 1: skeleton — S
 
@@ -1552,13 +1607,12 @@ may change in two places:
   - Roborazzi and its preview support ([§11.2](#112-screenshot-references));
   - the build types, the network security configuration and the backup rules
     ([§11.10](#1110-build-types), [§11.11](#1111-network-and-backups));
-  - the agent commands ([§11.9](#119-the-repository));
+  - the agent commands, and the repository's settings, which the owner switches on
+    ([§11.9](#119-the-repository));
   - one activity, landscape, edge to edge and immersive, with nothing on it but the app's name,
     which is also the first screenshot reference.
 - **Done when:**
-  - it builds and tests under the machine rules, on the owner's machine and on CI;
-  - CI is green on this part's pull request, and `master` requires it as far as GitHub's plan
-    allows (the owner sets this);
+  - CI is green on this part's pull request, and `master` requires it (the owner sets this);
   - each of CI's checks has been seen to fail once;
   - the debug app from this part's pull request installs on a phone from GitHub, over the one from
     an earlier run, and turns itself sideways there.
@@ -1570,14 +1624,17 @@ may change in two places:
   - the protocol's types and decoder ([§9.2](#92-the-protocol));
   - the imports: `tools/import_assets.py` with the art and fonts, `tools/import_strings.py` with
     both languages, and `tools/import_fixtures.py` ([§6.5](#65-assets), [§6.6](#66-languages),
-    [§9.5](#95-the-look));
+    [§9.5](#95-the-look)), with their own tests and CI's check of their checksums;
   - the theme: colours, fonts and panels, dark only and without dynamic colour
     ([§4.2](#42-technology));
   - the splash screen;
   - the turn and too-small pages, with their references.
 - **Done when:**
   - the decoder reads all 33 fixtures, and ignores what it does not know;
-  - each import tool, run twice, writes the same files;
+  - each import tool, run twice, writes the same files, and CI has been seen to fail on one changed
+    by hand;
+  - CI and the owner's machine render the same pixels with the app's own fonts
+    ([§11.2](#112-screenshot-references));
   - on a phone, the app shows the turn and too-small pages in split screen, in both languages.
 
 ### Phase 2: the two layouts — L
@@ -1588,16 +1645,17 @@ may change in two places:
   - `window/`: the choice of table, the scaled densities and the text-size rule
     ([§5.1](#51-choosing-a-table), [§5.2](#52-drawing-and-scaling)). Until 2b no window gets the
     compact table;
-  - `tools/layout_numbers/`, and the numbers it writes ([§9.1](#91-the-layouts));
+  - `tools/layout_numbers/`, the numbers it writes ([§9.1](#91-the-layouts)), its test and their
+    checksums ([§6.5](#65-assets));
   - `layout/`: the phone's table ([§5.3](#53-the-phones-table)), with the spacings for 48 dp targets
     as parameters;
   - a debug screen that draws a layout's boxes in outline.
 - **Done when:**
-  - the port gives the web app's numbers for every window, number of players and panel size in the
-    files;
+  - for the phone's table, the port gives the web app's numbers for every window, number of players
+    and panel size in the files;
   - the overlap tests pass with the app's own spacings, at font scales 1, 1.3 and 2;
-  - the debug screen's boxes, at the windows of [§5.1](#51-choosing-a-table), lie on the web app's
-    pictures of the same windows.
+  - the debug screen's boxes, at the windows of [§5.1](#51-choosing-a-table) that get the phone's
+    table, lie on the web app's pictures of the same windows.
 
 #### 2b: the compact layout
 
@@ -1621,7 +1679,7 @@ screenshot tests ([§9.5](#95-the-look)), and TalkBack's labels for it ([§8](#8
   - the hand: fan, lift and dimming.
 - **Done when:**
   - the pieces drawn on the Canvas are compared with the desktop's pictures;
-  - every difference is named.
+  - every difference is named. The owner approves these comparisons with 3b's.
 
 #### 3b: the phone's table
 
@@ -1635,13 +1693,15 @@ screenshot tests ([§9.5](#95-the-look)), and TalkBack's labels for it ([§8](#8
     in both languages, at every window of [§5.1](#51-choosing-a-table) that gets this table;
   - every difference is named;
   - the table has been looked at on a real phone, held in the hand;
-  - the owner approves.
+  - the owner approves, 3a's comparisons included.
 
 #### 3c: the compact table
 
 - **Work:**
-  - the players' slim cards, with the larger card over a portrait in a Forehead round;
-  - the round panel, the icon buttons, the trick panel and the scores, and their tabs;
+  - the players' slim cards, with their pills and presence, and the cards held up in a Forehead
+    round, each drawn larger over the portrait as well;
+  - the round panel, the icon buttons, the trick panel and the scores in each of their forms, and
+    their tabs;
   - the bids with their question, the Forehead notice, and the notices at the top.
 - **Done when:**
   - what 3b asks for holds at every window that gets the compact table;
@@ -1653,11 +1713,12 @@ screenshot tests ([§9.5](#95-the-look)), and TalkBack's labels for it ([§8](#8
 #### 4a: watching a game
 
 - **Work:**
-  - `RemoteLink`: `hello`, the token, `sync`, reconnecting;
+  - `RemoteLink`: `hello`, the token, `sync`, reconnecting, and noticing a silent server
+    ([§4.1](#41-one-protocol-three-sources));
   - the store and the playback queue ([§4.5](#45-the-store-and-the-playback-queue)), with the web
     app's tests;
   - motion ([§6.3](#63-motion-and-touch)), the four stops of card animations, and reduced motion;
-  - a button, in debug builds, that sends `createSolo` for a game to watch.
+  - a button, in the debug and shrunk builds, that sends `createSolo` for a game to watch.
 - **Done when:**
   - a watched solo game at the live server plays to its end on a phone, with every move animated;
   - a phone that loses its network in the middle and gets it back goes on;
@@ -1669,10 +1730,12 @@ screenshot tests ([§9.5](#95-the-look)), and TalkBack's labels for it ([§8](#8
   - the hand's touches: the tap, a finger that slides off, the rest after a press, the lock, primary
     pointers only, and the flick;
   - bidding, the Forehead notice's hold, the panels' tabs, and the countdown ring;
-  - a bare New Game in debug builds, a Continue between rounds, and the last trick.
+  - a bare New Game in the debug and shrunk builds, a Continue between rounds, and the last trick.
 - **Done when:**
   - a whole solo game is played at the live server, on a phone and on a tablet or an emulator of
     one;
+  - a phone that loses its network in the middle of a game you play, also with a bid or a card asked
+    for and with a card on its way, goes on when it gets it back;
   - the touch tests pass, and no sequence of touches plays two cards;
   - swipes to go Home, from the bottom edge, play no card on a phone with gesture navigation, or the
     flick is gone ([§6.3](#63-motion-and-touch)).
@@ -1683,7 +1746,8 @@ Each part is done when, for the pages and sheets it adds:
 
 - the comparisons with the web app are linked, on both tables;
 - they have been used on a real phone;
-- Back does what [§7.3](#73-back) says;
+- Back does what [§7.3](#73-back) says on every screen the part adds or touches, the table and the
+  main menu included;
 - [§9.9](#99-state-restoration)'s tests pass, and so does the one that goes through each with Tab;
 - the owner approves.
 
@@ -1693,9 +1757,10 @@ Each part is done when, for the pages and sheets it adds:
   - the main menu, and New Game with its folded sections;
   - the sheets' frames (side, bottom, page, and the compact table's dialog), one opened from
     another, and Back ([§7.3](#73-back));
-  - the menu list, and leaving a table;
+  - the menu list, with pause, and leaving a table;
   - what the screens remember ([§4.8](#48-what-the-screens-remember)).
-- **Done when**, besides: a solo game is started, paused and left as in the finished app.
+- **Done when**, besides: a solo game is started, paused and left as in the finished app. The card
+  for a game that waits on the main menu is 7b's.
 
 #### 5b: the game's results
 
@@ -1708,12 +1773,16 @@ Each part is done when, for the pages and sheets it adds:
 #### 5c: settings and rules
 
 - **Work:**
-  - the Settings screen ([§7.4](#74-settings-and-identity)), with the language and About;
+  - the Settings screen ([§7.4](#74-settings-and-identity)), with the language, and About with the
+    licence's permission ([§11.8](#118-licences));
   - the rules at a glance and in full.
 - **Done when**, besides: the app changes language in Settings and in Android's own settings, with a
   game on.
 
 ### Phase 6: online tables — L
+
+What phase 5 asks of each of its parts is asked of these two as well, for the pages, sheets and
+notices they add.
 
 #### 6a: getting to a table
 
@@ -1721,10 +1790,10 @@ Each part is done when, for the pages and sheets it adds:
   - Play online, Create a table and the lobby, and what a busy server answers;
   - the "Update needed" page and the in-app update ([§11.5](#115-old-app-versions-and-the-server));
   - App Links, QR codes and the share sheet ([§7.5](#75-links-qr-codes-and-sharing)).
-- **Done when:**
+- **Done when**, besides:
   - two phones and a browser meet at one table of the live server, and the host starts the game;
   - an app that says a protocol the server does not know shows "Update needed";
-  - a link and a QR code each open Play online with the code filled in.
+  - a link and a QR code each open Play online with the code filled in ([§9.6](#96-end-to-end)).
 
 #### 6b: staying at it
 
@@ -1733,24 +1802,25 @@ Each part is done when, for the pages and sheets it adds:
   - every notice of an online table, the one that says the server is about to restart included
     ([§4.7](#47-at-an-online-table-in-the-background));
   - going to the background and coming back.
-- **Done when:**
+- **Done when**, besides:
   - two phones and a browser finish a game at the live server;
   - a phone sent to the background mid-game and brought back carries on, also after a computer
     player took its seat;
   - how long a phone may be away before it loses its seat is measured and written down, for W5
     ([D13](#14-decisions-with-defaults)).
 
-### Phase 7: solo on the phone — M (needs W2 and W3)
+### Phase 7: solo on the phone — M (needs W2, W3 and W7)
 
 #### 7a: the core on the phone (needs W2 and W7)
 
 - **Work:**
   - the NDK build of the core and the engine, with 16 KB pages, and CI's check for them;
-  - the JNI bridge and `LocalLink`, with their tests ([§9.4](#94-the-core-on-the-phone));
+  - the JNI bridge and `LocalLink`, with their tests ([§9.4](#94-the-core-on-the-phone)), but for
+    the one that replays a record;
   - the managed devices, which run those tests on the shrunk app, also on CI
     ([§11.3](#113-emulators-when-wanted));
   - New Game starts a local game, played or only watched. Solo games on the server are removed;
-  - pause, from the menu list and in the background.
+  - pause for a game on the phone: from the menu list, as since 5a, and by itself in the background.
 - **Done when:**
   - a whole solo game is played with the network off, on the reference phone;
   - Reckoner Gamma and Delta's decision times on the reference phone are written into the outcome.
@@ -1758,8 +1828,11 @@ Each part is done when, for the pages and sheets it adds:
 
 #### 7b: surviving a kill (needs W3)
 
-- **Work:** the solo record, its card on the main menu, and resuming after the app is killed
-  ([§4.6](#46-a-solo-game-survives-the-app-being-killed)).
+- **Work:**
+  - the solo record, its card on the main menu, and resuming after the app is killed
+    ([§4.6](#46-a-solo-game-survives-the-app-being-killed));
+  - the test that replays a record ([§9.4](#94-the-core-on-the-phone));
+  - the shortcut that resumes a game, if 9a is already there.
 - **Done when:** the app killed mid-trick resumes at the same trick, and one killed again and again
   while computer players move never finds a record it cannot read.
 
@@ -1780,14 +1853,19 @@ Each part is done when, for the pages and sheets it adds:
 #### 9a: the system's small pieces
 
 - **Work:** launcher shortcuts, the buzz, keeping the screen on
-  ([§7.7](#77-shortcuts-haptics-the-screen)). The shortcut that resumes a game needs 7b.
+  ([§7.7](#77-shortcuts-haptics-the-screen)). The shortcuts are New Game and Join a table, and the
+  one that resumes a game if 7b is already there.
 - **Done when:** the shortcuts work, and the buzz and the screen follow their settings.
 
 #### 9b: turn notifications (needs W5)
 
 - **Work:**
+  - the app's side of W5: `appState` when it goes to the background and comes back, and
+    `registerPush` with its FCM token ([§3.3](#33-w5-what-the-server-adds-for-android),
+    [§4.7](#47-at-an-online-table-in-the-background));
   - FCM; the permission, asked in the lobby; the channels;
-  - the turn notification, with its countdown and actions ([§7.6](#76-turn-notifications)).
+  - the turn notification, with its countdown and its actions, `delegate` behind one of them
+    ([§7.6](#76-turn-notifications)).
 - **Done when:**
   - a phone in the background gets the turn notification, and Open goes to the table with the time
     left;
@@ -1812,15 +1890,13 @@ Each part is done when, for the pages and sheets it adds:
 #### 11a: the release pipeline
 
 - **Work:**
-  - the repository made public, with branch protection, secret scanning and push protection
-    ([§11.9](#119-the-repository));
   - the app set up in the Play Console, Play App Signing, and `assetlinks.json` with its
     fingerprint, in the web repository;
   - the release workflow ([§11.4](#114-releases)): versions from tags, the signed App Bundle, the
     upload key in a protected environment, Gradle Play Publisher, R8's mapping and the native
     symbols;
-  - the managed devices in that workflow, and the bundle tried on one before it is uploaded
-    ([§11.3](#113-emulators-when-wanted));
+  - the managed devices in that workflow ([§11.3](#113-emulators-when-wanted)), and the bundle tried
+    on an emulator before it is uploaded;
   - Macrobenchmark, the Baseline Profile, and [§11.6](#116-performance)'s budgets and vitals
     targets;
   - the About screen's link to the source, and the open-source licences screen
@@ -1828,7 +1904,9 @@ Each part is done when, for the pages and sheets it adds:
 - **Done when:**
   - a tag on `master` puts a signed bundle on the internal testing track, through CI alone;
   - the budgets are met on the reference phone;
-  - a table's link opens the released app with no question asked.
+  - a table's link opens the released app with no question asked;
+  - an older version installed through Google Play updates itself from "Update needed"
+    ([§11.5](#115-old-app-versions-and-the-server)).
 
 #### 11b: the way to the public (needs W6)
 
@@ -1851,7 +1929,7 @@ Each part is done when, for the pages and sheets it adds:
 | The layout port is wrong in a window nobody looks at | It has to give the web app's numbers for a grid of windows, and pass the overlap tests with its own spacings ([§9.1](#91-the-layouts)) |
 | The core does not build with the NDK | `server/core` has no Drogon in it and few dependencies. The two doubtful points, `std::jthread` and jsoncpp, are named in [§3.1](#31-w2-the-core-on-the-phone), and W2 can be tried in the server repository at any time, long before part 7a needs it |
 | The core stops building for Android as the server repository changes | An NDK build in the server repository's CI catches it where it is made |
-| W2, W3 or W5 is late | Only parts 7a, 7b and 9b wait for them. The rest can be finished first |
+| Something from another repository is late | Only five parts wait for one: 7a (W2 and W7), 7b (W3), 9b (W5), 11a (`assetlinks.json`) and 11b (W6). The rest can be finished first |
 | Android kills a solo game | Records and replay ([§4.6](#46-a-solo-game-survives-the-app-being-killed)), tested with `am kill` from part 7b on |
 | An update to the app cannot replay an older record | The record carries every decision, so nobody is asked again, and the engine's version. Where it still cannot be replayed, the player is told ([§3.2](#32-w3-records-and-replay)) |
 | Reckoners think slowly on old phones | Measured in part 7a ([D21](#14-decisions-with-defaults)) |
@@ -1869,7 +1947,7 @@ Each part is done when, for the pages and sheets it adds:
 | A dependency update breaks the app | Dependabot's pull requests pass CI before they merge |
 | The app that players get is not the one that was tested | The instrumented tests run on the shrunk app, and the release workflow starts the very bundle it uploads ([§11.3](#113-emulators-when-wanted), [§11.4](#114-releases)) |
 | A check is green because it checked nothing | Each fails when it finds nothing to do, and is seen to fail once ([§11.1](#111-continuous-integration)) |
-| A newer server sends something an installed app does not know | The app ignores it and logs it ([§4.1](#41-one-protocol-three-sources)) |
+| A newer server sends something an installed app does not know | The app ignores it, or falls back to something plain, and logs it ([§4.1](#41-one-protocol-three-sources)) |
 | Google asks for a registered developer behind the debug app | `adb` stays open. Part 1a finds out what a download from GitHub needs ([§11.10](#1110-build-types)) |
 | A crash nobody can read | R8's mapping and the native symbols go up with every release ([§11.7](#117-crash-and-freeze-reports)) |
 | A debug-only allowance reaches a release build | Plain connections and the configurable server address live in the debug source set and build type only ([§11.10](#1110-build-types), [§11.11](#1111-network-and-backups)) |
@@ -1924,7 +2002,7 @@ its number and says what replaced it.
 | D39 | Nine bids on the narrowest phones: 48 dp each, or the web app's 42? | 48 dp. The cost is on phones 360 dp high: the wider row leaves the scores less room beside your hand. On one 640 wide they start behind their tab, one tap away, where with 42 they would start open with names, bids and tricks taken. With the longest names that is so up to 780 wide |
 | D40 | A GPL app with Google's closed libraries? | **Decided by the owner, 2026-12-28:** yes, with an additional permission in the licences of the app, the engine and the server ([§11.8](#118-licences)). Without those libraries there would be no turn notifications, the camera permission for scanning a code, and only a link to Google Play for an update |
 | D41 | One pull request for each phase? | **Decided by the owner, 2026-12-28:** no. A phase is cut into parts where the cut means something, and a part may still take several pull requests. A phase that is only big is not cut. The web app's phases, one pull request each, came to between 8,288 and 28,509 added lines |
-| D42 | When does CI start an emulator by itself? | Before a release, and from part 7a on pull requests that touch the bridge, `link/`, the native build or the submodule. All other runs stay without one, and on the owner's machine it still runs only when the owner asks |
+| D42 | When does CI start an emulator by itself? | Before a release, and from part 7a on pull requests that touch the bridge, `link/`, the native build, the submodule, R8's keep rules, the version catalog or the Gradle files. There a red run blocks the merge ([§11.3](#113-emulators-when-wanted)). All other runs stay without one, and on the owner's machine it still runs only when the owner asks |
 
 ---
 
