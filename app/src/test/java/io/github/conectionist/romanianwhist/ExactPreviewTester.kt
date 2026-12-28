@@ -17,6 +17,7 @@ class ExactPreviewTester :
             parameter.preview.captureRoboImage(
                 filePath = parameter.filePath,
                 roborazziOptions = parameter.roborazziOptions.exact(),
+                roborazziComposeOptions = parameter.roborazziComposeOptions,
             )
         },
     )
