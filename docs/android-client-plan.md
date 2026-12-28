@@ -1,7 +1,8 @@
 # Romanian Whist on Android: implementation plan
 
-> **Status: proposal. First written on 2026-10-30, brought up to date on 2026-12-27 and added to on
-> 2026-12-28. Nothing here is built yet.**
+> **Status: being built, part by part. First written on 2026-10-30, brought up to date on 2026-12-27
+> and added to on 2026-12-28. Each part's outcome is written under it in
+> [section 12](#12-phases).**
 >
 > The plan is for this repository, `romanian_whist_android`. The app is the second client, after the
 > web app, of the server and protocol in
