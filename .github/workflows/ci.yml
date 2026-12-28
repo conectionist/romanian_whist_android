@@ -256,7 +256,7 @@ jobs:
       - name: List the libraries
         env:
           DEPENDENCY_GRAPH_RUNTIME_INCLUDE_PROJECTS: ':app'
-          DEPENDENCY_GRAPH_RUNTIME_INCLUDE_CONFIGURATIONS: releaseRuntimeClaspath
+          DEPENDENCY_GRAPH_RUNTIME_INCLUDE_CONFIGURATIONS: releaseRuntimeClasspath
         run: ./gradlew :app:dependencies --no-configuration-cache
 
       - name: The list has what ships

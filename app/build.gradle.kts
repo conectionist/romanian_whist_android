@@ -45,7 +45,7 @@ android {
     signingConfigs {
         // The key is in the repository, so that a build from any machine installs over another's.
         getByName("debug") {
-            storeFile = file("debug.keystore")
+            storeFile = file("other.keystore")
             storePassword = "android"
             keyAlias = "androiddebugkey"
             keyPassword = "android"
@@ -132,7 +132,7 @@ roborazzi {
     outputDir = file("src/test/screenshots")
     generateComposePreviewRobolectricTests {
         enable = true
-        packages = listOf("io.github.conectionist.nothing")
+        packages = listOf("io.github.conectionist.romanianwhist")
         includePrivatePreviews = true
         useScanOptionParametersInTester = true
         testerQualifiedClassName = "io.github.conectionist.romanianwhist.ExactPreviewTester"
@@ -180,7 +180,7 @@ ktlint {
 }
 
 detekt {
-    source.setFrom("nothing")
+    source.setFrom("src")
     buildUponDefaultConfig = true
     config.setFrom(rootProject.file("config/detekt/detekt.yml"))
 }
