@@ -899,9 +899,10 @@ browser.
 
 - **One import tool**, `tools/import_assets.py`, using Pillow, as the web repository's tool of the
   same name does. It reads the desktop repository's `resources/` at a given commit and writes:
-  - the cards as WebP, wide enough for the largest card on the densest screen (about 400 px; part 1b
-    measures it);
-  - the portraits and the table's textures as WebP;
+  - the cards as WebP, 408 px wide, as the largest card on the densest screen needs;
+  - the portraits and the table's textures as WebP, and the six portraits drawn in SVG as vector
+    drawables;
+  - the launcher and splash icons, cut from the desktop's application icon;
   - the fonts (Cinzel Decorative, Belleza, Alegreya Sans) into `res/font`, with their OFL licences;
   - a manifest that records the desktop commit.
 - **The three import tools and `tools/layout_numbers/` have tests of their own.** Each writes the
@@ -914,8 +915,9 @@ browser.
   server submodule's `protocol/catalogues/`, the copies the core is built with.
 - **The card back** is painted by the desktop client, not loaded from a file. Port it as a Compose
   drawing, from `CardRenderer.cpp`'s `paintBack()`.
-- **Size.** The App Bundle splits the native libraries by ABI and the art by density, but not the
-  texts by language ([§6.6](#66-languages)). Aim for a download under about 15 MB.
+- **Size.** The App Bundle splits the native libraries by ABI, but not the art, which has one size
+  for every density, nor the texts by language ([§6.6](#66-languages)). Aim for a download under
+  about 15 MB.
 
 ### 6.6 Languages
 
@@ -960,7 +962,8 @@ browser.
   wide brings the turn page, and one too small for the game brings the too-small page. A solo game
   pauses while either shows.
 - **The turn page** also says what helps in split screen: a wider window, or turning the device,
-  which puts the two apps one above the other.
+  which puts the two apps one above the other. Where the display is wider than tall already, as in
+  split screen on a small phone held sideways, it asks for a wider window only.
 
 ### 7.2 Edge to edge, immersive, the cutout
 
@@ -1406,7 +1409,8 @@ the other repositories do. `gh pr edit` fails on the owner's repositories with a
   and new pictures in the diff.
 - **The web app's pictures are not CI's references.** They stand beside the app's in the
   side-by-side comparisons of [§9.5](#95-the-look), which a person judges.
-- **Size.** A few hundred pictures of tens of kilobytes each. Every re-recording adds to the
+- **Size.** A few hundred pictures, from tens of kilobytes each to half a megabyte, as the room's
+  dithered light compresses badly. Every re-recording adds to the
   history, which is why references change only on purpose.
 
 ### 11.3 Emulators
