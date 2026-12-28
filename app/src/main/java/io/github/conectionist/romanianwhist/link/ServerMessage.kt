@@ -14,6 +14,7 @@ import kotlinx.serialization.json.JsonClassDiscriminator
 import kotlinx.serialization.json.JsonContentPolymorphicSerializer
 import kotlinx.serialization.json.JsonDecoder
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonEncoder
 import kotlinx.serialization.json.JsonIgnoreUnknownKeys
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -59,7 +60,7 @@ internal object TableSettingsSerializer : KSerializer<TableSettings> {
     }
 
     override fun serialize(encoder: Encoder, value: TableSettings) =
-        encoder.encodeSerializableValue(Settings.serializer(), value.values)
+        (encoder as JsonEncoder).encodeJsonElement(value.json)
 }
 
 /** The defaults are the protocol's. */

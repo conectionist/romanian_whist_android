@@ -41,6 +41,16 @@ class ProtocolDecoderTest {
 
             assertEquals(file.name, body, writer.encodeToJsonElement(serializer, message))
             assertEquals(file.name, message, decoder.decode(file.readText()))
+            // Settings are written as they arrived, which says nothing about what was read.
+            val settings = when (message) {
+                is TableState -> message.settings
+                is Sync -> message.table?.settings
+                else -> null
+            }
+            settings?.let {
+                val read = writer.encodeToJsonElement(Settings.serializer(), it.values)
+                assertEquals(file.name, it.json, read)
+            }
             type
         }
 
@@ -205,11 +215,14 @@ class ProtocolDecoderTest {
             .changed("settings.houseRules", JsonPrimitive(true))
             .changed("settings.seats.1.handicap", JsonPrimitive(3))
 
-        val settings = (read(newer) as TableState).settings.json
+        val table = read(newer) as TableState
 
+        val settings = table.settings.json
         assertEquals(JsonPrimitive(true), settings["houseRules"])
         val seat = settings.getValue("seats").jsonArray[1].jsonObject
         assertEquals(JsonPrimitive(3), seat["handicap"])
+        val written = Json.encodeToJsonElement(TableState.serializer(), table).jsonObject
+        assertEquals(newer.jsonObject["settings"], written["settings"])
     }
 
     @Test
