@@ -15,6 +15,8 @@ import zipfile
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
 
+import check_debug_only  # noqa: E402
+import check_languages  # noqa: E402
 import check_library_list  # noqa: E402
 import check_licences  # noqa: E402
 import check_page_size  # noqa: E402
@@ -221,6 +223,60 @@ class PageSizeTest(ScriptTest):
             with self.subTest(files=files):
                 status = self.status(check_page_size, "--zipalign", "zipalign", *files)
                 self.assertEqual(status, 1)
+
+
+class LanguagesTest(ScriptTest):
+    def check(self, *dimensions):
+        config = json.dumps({"optimizations": {"splitsConfig": {"splitDimension": dimensions}}})
+
+        def run(command, **_):
+            return subprocess.CompletedProcess(command, 0, stdout=config)
+        return self.status(check_languages, "--bundletool", "b.jar", self.write("app.aab", ""),
+                           run=run)
+
+    def test_passes_a_bundle_that_keeps_the_languages_together(self):
+        self.assertEqual(self.check({"value": "LANGUAGE", "negate": True}), 0)
+
+    def test_fails_a_bundle_that_would_be_split_by_language(self):
+        self.assertEqual(self.check(), 1)
+        self.assertEqual(self.check({"value": "LANGUAGE"}), 1)
+        self.assertEqual(self.check({"value": "ABI", "negate": True}), 1)
+
+    def test_fails_without_the_bundle(self):
+        status = self.status(check_languages, "--bundletool", "b.jar", self.folder / "no.aab")
+        self.assertEqual(status, 1)
+
+
+class DebugOnlyTest(ScriptTest):
+    STATES = ["look/web/menu.json", "look/server/bidding.json"]
+
+    def archive(self, name, entries):
+        path = self.folder / name
+        with zipfile.ZipFile(path, "w") as archive:
+            for entry in entries:
+                archive.writestr(entry, "")
+        return path
+
+    def check(self, debug, *others, listed=None):
+        listed = self.STATES if listed is None else listed
+        files = {f"app/src/debug/resources/{state}": "" for state in listed}
+        self.write("tools/manifests/fixtures.json", json.dumps({"files": files}))
+        archives = [self.archive("debug.apk", debug)]
+        archives += [self.archive(f"{index}.zip", other) for index, other in enumerate(others)]
+        return self.status(check_debug_only, *archives, root=self.folder)
+
+    def test_passes_states_in_the_debug_app_alone(self):
+        self.assertEqual(self.check(self.STATES, ["classes.dex"], ["base/root/a.json"]), 0)
+
+    def test_fails_a_state_in_an_apk_or_a_bundle(self):
+        self.assertEqual(self.check(self.STATES, [], ["look/web/menu.json"]), 1)
+        self.assertEqual(self.check(self.STATES, ["base/root/look/server/bidding.json"], []), 1)
+
+    def test_fails_when_the_debug_app_lacks_a_state(self):
+        self.assertEqual(self.check(self.STATES[:1], []), 1)
+
+    def test_fails_when_no_state_is_listed(self):
+        self.assertEqual(self.check([], [], listed={}), 1)
 
 
 class BundletoolTest(ScriptTest):
