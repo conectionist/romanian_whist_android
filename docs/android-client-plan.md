@@ -1714,6 +1714,41 @@ may change in two places:
   - the debug app from this part's pull request installs on a phone from GitHub, over the one from
     an earlier run, and turns itself sideways there.
 
+**Outcome** (branch `phase-1a-project`,
+[#12](https://github.com/conectionist/romanian_whist_android/pull/12)). All of the work above is
+built. The pull request holds the evidence: CI's runs, each check seen to fail, the cold review's
+table, and the trial on the owner's phone.
+
+- **The owner decided:**
+  - a pull request for 1a and one for 1b, each with its own review and approval;
+  - every change is tried on two emulated phones first, and then on the owner's own
+    ([D42](#14-decisions-with-defaults));
+  - the NDK and CMake wait for part 7a, the first to need them;
+  - all 12 of the review's findings were fixed, and the check for 16 KB memory pages was added;
+  - the repository's settings ([§11.9](#119-the-repository)) were switched on by the agent, with
+    the owner's leave.
+- **Where it departs from the plan, or adds to it:**
+  - **about 2,800 lines written by hand,** well over the sign to cut. Half are the check scripts
+    and their tests, which make little sense without the workflow that runs them;
+  - **the screenshots are compared exactly.** Roborazzi's own comparison lets slightly different
+    colours pass, so the app's tests have one that does not;
+  - **lint checks whose answer depends on the date are off,** such as "a newer version exists". They
+    would turn CI red with no change of ours, and Dependabot does that job;
+  - **the first library review has nothing to compare with,** as `master` holds no build yet.
+    `tools/check_snapshots.py` lets that one case pass, and part 1b removes the exception.
+- **For the parts to come:**
+  - **Android 8 to 10 can bring the system bars back by themselves,** when the app was killed while
+    it showed and is started again at once. The app then keeps the focus, and its window insets do
+    not change, so `MainActivity` listens for the old system-UI flags as well. The emulated phones'
+    command tries this case;
+  - **only libraries under Apache-2.0 are let in so far.** One under another licence stops every
+    build, until its licence is looked at and added to the list;
+  - **a pull request from a fork cannot go green,** as its token may not hand GitHub the list of
+    libraries.
+- **Not tried:** a tablet, a foldable, and the versions between Android 8.0 and 16. What a phone
+  shows under Google's developer verification is not known either: the `README.md` has what Google
+  says so far.
+
 #### 1b: what comes from the other repositories
 
 - **Work:**
