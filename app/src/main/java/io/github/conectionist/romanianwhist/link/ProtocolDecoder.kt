@@ -1,6 +1,9 @@
+@file:OptIn(ExperimentalSerializationApi::class)
+
 package io.github.conectionist.romanianwhist.link
 
 import android.util.Log
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -24,7 +27,11 @@ internal val serverMessages: Map<String, KSerializer<out ServerMessage>> = mapOf
 // ends a game: what cannot be read strictly is logged and read leniently, or dropped.
 class ProtocolDecoder(private val log: (String) -> Unit = { Log.w("link", it) }) {
     private val strict = Json
-    private val lenient = Json { ignoreUnknownKeys = true }
+    private val lenient = Json {
+        ignoreUnknownKeys = true
+        // An absent field that may be null reads as null.
+        explicitNulls = false
+    }
 
     /** The message, or null for one that is dropped. */
     fun decode(text: String): ServerMessage? =

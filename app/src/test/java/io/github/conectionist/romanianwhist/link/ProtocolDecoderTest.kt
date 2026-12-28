@@ -76,6 +76,15 @@ class ProtocolDecoderTest {
     }
 
     @Test
+    fun anAbsentFieldThatMayBeNullReadsAsNull() {
+        val table = JsonObject(sample("tableState").jsonObject - "host")
+        assertNull((keptAfterRefusal(table) as TableState).host)
+
+        val bet = JsonObject(sample("prompt.bet").jsonObject - "forbidden")
+        assertNull((keptAfterRefusal(bet) as Prompt.Bet).forbidden)
+    }
+
+    @Test
     fun anUnknownMessageIsIgnored() {
         assertNull(decoder.decode("""{"type":"chat","seq":9,"text":"hello"}"""))
         assertTrue(log.single().contains("chat"))
@@ -223,10 +232,12 @@ class ProtocolDecoderTest {
     private fun read(message: JsonElement) = decoder.decode(message.toString())
 
     /** Reads a message with a new value, which the strict read must have refused and logged. */
-    private fun keptFrom(message: JsonElement): ServerMessage? {
+    private fun keptFrom(message: JsonElement) = keptAfterRefusal(message, "unknown")
+
+    private fun keptAfterRefusal(message: JsonElement, reason: String = ""): ServerMessage? {
         log.clear()
         val read = read(message)
-        assertTrue(log.toString(), log.single().contains("leniently: unknown"))
+        assertTrue(log.toString(), log.single().contains("leniently: $reason"))
         return read
     }
 
