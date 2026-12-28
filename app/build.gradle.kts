@@ -1,3 +1,5 @@
+import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
+import java.time.Duration
 import java.util.Properties
 
 plugins {
@@ -77,11 +79,37 @@ android {
         language { enableSplit = false }
     }
 
+    testOptions {
+        unitTests {
+            isIncludeAndroidResources = true
+            all {
+                // Shadows and rounded corners are drawn as a phone draws them.
+                it.systemProperty("robolectric.pixelCopyRenderMode", "hardware")
+                it.maxHeapSize = "1g"
+                // A net under the tests' own time limits.
+                it.timeout = Duration.ofMinutes(10)
+            }
+        }
+    }
 }
 
 kotlin {
     compilerOptions {
         allWarningsAsErrors = true
+    }
+}
+
+@OptIn(ExperimentalRoborazziApi::class)
+roborazzi {
+    outputDir = file("src/test/screenshots")
+    generateComposePreviewRobolectricTests {
+        enable = true
+        packages = listOf("io.github.conectionist.romanianwhist")
+        includePrivatePreviews = true
+        useScanOptionParametersInTester = true
+        testerQualifiedClassName = "io.github.conectionist.romanianwhist.ExactPreviewTester"
+        // The density only: each preview brings its own size and language.
+        robolectricConfig = mapOf("sdk" to "[36]", "qualifiers" to "\"xhdpi\"")
     }
 }
 
