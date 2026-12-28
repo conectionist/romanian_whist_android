@@ -35,10 +35,23 @@ jobs:
           distribution: temurin
           java-version: ${{ env.JAVA_VERSION }}
 
+      # A cache for each job, as each downloads different things and a saved entry never changes.
+      # setup-gradle would give all of them one key, so it is told to leave Gradle's home alone.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        timeout-minutes: 10
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: >-
+            ${{ runner.os }}-gradle-${{ github.job }}-${{ hashFiles('gradle/libs.versions.toml',
+            'gradle/wrapper/gradle-wrapper.properties', '**/*.gradle.kts') }}
+          restore-keys: ${{ runner.os }}-gradle-${{ github.job }}-
+
       - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
         timeout-minutes: 5
         with:
-          cache-provider: basic
+          cache-provider: external
 
       - name: Tests of the tools
         run: python3 -m unittest discover -s tools/tests -v
@@ -87,10 +100,23 @@ jobs:
           distribution: temurin
           java-version: ${{ env.JAVA_VERSION }}
 
+      # Robolectric keeps the Android image its tests run on in the Maven folder.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        timeout-minutes: 10
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+            ~/.m2/repository/org/robolectric
+          key: >-
+            ${{ runner.os }}-gradle-${{ github.job }}-${{ hashFiles('gradle/libs.versions.toml',
+            'gradle/wrapper/gradle-wrapper.properties', '**/*.gradle.kts') }}
+          restore-keys: ${{ runner.os }}-gradle-${{ github.job }}-
+
       - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
         timeout-minutes: 5
         with:
-          cache-provider: basic
+          cache-provider: external
 
       # Run the tests even if the cache holds the results of an earlier run.
       - name: JVM tests and screenshots
@@ -144,10 +170,21 @@ jobs:
           distribution: temurin
           java-version: ${{ env.JAVA_VERSION }}
 
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        timeout-minutes: 10
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: >-
+            ${{ runner.os }}-gradle-${{ github.job }}-${{ hashFiles('gradle/libs.versions.toml',
+            'gradle/wrapper/gradle-wrapper.properties', '**/*.gradle.kts') }}
+          restore-keys: ${{ runner.os }}-gradle-${{ github.job }}-
+
       - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
         timeout-minutes: 5
         with:
-          cache-provider: basic
+          cache-provider: external
 
       - name: Debug, shrunk and release builds
         id: build
@@ -253,10 +290,21 @@ jobs:
           distribution: temurin
           java-version: ${{ env.JAVA_VERSION }}
 
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        timeout-minutes: 10
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: >-
+            ${{ runner.os }}-gradle-${{ github.job }}-${{ hashFiles('gradle/libs.versions.toml',
+            'gradle/wrapper/gradle-wrapper.properties', '**/*.gradle.kts') }}
+          restore-keys: ${{ runner.os }}-gradle-${{ github.job }}-
+
       - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
         timeout-minutes: 5
         with:
-          cache-provider: basic
+          cache-provider: external
           dependency-graph: generate-and-upload
           dependency-graph-continue-on-failure: false
 
@@ -282,8 +330,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
         timeout-minutes: 5
         with:
-          cache-provider: basic
-          cache-disabled: true
+          cache-provider: external
           dependency-graph: download-and-submit
           dependency-graph-continue-on-failure: false
 
