@@ -4,6 +4,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.Timeout
@@ -87,5 +88,15 @@ class ClientMessageTest {
             """{"type":"setSeat","seat":1,"kind":"open"}""",
             ClientMessage.SetSeat(1, SeatKind.OPEN).encode(),
         )
+    }
+
+    @Test
+    fun aSeatTheServerWouldRefuseCannotBeBuilt() {
+        assertThrows(IllegalArgumentException::class.java) {
+            ClientMessage.SetSeat(1, SeatKind.COMPUTER)
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            ClientMessage.SetSeat(1, SeatKind.OPEN, Level.DUCKING)
+        }
     }
 }

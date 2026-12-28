@@ -50,7 +50,13 @@ sealed interface ClientMessage {
         val seat: Int,
         val kind: SeatKind,
         @EncodeDefault(EncodeDefault.Mode.NEVER) val level: Level? = null,
-    ) : ClientMessage
+    ) : ClientMessage {
+        init {
+            require((level != null) == (kind == SeatKind.COMPUTER)) {
+                "a computer player has a level, and an open seat none"
+            }
+        }
+    }
 
     /** The table's settings as they arrived, with the host's changes. */
     @Serializable
