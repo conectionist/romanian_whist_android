@@ -1328,8 +1328,8 @@ the other repositories do. `gh pr edit` fails on the owner's repositories with a
     builds does not prove that it runs: R8 may remove or rename Kotlin that only C++ calls, and the
     app then crashes when it gets there. So the shrunk app is also run, by hand in part 4a and by
     the instrumented tests from part 7a ([§11.3](#113-emulators));
-  - **the 16 KB check,** once there is native code: every `.so` file in the bundle is aligned for 16
-    KB memory pages, which Google Play requires;
+  - **the 16 KB check:** every 64-bit `.so` file in the bundle is aligned for 16 KB memory pages,
+    which Google Play requires. AndroidX brings one from the start;
   - **the JVM tests:** layouts, protocol, store and queue, and the UI flows on Robolectric;
   - **the import tools' own tests, and the checksums of what they and `tools/layout_numbers/`
     wrote** ([§6.5](#65-assets)), from parts 1b and 2a;
@@ -1370,8 +1370,9 @@ the other repositories do. `gh pr edit` fails on the owner's repositories with a
     picture and their difference;
   - **the JVM tests' results, in the pull request's checks.** The one job that writes them gets
     `checks: write`.
-- **Caches.** Gradle's caches through the official `gradle/actions/setup-gradle`, and the native
-  build's output keyed by the server submodule's commit.
+- **Caches.** Each job keeps the downloads of its own Gradle build, with `actions/cache`.
+  `setup-gradle`'s open-source cache would give all jobs one entry, filled by whichever ends first,
+  and its other one is closed. The native build's output is keyed by the server submodule's commit.
 - **The workflows are locked down.** Actions are pinned to commit SHAs, and the workflow token gets
   `contents: read` unless a job needs more. A tool that a workflow downloads, such as bundletool, is
   named by its version and checked against its checksum.
