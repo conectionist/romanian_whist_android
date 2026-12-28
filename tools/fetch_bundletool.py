@@ -6,29 +6,46 @@
 A file already there is kept if it is that version's, and replaced if not.
 """
 import hashlib
+import http.client
 import pathlib
 import sys
+import time
 import urllib.request
 
 VERSION = "1.18.3"
 SHA256 = "a099cfa1543f55593bc2ed16a70a7c67fe54b1747bb7301f37fdfd6d91028e29"
 URL = ("https://github.com/google/bundletool/releases/download/"
        f"{VERSION}/bundletool-all-{VERSION}.jar")
+# GitHub refuses a download now and then. Four tries of 30 s and these waits stay under the five
+# minutes the workflow's step has.
+WAITS = (10, 30, 90)
+# What a refused, broken or timed out connection raises.
+NETWORK_ERRORS = (OSError, http.client.HTTPException)
 
 
 def download(url):
-    with urllib.request.urlopen(url, timeout=60) as response:
+    with urllib.request.urlopen(url, timeout=30) as response:
         return response.read()
 
 
-def fetch(target, download=download, sha256=SHA256):
+def download_patiently(url, download, sleep):
+    for wait in WAITS:
+        try:
+            return download(url)
+        except NETWORK_ERRORS as error:
+            print(f"{url}: {error}. Trying again in {wait} s", file=sys.stderr)
+            sleep(wait)
+    return download(url)
+
+
+def fetch(target, download=download, sha256=SHA256, sleep=time.sleep):
     """Leaves the named jar at target. Raises ValueError, and leaves no file, when what was
     downloaded is another one."""
     target = pathlib.Path(target)
     if target.is_file() and hashlib.sha256(target.read_bytes()).hexdigest() == sha256:
         return
     target.unlink(missing_ok=True)
-    data = download(URL)
+    data = download_patiently(URL, download, sleep)
     digest = hashlib.sha256(data).hexdigest()
     if digest != sha256:
         raise ValueError(f"{URL}: SHA-256 is {digest}, not {sha256}")
@@ -42,7 +59,7 @@ def main(argv):
         return 2
     try:
         fetch(argv[0])
-    except ValueError as error:
+    except (ValueError, *NETWORK_ERRORS) as error:
         print(error, file=sys.stderr)
         return 1
     print(f"bundletool {VERSION} is at {argv[0]}")

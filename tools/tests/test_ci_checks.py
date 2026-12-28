@@ -1,6 +1,7 @@
 import base64
 import contextlib
 import hashlib
+import http.client
 import io
 import json
 import pathlib
@@ -9,6 +10,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import urllib.error
 import zipfile
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
@@ -248,6 +250,33 @@ class BundletoolTest(ScriptTest):
         with self.assertRaises(ValueError):
             self.fetch(b"other")
         self.assertFalse(target.exists())
+
+    def fetch_from(self, *answers):
+        """Fetches, each try getting the next answer: the bytes, or the error it raises."""
+        answers, self.waits = list(answers), []
+
+        def download(_):
+            answer = answers.pop(0)
+            if isinstance(answer, Exception):
+                raise answer
+            return answer
+        fetch_bundletool.fetch(self.folder / "bundletool.jar", download=download,
+                               sha256=self.DIGEST, sleep=self.waits.append)
+
+    def test_tries_again_after_a_refusal_waiting_longer_each_time(self):
+        refused = urllib.error.HTTPError("url", 403, "Forbidden", {}, None)
+        self.fetch_from(refused, http.client.IncompleteRead(b"j"), b"jar")
+        self.assertEqual(self.waits, [10, 30])
+
+    def test_gives_up_after_the_last_wait(self):
+        with self.assertRaises(urllib.error.URLError):
+            self.fetch_from(*[urllib.error.URLError("unreachable")] * 4)
+        self.assertEqual(self.waits, [10, 30, 90])
+
+    def test_does_not_try_again_after_a_wrong_checksum(self):
+        # A second try would get the right file.
+        with self.assertRaises(ValueError):
+            self.fetch_from(b"other", b"jar")
 
 
 class LibraryListTest(ScriptTest):
