@@ -370,16 +370,24 @@ days or months late, and some never do. So:
   `src/net/protocol.ts` is, and checked against the server repository's fixtures
   ([§9.2](#92-the-protocol)). `LessonLink` makes its messages as those classes, with no JSON.
 - **What the app does not know never ends a game:** a message, a field, or a new value in a field it
-  knows. Each is logged. An installed app meets newer servers for months, and the server may add any
-  of the three without a new protocol version.
+  knows. An installed app meets newer servers for months, and the server may add a message, a field
+  or a value to a list that may grow without a new protocol version. The decoder logs the first
+  thing in a message that it does not know. It does not notice an unknown portrait or an unknown
+  `detail` of an error, which are plain text to it, so what shows one logs it.
   - An unknown message or field is ignored. kotlinx.serialization refuses unknown fields unless told
     otherwise (`ignoreUnknownKeys`), and an unknown `type` needs a case of its own.
-  - An unknown value is kept as the server sent it, and shown as something plain. That holds for
-    every list of values that may grow: `level`, `presence`, `roundType`, `structure`, `event.kind`,
-    an error's `code` and its `detail`, and the portraits of `avatar`. A computer player of an
-    unknown level is shown without its level, and an unknown portrait as none. An unknown event is
-    not animated, and its snapshot still shows. The web app's decoder refuses the whole message for
-    all of these but the portrait and `detail`, and the port leaves that out.
+  - In a list that may grow, an unknown value is kept as the server sent it, and shown as something
+    plain. The lists that may grow are `level`, `presence`, `roundType`, `structure`, `event.kind`,
+    `gender`, who closed a prompt (`promptClosed.by`), a prompt's `kind`, an error's `code` and its
+    `detail`, and the portraits of `avatar`. A computer player of an unknown level is shown without
+    its level, and an unknown portrait as none. An unknown event is not animated, and its snapshot
+    still shows. A prompt of an unknown kind cannot be answered, but the `sync` that carries one
+    still brings the table. The web app's decoder refuses the whole message for all of these but the
+    portrait and `detail`, and the port leaves that out.
+  - The other lists stay fixed: a table's `mode` and `state`, a game's `status` and `phase`, a
+    card's rank and suit, and a seat's `kind`. Each decides what the app draws or lets the player
+    do, and it could do nothing sensible with a phase, say, that it does not know. A message with a
+    new one is dropped and logged.
   - What goes back to the server is what came from it. The host's `updateSettings` sends all the
     table's settings, so the app keeps them as the JSON it received and changes only what the host
     changed. If it left out a stand-in's level it does not know, the server would put
