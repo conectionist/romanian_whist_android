@@ -11,6 +11,10 @@ With no argument it checks the app and the root's build scripts. Reads .kt, .kts
 Prints one line per comment that holds a reference, as path:line: text, where the line is the
 comment's first. Exits 1 if it printed any, and 2 if an argument is missing or holds no such file.
 
+A number after # is taken for an issue or a pull request, unless it reads as a colour (six or eight
+digits, or three or four of the same one, as in #333) or is joined to what is around it, as in
+another project's takahirom/roborazzi#768, an address's faq.html#3 or a link's #12-phases.
+
 "RULES.md section 2" passes: the rules are not history. A comment that trips the check by accident
 ("the D8 dexer") is cheaper to reword than to teach the pattern about.
 
@@ -33,6 +37,8 @@ HISTORY = re.compile(
     r"|\bPRs? ?#?[0-9]"
     r"|\b(?:[Pp]ull [Rr]equests?|PULL REQUESTS?) #?[0-9]"
     r"|\b(?:[Ff]indings?|FINDINGS?) #?[0-9]"
+    r"|(?<![\w/.&#-])#(?!(?P<grey>[0-9])(?P=grey){2,3}\b|[0-9]{6}\b|[0-9]{8}\b)"
+    r"[0-9]+\b(?!-[A-Za-z])"
 )
 
 BLOCK_EDGE = re.compile(r"/\*|\*/")

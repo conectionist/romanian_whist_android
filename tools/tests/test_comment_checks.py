@@ -71,6 +71,18 @@ class HistoryTest(unittest.TestCase):
             with self.subTest(comment=comment):
                 self.assertTrue(self.found(comment))
 
+    def test_a_bare_issue_number_is_found(self):
+        for comment in ("fixes #12", "(#3)", "see #106.", "#7, again", "[#40]", "#1234"):
+            with self.subTest(comment=comment):
+                self.assertTrue(self.found(comment))
+
+    def test_colours_anchors_and_other_projects_issues_pass(self):
+        for comment in ("#333", "#000", "#1C110A", "#C9A45C", "#123456", "#80000000", "#FFF",
+                        "takahirom/roborazzi#768", "faq.html#3", "(#113-emulators)", "&#8203;",
+                        "C#"):
+            with self.subTest(comment=comment):
+                self.assertFalse(self.found(comment))
+
     def test_ordinary_words_pass(self):
         for comment in ("RULES.md section 2", "RULES.md §2", "part of the window", "a W3C colour",
                         "the 3D look", "a w600dp window", "the phase of the moon"):
