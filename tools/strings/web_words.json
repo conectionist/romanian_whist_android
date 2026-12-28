@@ -1,0 +1,7 @@
+[
+  {"context": "MainWindow", "source": "Romanian Whist"},
+  {"context": "hint", "source": "Turn your phone sideways: the table needs the room."},
+  {"context": "hint", "source": "Turn your tablet sideways: the table needs the room."},
+  {"context": "toosmall", "source": "This window is too small for the table"},
+  {"context": "toosmall", "source": "Make the window bigger."}
+]
