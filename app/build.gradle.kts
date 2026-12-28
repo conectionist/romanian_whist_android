@@ -1,4 +1,5 @@
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
+import com.mikepenz.aboutlibraries.plugin.StrictMode
 import io.gitlab.arturbosch.detekt.Detekt
 import org.jlleitschuh.gradle.ktlint.tasks.KtLintCheckTask
 import java.time.Duration
@@ -137,6 +138,22 @@ roborazzi {
         testerQualifiedClassName = "io.github.conectionist.romanianwhist.ExactPreviewTester"
         // The density only: each preview brings its own size and language.
         robolectricConfig = mapOf("sdk" to "[36]", "qualifiers" to "\"xhdpi\"")
+    }
+}
+
+// The licence check. A library under a licence that is not listed fails the build. One of
+// Google's closed libraries gets allowed by name, in allowedLicensesMap, when it arrives.
+aboutLibraries {
+    offlineMode = true
+    library {
+        requireLicense = true
+    }
+    license {
+        strictMode = StrictMode.FAIL
+        allowedLicenses.addAll("Apache-2.0")
+    }
+    export {
+        outputFile = layout.buildDirectory.file("licences/aboutlibraries.json")
     }
 }
 
