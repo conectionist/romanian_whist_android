@@ -300,16 +300,9 @@ class SnapshotsTest(ScriptTest):
              " match. You may see unexpected additions in the diff.")
     HEAD = "No snapshots were found for the head SHA head."
 
-    def runner(self, warnings=(), build=200, added="pkg:maven/a/b@1\n", compare=200):
+    def runner(self, warnings=(), status=200):
         def run(command, **_):
-            path = command[-1]
-            if "--paginate" in command:
-                return subprocess.CompletedProcess(command, 0, stdout=added)
-            if "/contents/" in path:
-                status, header = build, ""
-            else:
-                status = compare
-                header = base64.b64encode("\n".join(warnings).encode()).decode()
+            header = base64.b64encode("\n".join(warnings).encode()).decode()
             response = (f"HTTP/2.0 {status} X\r\n"
                         f"X-Github-Dependency-Graph-Snapshot-Warnings: {header}\r\n\r\n[]")
             return subprocess.CompletedProcess(command, 0, stdout=response, stderr="")
@@ -322,26 +315,13 @@ class SnapshotsTest(ScriptTest):
     def test_passes_without_a_warning(self):
         self.assertEqual(self.check(), 0)
 
-    def test_fails_on_any_warning_when_the_base_has_a_build(self):
+    def test_fails_on_any_warning(self):
         for warning in (self.BASE, self.COUNT, self.HEAD, "something new"):
             with self.subTest(warning=warning):
                 self.assertEqual(self.check(warnings=[warning]), 1)
 
     def test_fails_when_github_cannot_answer(self):
-        self.assertEqual(self.check(compare=403), 1)
-        self.assertEqual(self.check(build=500), 1)
-
-    # first-build exception: begin.
-    def test_a_base_without_a_build_may_lack_its_list_only(self):
-        self.assertEqual(self.check(build=404, warnings=[self.BASE, self.COUNT]), 0)
-        for warning in (self.HEAD, self.COUNT.replace("(1)", "(0)"), "something new"):
-            with self.subTest(warning=warning):
-                self.assertEqual(self.check(build=404, warnings=[self.BASE, warning]), 1)
-
-    def test_a_base_without_a_build_needs_libraries_from_the_head(self):
-        self.assertEqual(self.check(build=404, added="pkg:githubactions/a/b@1\n"), 1)
-        self.assertEqual(self.check(build=404, added=""), 1)
-    # first-build exception: end.
+        self.assertEqual(self.check(status=403), 1)
 
 
 if __name__ == "__main__":
