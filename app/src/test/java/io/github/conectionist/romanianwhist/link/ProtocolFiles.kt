@@ -16,3 +16,16 @@ fun protocolTable(heading: String): List<List<String>> = protocolFile("PROTOCOL.
     .map { row -> row.trim('|').split('|') }
 
 fun backticked(cell: String) = Regex("`([^`]+)`").findAll(cell).map { it.groupValues[1] }.toList()
+
+/** The lines of PROTOCOL.md from [heading] to the next heading. */
+fun protocolSection(heading: String): List<String> = protocolFile("PROTOCOL.md")
+    .readLines()
+    .dropWhile { it != heading }
+    .drop(1)
+    .takeWhile { !it.startsWith("#") }
+
+/** The first sentence about [field] in the list that says what each field holds. */
+fun protocolBullet(field: String): String = protocolFile("PROTOCOL.md")
+    .readText()
+    .substringAfter("\n- `$field`:", "")
+    .substringBefore(".")
