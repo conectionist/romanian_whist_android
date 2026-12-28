@@ -19,7 +19,7 @@
 > owner made the repository public ([§11.9](#119-the-repository)).
 > What the owner's other projects learned the hard way is collected in
 > [`PROJECT_LESSONS.md`](https://github.com/conectionist/good_practices/blob/master/PROJECT_LESSONS.md).
-> The lessons that apply here went in, most of them in sections [9](#9-testing),
+> What applies here was taken from it, most of it in sections [9](#9-testing),
 > [11](#11-ci-releases-and-the-project-around-the-app) and [12](#12-phases).
 
 This plan is for whoever builds it: the owner, or an agent picking the work up cold. It says what to
@@ -1174,6 +1174,16 @@ They run on Gradle's managed devices ([§11.3](#113-emulators-when-wanted)): on 
 only when the owner asks ([§10](#10-building-and-running-locally)), and on CI before a release and
 for the pull requests that [§11.3](#113-emulators-when-wanted) lists.
 
+**Memory errors in the C++ code** are looked for in two ways, because the bridge passes pointers
+between threads and a mistake there may crash only now and then:
+
+- **The debug build switches on [GWP-ASan](https://developer.android.com/ndk/guides/gwp-asan)**
+  (`android:gwpAsanMode="always"`). It costs little, works from Android 11 on, and finds some
+  errors, not all.
+- **Part 7a runs these tests once with [HWASan](https://developer.android.com/ndk/guides/hwasan),**
+  the checker Google recommends. It needs a phone with a 64-bit Arm processor and Android 14 or
+  later, so CI's emulators cannot do it. If no such phone is at hand, the part's outcome says so.
+
 ### 9.5 The look
 
 - **Roborazzi, on Robolectric's native graphics, renders each screen from fixtures,** with no
@@ -1316,12 +1326,19 @@ the other repositories do. `gh pr edit` fails on the owner's repositories with a
     ([§11.10](#1110-build-types)). The release's own file is checked where it is made
     ([§11.4](#114-releases));
   - **the library check.** A pull request fails when it brings the app a library with a known fault
-    that is rated high or critical. GitHub's `dependency-review-action` compares the libraries with
-    `master`'s, after `setup-gradle` has reported them in the same workflow and marked the ones that
-    ship. A report that fails has to fail its job (`dependency-graph-continue-on-failure: false`):
-    by default it does not, and the check would pass with nothing to compare. A fault that has no
-    repair yet is let through by its number, with the reason beside it. The check does not see what
-    the native code is built from, such as jsoncpp.
+    that is rated high or critical ([D43](#14-decisions-with-defaults)). A fault that has no repair
+    yet is let through by its number, with the reason beside it. The check does not see what the
+    native code is built from, such as jsoncpp. It takes three jobs, one after the other, and on
+    `master` the first two run as well:
+    - **Gradle writes the list of libraries** and marks the ones that ship (`setup-gradle` with
+      `generate-and-upload`, and no configuration cache). The job fails when there is no list, or
+      when nothing on it ships;
+    - **the list is handed to GitHub** (`download-and-submit`, with
+      `dependency-graph-continue-on-failure: false`). This job alone may write to the repository
+      (`contents: write`), so it runs none of the pull request's code;
+    - **GitHub's `dependency-review-action` compares it with `master`'s list.** It waits for both
+      (`retry-on-snapshot-warnings`), and the job fails if GitHub still says that one is missing.
+      The action by itself only mentions that, and passes.
 - **A check that checked nothing fails:** no test found, no screenshot compared, no `.so` file in a
   bundle that should have one. Each check is seen to fail once, on a commit made for that, before
   anybody trusts it. The emulator job is the one exception ([§11.3](#113-emulators-when-wanted)).
@@ -1341,7 +1358,8 @@ the other repositories do. `gh pr edit` fails on the owner's repositories with a
 - **Caches.** Gradle's caches through the official `gradle/actions/setup-gradle`, and the native
   build's output keyed by the server submodule's commit.
 - **The workflows are locked down.** Actions are pinned to commit SHAs, and the workflow token gets
-  `contents: read` unless a job needs more.
+  `contents: read` unless a job needs more. A tool that a workflow downloads, such as bundletool, is
+  named by its version and checked against its checksum.
 - **So is where libraries come from.** The build's projects may not add repositories of their own
   (`FAIL_ON_PROJECT_REPOS`), and Google's repository serves only Google's and AndroidX's groups.
 - **`master` takes a pull request only when CI is green.** Branch protection, with the workflow's
@@ -1414,20 +1432,27 @@ the other repositories do. `gh pr edit` fails on the owner's repositories with a
   ([§11.3](#113-emulators-when-wanted)).
 - **The tag starts the release workflow**, which, in this order:
   - stops if the changelog has no entry for the version, or if Y or Z is over 99;
+  - stops if the tagged commit is not the newest on `master`, or if the jobs that list the libraries
+    ([§11.1](#111-continuous-integration)) have not passed for it there. It waits for them if they
+    are still running. The next step needs both: alerts are about `master` as it is now, and without
+    a list there are none;
   - stops if Dependabot has an open alert, rated high or critical, for a library that ships, or if
-    it cannot find out. This is for faults that became known after the library came in;
+    the question fails. This is for faults that became known after the library came in. Where there
+    is no repair yet, the owner dismisses the alert, with the reason;
   - runs the instrumented tests on the managed devices, and stops if they fail;
   - builds the signed App Bundle, once;
-  - checks its signature: every entry is signed, and the certificate's fingerprint is the upload
-    key's, which is written in the workflow. `apksigner` reads only APKs, so this takes Java's
-    `jarsigner -verify`. That also succeeds on a file with no signature at all, so the fingerprint
-    is what counts, and not that the command succeeded;
+  - checks its signature with two of Java's tools, because `apksigner` reads only APKs.
+    `jarsigner -verify` has to accept the bundle and report no unsigned entry. It also succeeds on a
+    file with no signature at all, so `keytool -printcert -jarfile` has to show a certificate too,
+    with the upload key's fingerprint, which is written in the workflow;
   - makes that bundle's own APKs with bundletool, installs them on an ordinary emulator that the
     workflow starts, since a managed device runs only what Gradle has just built, and plays a
     scripted game there;
   - uploads that same file to Google Play's internal testing track, with Gradle Play Publisher,
     along with R8's mapping and the native debug symbols ([§11.7](#117-crash-and-freeze-reports));
   - attaches the bundle to a GitHub release.
+- **A release that stopped** can be run again only while its commit is the newest on `master`. After
+  that, the repair goes out as a new version, with a tag of its own.
 - **Signing.** Google Play holds the app's signing key (Play App Signing). CI holds only the upload
   key, as GitHub secrets in a `release` environment that waits for the owner's approval. The Play
   service account's key is a secret there too. Nothing secret is ever in the repository. If the
@@ -1875,7 +1900,7 @@ one ([§6.1](#61-who-decides-what)).
 - **Work:**
   - the NDK build of the core and the engine, with 16 KB pages, and CI's check for them;
   - the JNI bridge and `LocalLink`, with their tests ([§9.4](#94-the-core-on-the-phone)), but for
-    the one that replays a record;
+    the one that replays a record, and with that section's two memory checks;
   - the managed devices, which run those tests on the shrunk app, also on CI, where the owner makes
     their job a required check ([§11.3](#113-emulators-when-wanted));
   - New Game starts a local game, played or only watched. Solo games on the server are removed;
@@ -1953,9 +1978,9 @@ one ([§6.1](#61-who-decides-what)).
 - **Work:**
   - the app set up in the Play Console, Play App Signing, and `assetlinks.json` with its
     fingerprint, in the web repository;
-  - the release workflow ([§11.4](#114-releases)): versions from tags, the signed App Bundle and the
-    check of its signature, the upload key in a protected environment, Gradle Play Publisher, R8's
-    mapping and the native symbols;
+  - the release workflow ([§11.4](#114-releases)): versions from tags, everything that stops it,
+    open alerts among them, the signed App Bundle and the check of its signature, the upload key in
+    a protected environment, Gradle Play Publisher, R8's mapping and the native symbols;
   - the managed devices in that workflow ([§11.3](#113-emulators-when-wanted)), and the bundle tried
     on an emulator before it is uploaded;
   - Macrobenchmark, the Baseline Profile, and [§11.6](#116-performance)'s budgets and vitals
@@ -1964,6 +1989,7 @@ one ([§6.1](#61-who-decides-what)).
     ([§11.8](#118-licences)).
 - **Done when**, besides [what phase 5 asks](#phase-5-menus-pages-and-sheets--l):
   - a tag on `master` puts a signed bundle on the internal testing track, through CI alone;
+  - each thing that should stop a release has been seen to stop one;
   - the budgets are met on the reference phone;
   - a table's link opens the released app with no question asked;
   - an older version installed through Google Play updates itself from "Update needed"
@@ -2006,7 +2032,7 @@ one ([§6.1](#61-who-decides-what)).
 | The repository grows with every re-recorded screenshot | References change only on purpose, in commits of their own. Git LFS was considered and declined ([D24](#14-decisions-with-defaults)) |
 | The upload key leaks | It lives only in a protected GitHub environment. Google Play holds the signing key and can replace the upload key |
 | A dependency update breaks the app | Dependabot's pull requests pass CI before they merge |
-| A library in the app has a known fault | A pull request that brings one in fails, and a release stops while an alert for one is open ([§11.1](#111-continuous-integration), [§11.4](#114-releases)) |
+| A library in the app has a known fault | One rated high or critical fails the pull request that brings it in, and stops a release while its alert is open ([§11.1](#111-continuous-integration), [§11.4](#114-releases)). Neither sees what the native code is built from |
 | The app that players get is not the one that was tested | The instrumented tests run on the shrunk app, and the release workflow starts the very bundle it uploads ([§11.3](#113-emulators-when-wanted), [§11.4](#114-releases)) |
 | A check is green because it checked nothing | Each fails when it finds nothing to do, and is seen to fail once ([§11.1](#111-continuous-integration)) |
 | A newer server sends something an installed app does not know | The app ignores it, or falls back to something plain, and logs it ([§4.1](#41-one-protocol-three-sources)) |
@@ -2065,6 +2091,7 @@ its number and says what replaced it.
 | D40 | A GPL app with Google's closed libraries? | **Decided by the owner, 2026-12-28:** yes, with an additional permission in the licences of the app, the engine and the server ([§11.8](#118-licences)). Without those libraries there would be no turn notifications, the camera permission for scanning a code, and only a link to Google Play for an update |
 | D41 | One pull request for each phase? | **Decided by the owner, 2026-12-28:** no. A phase is cut into parts where the cut means something, and a part may still take several pull requests. A phase that is only big is not cut. The web app's phases, one pull request each, came to between 8,288 and 28,509 added lines |
 | D42 | When does CI start an emulator by itself? | Before a release, and from part 7a on pull requests that touch what the instrumented tests guard. [§11.3](#113-emulators-when-wanted) has the list, and there a red run blocks the merge. All other runs stay without one, and on the owner's machine it still runs only when the owner asks |
+| D43 | Which known faults in a library block? | Those rated high or critical, in a library that ships with the app: they fail a pull request and stop a release ([§11.1](#111-continuous-integration), [§11.4](#114-releases)). Smaller ones only raise an alert |
 
 ---
 
@@ -2110,7 +2137,9 @@ its number and says what replaced it.
 
 - [`PROJECT_LESSONS.md`](https://github.com/conectionist/good_practices/blob/master/PROJECT_LESSONS.md):
   what went well and what went wrong in ten projects, this one among them, with the evidence. This
-  plan took what applies to it from the version of 2026-12-27 (`e93be03`).
+  plan took what applies to it from the version of 2026-12-27 (`e93be03`), and left out what is
+  about servers, databases, websites and desktop programs. Any other lesson that is missing here was
+  overlooked, not decided against.
 
 **This repository**
 
