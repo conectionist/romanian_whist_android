@@ -132,7 +132,7 @@ roborazzi {
     outputDir = file("src/test/screenshots")
     generateComposePreviewRobolectricTests {
         enable = true
-        packages = listOf("io.github.conectionist.romanianwhist")
+        packages = listOf("io.github.conectionist.nothing")
         includePrivatePreviews = true
         useScanOptionParametersInTester = true
         testerQualifiedClassName = "io.github.conectionist.romanianwhist.ExactPreviewTester"
@@ -180,7 +180,7 @@ ktlint {
 }
 
 detekt {
-    source.setFrom("src")
+    source.setFrom("nothing")
     buildUponDefaultConfig = true
     config.setFrom(rootProject.file("config/detekt/detekt.yml"))
 }
