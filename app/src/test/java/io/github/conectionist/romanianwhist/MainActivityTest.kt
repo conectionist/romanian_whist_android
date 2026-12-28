@@ -1,8 +1,13 @@
 package io.github.conectionist.romanianwhist
 
+import android.view.View
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import org.junit.Assert.assertFalse
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -28,5 +33,22 @@ class MainActivityTest {
     @Config(qualifiers = "ro")
     fun opensOnTheShorterNameInRomanian() {
         app.onNodeWithText("Whist").assertIsDisplayed()
+    }
+
+    @Test
+    fun hidesTheSystemBarsAgainWhenAndroidBringsThemBack() {
+        val window = app.activity.window
+        app.runOnUiThread {
+            WindowCompat
+                .getInsetsController(window, window.decorView)
+                .show(WindowInsetsCompat.Type.systemBars())
+            // How Android 10 and earlier say that the bars are back.
+            @Suppress("DEPRECATION")
+            window.decorView.dispatchSystemUiVisibilityChanged(View.SYSTEM_UI_FLAG_VISIBLE)
+        }
+        app.waitForIdle()
+        val insets = checkNotNull(ViewCompat.getRootWindowInsets(window.decorView))
+        assertFalse(insets.isVisible(WindowInsetsCompat.Type.statusBars()))
+        assertFalse(insets.isVisible(WindowInsetsCompat.Type.navigationBars()))
     }
 }

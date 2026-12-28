@@ -2,6 +2,7 @@ package io.github.conectionist.romanianwhist
 
 import android.graphics.Color
 import android.os.Bundle
+import android.view.View
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
@@ -16,6 +17,7 @@ class MainActivity : ComponentActivity() {
         // Light icons on the bars: the app is dark whatever the system's theme.
         val bars = SystemBarStyle.dark(Color.TRANSPARENT)
         enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
+        hideSystemBarsWhenTheyComeBack()
         setContent { NameScreen() }
     }
 
@@ -23,6 +25,16 @@ class MainActivity : ComponentActivity() {
         super.onWindowFocusChanged(hasFocus)
         // Android may bring the bars back while the window is out of focus.
         if (hasFocus) hideSystemBars()
+    }
+
+    // Until Android 11 the system may take the hiding back while the app keeps the focus, as when
+    // it was killed in front of the player and started again at once. Only this listener is told.
+    @Suppress("DEPRECATION")
+    private fun hideSystemBarsWhenTheyComeBack() {
+        window.decorView.setOnSystemUiVisibilityChangeListener { visibility ->
+            val shown = visibility and View.SYSTEM_UI_FLAG_FULLSCREEN == 0
+            if (shown && hasWindowFocus()) hideSystemBars()
+        }
     }
 
     private fun hideSystemBars() {
