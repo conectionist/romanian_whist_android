@@ -42,17 +42,35 @@ class ScriptTest(unittest.TestCase):
 
 
 class TestsRanTest(ScriptTest):
-    def results(self, tests, skipped=0):
-        self.write("TEST-a.xml", f'<testsuite tests="{tests}" skipped="{skipped}"/>')
+    OWN = "io.github.conectionist.romanianwhist.net.ProtocolTest"
+    SCREENSHOT = "com.github.takahirom.roborazzi.RoborazziPreviewParameterizedTests"
+    # What Gradle writes for the screenshot class when it found no preview.
+    PLACEHOLDER = "Gradle Test Run :app:testDebugUnitTest"
 
-    def test_passes_when_a_test_ran(self):
-        self.results(2, skipped=1)
+    def results(self, *cases):
+        """A result file holding (class, whether it was skipped) test cases."""
+        body = "".join(
+            f'<testcase classname="{name}">{"<skipped/>" if skipped else ""}</testcase>'
+            for name, skipped in cases)
+        skips = sum(skipped for _, skipped in cases)
+        self.write("TEST-a.xml",
+                   f'<testsuite tests="{len(cases)}" skipped="{skips}">{body}</testsuite>')
+
+    def test_passes_when_a_test_of_the_app_ran(self):
+        self.results((self.OWN, False), (self.OWN, True), (self.SCREENSHOT, False))
         self.assertEqual(self.status(check_tests_ran, self.folder), 0)
+        self.assertEqual(check_tests_ran.tests_run(self.folder), 1)
 
     def test_fails_when_none_ran(self):
         self.assertEqual(self.status(check_tests_ran, self.folder), 1)
-        self.results(2, skipped=2)
+        self.results((self.OWN, True))
         self.assertEqual(self.status(check_tests_ran, self.folder), 1)
+
+    def test_the_screenshot_class_alone_is_no_test(self):
+        for name in (self.PLACEHOLDER, self.SCREENSHOT):
+            with self.subTest(name=name):
+                self.results((name, False))
+                self.assertEqual(self.status(check_tests_ran, self.folder), 1)
 
 
 class ScreenshotsTest(ScriptTest):
