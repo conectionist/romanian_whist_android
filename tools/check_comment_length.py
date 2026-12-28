@@ -14,7 +14,8 @@ file.
 A comment is a run of comments with no code and no blank line between them, as the other two
 checkers group them: an empty // line does not split it, and a comment after code can run on to
 the lines below it. Its length runs from its first line to the line its last comment ends on,
-so a /* */ block counts to its */. In an XML file each <!-- --> is one comment.
+so a /* */ block counts to its */. The <!-- --> comments of an XML file are grouped in the same
+way, so two on consecutive lines are one.
 
 Needs nothing beyond the standard library.
 """
