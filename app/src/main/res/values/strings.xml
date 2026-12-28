@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- The launcher's label. The debug build has one of its own. -->
-    <string name="app_name" translatable="false">@string/game_name</string>
-    <string name="game_name">Romanian Whist</string>
+    <string name="app_name" translatable="false">@string/mainwindow_romanian_whist</string>
 </resources>

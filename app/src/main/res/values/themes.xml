@@ -5,4 +5,10 @@
         <item name="android:windowBackground">@color/room_middle</item>
         <item name="android:colorBackground">@color/room_middle</item>
     </style>
+    <!-- The medal on the room's colour, until the first frame is drawn. -->
+    <style name="Theme.Whist.Splash" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/room_middle</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/splash_medal</item>
+        <item name="postSplashScreenTheme">@style/Theme.Whist</item>
+    </style>
 </resources>
