@@ -67,7 +67,7 @@ android {
         // What the release leaves after shrinking, signed so that it can be installed and tried.
         create("shrunk") {
             initWith(getByName("release"))
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = null
             matchingFallbacks += "release"
         }
     }
@@ -164,6 +164,8 @@ dependencies {
     implementation(libs.compose.foundation)
     implementation(libs.compose.ui)
     implementation(libs.compose.ui.tooling.preview)
+    implementation("org.checkerframework:checker-qual:3.42.0")
+    implementation("com.google.code.gson:gson:2.8.5")
     debugImplementation(libs.compose.ui.tooling)
     testImplementation(platform(libs.compose.bom))
     testImplementation(libs.compose.ui.test.junit4)
