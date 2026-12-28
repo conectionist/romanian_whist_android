@@ -40,6 +40,11 @@ for turn in 1 2 3 4; do
     sleep 5
     adb exec-out screencap -p > "$OUT/turn-$turn.png"
 done
+# Killed while it shows and started again at once, as after a crash or an update.
+adb shell am force-stop io.github.conectionist.romanianwhist.debug
+adb shell am start -W -n io.github.conectionist.romanianwhist.debug/io.github.conectionist.romanianwhist.MainActivity
+sleep 2
+adb exec-out screencap -p > "$OUT/started-again.png"
 adb logcat -d -s AndroidRuntime:E
 
 adb emu kill
