@@ -273,6 +273,12 @@ class BundletoolTest(ScriptTest):
             self.fetch_from(*[urllib.error.URLError("unreachable")] * 4)
         self.assertEqual(self.waits, [10, 30, 90])
 
+    def test_does_not_try_again_for_a_file_that_is_not_there(self):
+        missing = urllib.error.HTTPError("url", 404, "Not Found", {}, None)
+        with self.assertRaises(urllib.error.HTTPError):
+            self.fetch_from(missing, b"jar")
+        self.assertEqual(self.waits, [])
+
     def test_does_not_try_again_after_a_wrong_checksum(self):
         # A second try would get the right file.
         with self.assertRaises(ValueError):
