@@ -156,17 +156,32 @@ class SizeTest(ScriptTest):
 
 
 class BundletoolTest(ScriptTest):
-    def test_keeps_only_the_file_with_the_known_checksum(self):
+    DIGEST = hashlib.sha256(b"jar").hexdigest()
+
+    def fetch(self, downloaded):
+        def download(_):
+            if downloaded is None:
+                raise AssertionError("nothing needed downloading")
+            return downloaded
         target = self.folder / "tools" / "bundletool.jar"
-        digest = hashlib.sha256(b"jar").hexdigest()
+        fetch_bundletool.fetch(target, download=download, sha256=self.DIGEST)
+        return target
+
+    def test_keeps_only_a_download_with_the_known_checksum(self):
         with self.assertRaises(ValueError):
-            fetch_bundletool.fetch(target, download=lambda _: b"other", sha256=digest)
+            self.fetch(b"other")
+        self.assertFalse((self.folder / "tools" / "bundletool.jar").exists())
+        self.assertEqual(self.fetch(b"jar").read_bytes(), b"jar")
+
+    def test_keeps_the_named_version_and_replaces_another(self):
+        target = self.write("tools/bundletool.jar", b"jar")
+        self.assertEqual(self.fetch(None).read_bytes(), b"jar")
+        target.write_bytes(b"older")
+        self.assertEqual(self.fetch(b"jar").read_bytes(), b"jar")
+        target.write_bytes(b"older")
+        with self.assertRaises(ValueError):
+            self.fetch(b"other")
         self.assertFalse(target.exists())
-        fetch_bundletool.fetch(target, download=lambda _: b"jar", sha256=digest)
-        self.assertEqual(target.read_bytes(), b"jar")
-        target.write_bytes(b"changed")
-        with self.assertRaises(ValueError):
-            fetch_bundletool.fetch(target, download=lambda _: b"jar", sha256=digest)
 
 
 class LibraryListTest(ScriptTest):

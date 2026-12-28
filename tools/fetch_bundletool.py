@@ -3,7 +3,7 @@
 
     python3 tools/fetch_bundletool.py app/build/bundletool.jar
 
-A file already there is checked and kept.
+A file already there is kept if it is that version's, and replaced if not.
 """
 import hashlib
 import pathlib
@@ -22,13 +22,16 @@ def download(url):
 
 
 def fetch(target, download=download, sha256=SHA256):
-    """Writes the jar to target. Raises ValueError, and leaves no file, when it is another one."""
+    """Leaves the named jar at target. Raises ValueError, and leaves no file, when what was
+    downloaded is another one."""
     target = pathlib.Path(target)
-    data = target.read_bytes() if target.is_file() else download(URL)
+    if target.is_file() and hashlib.sha256(target.read_bytes()).hexdigest() == sha256:
+        return
+    target.unlink(missing_ok=True)
+    data = download(URL)
     digest = hashlib.sha256(data).hexdigest()
     if digest != sha256:
-        target.unlink(missing_ok=True)
-        raise ValueError(f"{target}: SHA-256 is {digest}, not {sha256}")
+        raise ValueError(f"{URL}: SHA-256 is {digest}, not {sha256}")
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_bytes(data)
 
