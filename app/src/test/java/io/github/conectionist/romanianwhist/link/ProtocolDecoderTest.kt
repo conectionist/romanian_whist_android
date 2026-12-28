@@ -66,6 +66,21 @@ class ProtocolDecoderTest {
     }
 
     @Test
+    fun aSeatNobodyHasTakenIsRead() {
+        // No sample has one.
+        val open = JsonObject(mapOf("kind" to JsonPrimitive("open")))
+        val changed = sample("tableState")
+            .changed("seats.1", open)
+            .changed("settings.seats.1", open)
+
+        val table = read(changed) as TableState
+
+        assertEquals(TableSeat.Open, table.seats[1])
+        assertEquals(SettingsSeat.Open, table.settings.values.seats[1])
+        assertEquals(emptyList<String>(), log)
+    }
+
+    @Test
     fun anUnknownFieldIsLoggedAndIgnored() {
         val newer = sample("game.cardPlayed")
             .changed("snapshot.round.sky", JsonPrimitive("blue"))
