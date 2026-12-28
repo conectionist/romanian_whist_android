@@ -1,0 +1,380 @@
+name: CI
+
+# No branch or path filter: a required check that never starts would block the merge.
+on:
+  pull_request:
+  push:
+    branches: [master]
+
+permissions:
+  contents: read
+
+# A new push to a pull request cancels its older run. Every commit on master keeps its own, as
+# the library check compares pull requests with what those runs hand to GitHub.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
+
+env:
+  JAVA_VERSION: '21.0.13'
+
+jobs:
+  static-checks:
+    name: Static checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 5
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        timeout-minutes: 5
+        with:
+          distribution: temurin
+          java-version: ${{ env.JAVA_VERSION }}
+
+      # A cache for each job, as each downloads different things and a saved entry never changes.
+      # setup-gradle would give all of them one key, so it is told to leave Gradle's home alone.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        timeout-minutes: 10
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: >-
+            ${{ runner.os }}-gradle-${{ github.job }}-${{ hashFiles('gradle/libs.versions.toml',
+            'gradle/wrapper/gradle-wrapper.properties', '**/*.gradle.kts') }}
+          restore-keys: ${{ runner.os }}-gradle-${{ github.job }}-
+
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        timeout-minutes: 5
+        with:
+          cache-provider: external
+
+      - name: Tests of the tools
+        run: python3 -m unittest discover -s tools/tests -v
+
+      - name: Comment length
+        if: ${{ !cancelled() }}
+        run: python3 tools/check_comment_length.py
+
+      - name: Comment capitals
+        if: ${{ !cancelled() }}
+        run: python3 tools/check_comment_caps.py
+
+      - name: Comment history
+        if: ${{ !cancelled() }}
+        run: python3 tools/check_comment_history.py
+
+      - name: ktlint
+        if: ${{ !cancelled() }}
+        run: ./gradlew ktlintCheck
+
+      - name: detekt
+        if: ${{ !cancelled() }}
+        run: ./gradlew detekt
+
+      - name: Android Lint
+        if: ${{ !cancelled() }}
+        run: ./gradlew lint
+
+      - name: Compiler warnings
+        if: ${{ !cancelled() }}
+        run: ./gradlew compileDebugUnitTestKotlin compileReleaseKotlin
+
+  tests:
+    name: Tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 5
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        timeout-minutes: 5
+        with:
+          distribution: temurin
+          java-version: ${{ env.JAVA_VERSION }}
+
+      # Robolectric keeps the Android image its tests run on in the Maven folder.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        timeout-minutes: 10
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+            ~/.m2/repository/org/robolectric
+          key: >-
+            ${{ runner.os }}-gradle-${{ github.job }}-${{ hashFiles('gradle/libs.versions.toml',
+            'gradle/wrapper/gradle-wrapper.properties', '**/*.gradle.kts') }}
+          restore-keys: ${{ runner.os }}-gradle-${{ github.job }}-
+
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        timeout-minutes: 5
+        with:
+          cache-provider: external
+
+      # Run the tests even if the cache holds the results of an earlier run.
+      - name: JVM tests and screenshots
+        run: ./gradlew testDebugUnitTest --rerun verifyRoborazziDebug
+
+      - name: Tests were run
+        if: ${{ !cancelled() }}
+        run: python3 tools/check_tests_ran.py app/build/test-results/testDebugUnitTest
+
+      - name: Screenshots were compared
+        if: ${{ !cancelled() }}
+        run: >
+          python3 tools/check_screenshots.py
+          app/build/test-results/roborazzi/debug/results-summary.json
+          app/src/test/screenshots
+
+      - name: Keep the test results for the report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: test-results
+          path: app/build/test-results/testDebugUnitTest/*.xml
+          if-no-files-found: error
+          retention-days: 7
+          overwrite: true
+
+      - name: Keep the comparison pictures
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: screenshot-comparisons
+          path: app/build/outputs/roborazzi/
+          # A failure that is not a screenshot's leaves no pictures.
+          if-no-files-found: ignore
+          retention-days: 7
+          overwrite: true
+
+  build:
+    name: Build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 5
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        timeout-minutes: 5
+        with:
+          distribution: temurin
+          java-version: ${{ env.JAVA_VERSION }}
+
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        timeout-minutes: 10
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: >-
+            ${{ runner.os }}-gradle-${{ github.job }}-${{ hashFiles('gradle/libs.versions.toml',
+            'gradle/wrapper/gradle-wrapper.properties', '**/*.gradle.kts') }}
+          restore-keys: ${{ runner.os }}-gradle-${{ github.job }}-
+
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        timeout-minutes: 5
+        with:
+          cache-provider: external
+
+      - name: Debug, shrunk and release builds
+        id: build
+        run: ./gradlew assembleDebug assembleShrunk bundleRelease
+
+      - name: Signatures
+        if: ${{ !cancelled() }}
+        run: >
+          python3 tools/check_signature.py
+          --apksigner "$ANDROID_HOME/build-tools/36.1.0/apksigner"
+          app/build/outputs/apk/debug/app-debug.apk
+          app/build/outputs/apk/shrunk/app-shrunk.apk
+
+      - name: Fetch bundletool
+        if: ${{ !cancelled() }}
+        timeout-minutes: 5
+        run: python3 tools/fetch_bundletool.py "$RUNNER_TEMP/bundletool.jar"
+
+      - name: Download size
+        if: ${{ !cancelled() }}
+        run: >
+          python3 tools/check_size.py
+          --bundletool "$RUNNER_TEMP/bundletool.jar"
+          app/build/outputs/bundle/release/app-release.aab
+
+      - name: 16 KB memory pages
+        if: ${{ !cancelled() }}
+        run: >
+          python3 tools/check_page_size.py
+          --zipalign "$ANDROID_HOME/build-tools/36.1.0/zipalign"
+          app/build/outputs/bundle/release/app-release.aab
+          app/build/outputs/apk/shrunk/app-shrunk.apk
+
+      - name: Licences
+        if: ${{ !cancelled() }}
+        run: |
+          ./gradlew :app:exportLibraryDefinitionsRelease
+          python3 tools/check_licences.py app/build/licences/aboutlibraries.json
+
+      # The branch's name is the contributor's text, so it reaches the script as a variable.
+      - name: Name the debug app after its branch
+        id: apk
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        env:
+          BRANCH: ${{ github.head_ref || github.ref_name }}
+        run: |
+          name="whist-$(printf '%s' "$BRANCH" | tr -c 'A-Za-z0-9._-' '-' | cut -c1-100).apk"
+          cp app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/$name"
+          echo "path=$RUNNER_TEMP/$name" >> "$GITHUB_OUTPUT"
+
+      # Not zipped, so that a phone downloads something it can install.
+      - name: Leave the debug app to download
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          path: ${{ steps.apk.outputs.path }}
+          archive: false
+          if-no-files-found: error
+          retention-days: 7
+          overwrite: true
+
+  # A job of its own, so that the token that writes checks runs none of the pull request's code.
+  test-report:
+    name: Test report
+    needs: tests
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      checks: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        timeout-minutes: 5
+        with:
+          name: test-results
+          path: test-results
+
+      - uses: mikepenz/action-junit-report@a16be3a69023e9bd7e748ede768b3282ea7b30ce # v6.7.1
+        with:
+          check_name: JVM test results
+          report_paths: test-results/*.xml
+          require_tests: true
+          fail_on_failure: true
+          fail_on_parse_error: true
+          # A fork's token cannot write checks.
+          annotate_only: >-
+            ${{ github.event_name == 'pull_request' &&
+            github.event.pull_request.head.repo.full_name != github.repository }}
+
+  library-list:
+    name: Library list
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 5
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        timeout-minutes: 5
+        with:
+          distribution: temurin
+          java-version: ${{ env.JAVA_VERSION }}
+
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        timeout-minutes: 10
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: >-
+            ${{ runner.os }}-gradle-${{ github.job }}-${{ hashFiles('gradle/libs.versions.toml',
+            'gradle/wrapper/gradle-wrapper.properties', '**/*.gradle.kts') }}
+          restore-keys: ${{ runner.os }}-gradle-${{ github.job }}-
+
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        timeout-minutes: 5
+        with:
+          cache-provider: external
+          dependency-graph: generate-and-upload
+          dependency-graph-continue-on-failure: false
+
+      # Every configuration is listed. Only what the release app runs with is marked as shipping.
+      - name: List the libraries
+        env:
+          DEPENDENCY_GRAPH_RUNTIME_INCLUDE_PROJECTS: ':app'
+          DEPENDENCY_GRAPH_RUNTIME_INCLUDE_CONFIGURATIONS: releaseRuntimeClasspath
+        run: ./gradlew :app:dependencies --no-configuration-cache
+
+      - name: The list has what ships
+        run: python3 tools/check_library_list.py dependency-graph-reports
+
+  # The only job that may write to the repository, so it checks out and runs none of its code.
+  library-submit:
+    name: Library submit
+    needs: library-list
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        timeout-minutes: 5
+        with:
+          cache-provider: external
+          dependency-graph: download-and-submit
+          dependency-graph-continue-on-failure: false
+
+      # The step above succeeds when it found nothing to hand over.
+      - name: There was a list to hand over
+        run: |
+          shopt -s nullglob
+          lists=(dependency-graph-reports/*.json)
+          if [ "${#lists[@]}" -eq 0 ]; then
+            echo "::error::No list of libraries was handed to GitHub"
+            exit 1
+          fi
+
+  library-review:
+    name: Library review
+    needs: library-submit
+    # Runs after a failed hand-over too, and fails: a skipped check would count as passed.
+    if: ${{ !cancelled() && github.event_name == 'pull_request' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 5
+        with:
+          persist-credentials: false
+
+      - uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
+        timeout-minutes: 10
+        with:
+          fail-on-severity: high
+          fail-on-scopes: runtime
+          retry-on-snapshot-warnings: true
+          retry-on-snapshot-warnings-timeout: 300
+          license-check: false
+          # Faults with no repair yet, by advisory number, each with its reason above it.
+          allow-ghsas: ''
+
+      # The action only mentions a list that is missing, and passes.
+      - name: Both lists were compared
+        if: ${{ !cancelled() }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: >
+          python3 tools/check_snapshots.py
+          --repo "$GITHUB_REPOSITORY" --base "$BASE" --head "$HEAD"

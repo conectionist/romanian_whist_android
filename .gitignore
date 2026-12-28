@@ -1,0 +1,23 @@
+# Build output and tool caches
+.gradle/
+.kotlin/
+build/
+__pycache__/
+
+# This machine's paths and the developer's own server
+local.properties
+
+# No signing key goes into the repository but the debug one, which signs nothing that is published
+*.jks
+*.keystore
+*.p12
+*.pfx
+*.pem
+*.key
+keystore.properties
+!app/debug.keystore
+
+# Editors and agents
+.idea/
+*.iml
+.claude/settings.local.json

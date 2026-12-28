@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The window is the room's colour before the first frame is drawn. -->
+    <style name="Theme.Whist" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/room_middle</item>
+        <item name="android:colorBackground">@color/room_middle</item>
+    </style>
+</resources>
