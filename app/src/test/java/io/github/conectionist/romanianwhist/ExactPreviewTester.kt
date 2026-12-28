@@ -9,10 +9,7 @@ import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.ThresholdValidator
 import com.github.takahirom.roborazzi.captureRoboImage
 
-/**
- * Makes the screenshot check fail on any difference at all. Roborazzi's own comparator takes a
- * pixel that is only slightly off for an unchanged one.
- */
+/** Fails on any difference: Roborazzi's own comparator passes pixels that are only slightly off. */
 @OptIn(ExperimentalRoborazziApi::class)
 class ExactPreviewTester :
     ComposePreviewTester<AndroidPreviewJUnit4TestParameter> by AndroidComposePreviewTester(
