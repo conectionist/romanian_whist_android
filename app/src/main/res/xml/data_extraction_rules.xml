@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 12 and later. datastore/tokens.preferences_pb holds the server's and the push tokens:
+     two devices with one server token would keep throwing each other out of their table. -->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="file" path="datastore/tokens.preferences_pb" />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="file" path="datastore/tokens.preferences_pb" />
+    </device-transfer>
+</data-extraction-rules>

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The dark table palette of the web app and the desktop client. -->
+    <color name="room_centre">#3B2414</color>
+    <color name="room_middle">#1C110A</color>
+    <color name="felt">#1D5A3A</color>
+    <color name="gold">#C9A45C</color>
+    <color name="cream">#F1E6CC</color>
+    <color name="icon_background">@color/room_centre</color>
+</resources>

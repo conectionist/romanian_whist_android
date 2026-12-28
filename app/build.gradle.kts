@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.compose.compiler)
@@ -6,6 +8,18 @@ plugins {
     alias(libs.plugins.detekt)
     alias(libs.plugins.aboutlibraries)
 }
+
+val liveServer = "wss://online.ewhist.ro/ws"
+
+// A debug build may be pointed at a developer's own server, named in local.properties.
+val debugServer =
+    providers
+        .fileContents(rootProject.layout.projectDirectory.file("local.properties"))
+        .asText
+        .map { text ->
+            Properties().apply { load(text.reader()) }.getProperty("whist.server", liveServer)
+        }
+        .orElse(liveServer)
 
 android {
     namespace = "io.github.conectionist.romanianwhist"
@@ -23,9 +37,46 @@ android {
         versionName = "0.0.1"
     }
 
+    signingConfigs {
+        // The key is in the repository, so that a build from any machine installs over another's.
+        getByName("debug") {
+            storeFile = file("debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
+    }
+
+    buildTypes {
+        debug {
+            applicationIdSuffix = ".debug"
+            buildConfigField("String", "SERVER_URL", "\"${debugServer.get()}\"")
+        }
+        release {
+            // Unsigned here: the upload key is not on this machine.
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+            buildConfigField("String", "SERVER_URL", "\"$liveServer\"")
+        }
+        // What the release leaves after shrinking, signed so that it can be installed and tried.
+        create("shrunk") {
+            initWith(getByName("release"))
+            signingConfig = signingConfigs.getByName("debug")
+            matchingFallbacks += "release"
+        }
+    }
+
     buildFeatures {
+        buildConfig = true
         compose = true
     }
+
+    bundle {
+        // Every install gets both languages: the app's language may differ from the phone's.
+        language { enableSplit = false }
+    }
+
 }
 
 kotlin {
