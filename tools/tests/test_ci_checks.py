@@ -4,15 +4,18 @@ import hashlib
 import io
 import json
 import pathlib
+import struct
 import subprocess
 import sys
 import tempfile
 import unittest
+import zipfile
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
 
 import check_library_list  # noqa: E402
 import check_licences  # noqa: E402
+import check_page_size  # noqa: E402
 import check_screenshots  # noqa: E402
 import check_signature  # noqa: E402
 import check_size  # noqa: E402
@@ -153,6 +156,69 @@ class SizeTest(ScriptTest):
             with self.subTest(output=output), self.assertRaises(ValueError):
                 self.check(output)
         self.assertEqual(self.status(check_size, "--bundletool", "b.jar", self.folder / "no.aab"), 1)
+
+
+def elf(align, segment=1, bits=2):
+    """A little-endian ELF file of one segment, a loadable one unless said otherwise."""
+    header = b"\x7fELF" + bytes([bits, 1, 1]) + bytes(9)
+    header += struct.pack("<HHIQQQIHHHHHH", 3, 183, 1, 0, 64, 0, 0, 64, 56, 1, 0, 0, 0)
+    return header + struct.pack("<IIQQQQQQ", segment, 5, 0, 0, 0, 0, 0, align)
+
+
+class PageSizeTest(ScriptTest):
+    GOOD = {"base/lib/arm64-v8a/a.so": elf(0x4000), "base/lib/x86_64/a.so": elf(0x10000)}
+
+    def archive(self, name, files):
+        path = self.folder / name
+        with zipfile.ZipFile(path, "w") as archive:
+            for file, content in files.items():
+                archive.writestr(file, content)
+        return path
+
+    def check(self, bundled=None, packed=("lib/arm64-v8a/a.so",), zipalign=0):
+        bundle = self.archive("app.aab", self.GOOD if bundled is None else bundled)
+        apk = self.archive("app.apk", dict.fromkeys(packed, b""))
+
+        def run(command, **_):
+            return subprocess.CompletedProcess(command, zipalign, stdout="FAILED", stderr="")
+        return self.status(check_page_size, "--zipalign", "zipalign", bundle, apk, run=run)
+
+    def test_passes_aligned_64_bit_libraries(self):
+        self.assertEqual(self.check(), 0)
+        self.assertEqual(self.check({**self.GOOD, "base/lib/armeabi-v7a/a.so": elf(0x1000)}), 0)
+
+    def test_fails_on_segments_of_4_kb(self):
+        self.assertEqual(self.check({**self.GOOD, "base/lib/x86_64/b.so": elf(0x1000)}), 1)
+
+    def test_fails_without_a_library_for_each_64_bit_abi(self):
+        self.assertEqual(self.check({}), 1)
+        self.assertEqual(self.check({"base/lib/arm64-v8a/a.so": elf(0x4000)}), 1)
+
+    def test_fails_on_what_it_cannot_read_as_a_64_bit_library(self):
+        cut_short = elf(0x4000)[:80]
+        for content in (b"junk", elf(0x4000, bits=1), elf(0x4000, segment=4), cut_short):
+            with self.subTest(content=content[:8]):
+                self.assertEqual(self.check({**self.GOOD, "base/lib/x86_64/b.so": content}), 1)
+
+    def test_fails_when_zipalign_does_or_had_no_library(self):
+        self.assertEqual(self.check(zipalign=1), 1)
+        self.assertEqual(self.check(packed=()), 1)
+
+    def test_names_the_files_zipalign_finds_out_of_place(self):
+        apk = self.archive("app.apk", {"lib/arm64-v8a/a.so": b""})
+
+        def run(command, **_):
+            out = "  87 res/a.png (OK)\n 883 lib/arm64-v8a/a.so (BAD - 883)\n"
+            return subprocess.CompletedProcess(command, 1, stdout=out, stderr="")
+        (problem,) = check_page_size.apk_problems(apk, "zipalign", run)
+        self.assertTrue(problem.endswith("zipalign rejects it: 883 lib/arm64-v8a/a.so (BAD - 883)"))
+
+    def test_fails_without_the_bundle_or_the_apk(self):
+        there = self.archive("there.zip", self.GOOD)
+        for files in ((self.folder / "no.aab", there), (there, self.folder / "no.apk")):
+            with self.subTest(files=files):
+                status = self.status(check_page_size, "--zipalign", "zipalign", *files)
+                self.assertEqual(status, 1)
 
 
 class BundletoolTest(ScriptTest):

@@ -173,6 +173,14 @@ jobs:
           --bundletool "$RUNNER_TEMP/bundletool.jar"
           app/build/outputs/bundle/release/app-release.aab
 
+      - name: 16 KB memory pages
+        if: ${{ !cancelled() }}
+        run: >
+          python3 tools/check_page_size.py
+          --zipalign "$ANDROID_HOME/build-tools/36.1.0/zipalign"
+          app/build/outputs/bundle/release/app-release.aab
+          app/build/outputs/apk/shrunk/app-shrunk.apk
+
       - name: Licences
         if: ${{ !cancelled() }}
         run: |

@@ -60,7 +60,8 @@ python3 tools/check_comment_history.py
 ```
 
 CI runs these on every pull request, and also checks the download's size (15 MB at most), the
-libraries' licences and known faults, and the signatures.
+native libraries for 16 KB memory pages, the libraries' licences and known faults, and the
+signatures.
 
 ## Screenshots
 
