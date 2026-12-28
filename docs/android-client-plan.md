@@ -467,6 +467,9 @@ screen links to the source at the release's commit ([phase 11](#phase-11-release
 - **Threads.** The core calls back on its own threads. The bridge attaches each one to the JVM once,
   and the Kotlin callback only puts the bytes into a channel that the store reads. Nothing on the UI
   thread waits for the core.
+- **Everything a solo game needs comes with the install:** the core and the engine, the cards, the
+  fonts and both languages. So the app can be opened for the first time in flight mode, and play.
+  Nothing on the way to a solo game, or to the tutorial, waits for a connection.
 - **Pause.** The protocol's `pause` and `resume`. The app pauses a solo game while the menu list or
   a sheet the player opened is up, while the app is in the background, and while the window is
   upright or too small.
@@ -902,8 +905,8 @@ browser.
   server submodule's `protocol/catalogues/`, the copies the core is built with.
 - **The card back** is painted by the desktop client, not loaded from a file. Port it as a Compose
   drawing, from `CardRenderer.cpp`'s `paintBack()`.
-- **Size.** The App Bundle splits the native libraries by ABI and the art by density. Aim for a
-  download under about 15 MB.
+- **Size.** The App Bundle splits the native libraries by ABI and the art by density, but not the
+  texts by language ([§6.6](#66-languages)). Aim for a download under about 15 MB.
 
 ### 6.6 Languages
 
@@ -925,6 +928,12 @@ browser.
   `AppCompatDelegate.setApplicationLocales`. A `locales_config.xml` lists the two, so Android's own
   settings offer them too, and AppCompat keeps the choice on Android 12 and earlier
   (`autoStoreLocales`).
+- **Both languages are in every install.** From an App Bundle, Google Play installs only the
+  languages the phone is set to, [unless the build says
+  otherwise](https://developer.android.com/guide/app-bundle/configure-base). A player with a phone
+  in English who chose Romanian in Settings would go on reading English. So the build does not split
+  by language (`bundle { language { enableSplit = false } }`). The debug app always has both, so
+  only an install from the bundle can show the fault.
 - **No sentences arrive from outside.** The protocol carries none, and a notification's text is
   written by the app from the push's data.
 
@@ -1906,7 +1915,8 @@ one ([§6.1](#61-who-decides-what)).
   - New Game starts a local game, played or only watched. Solo games on the server are removed;
   - pause for a game on the phone: where 5a has it, and in the background as well.
 - **Done when:**
-  - a whole solo game is played with the network off, on the reference phone;
+  - on the reference phone, an app that was just installed and has never been online plays a whole
+    solo game in flight mode;
   - a pull request that breaks one of the instrumented tests cannot be merged;
   - Reckoner Gamma and Delta's decision times on the reference phone are written into the outcome.
     If they make the game wait noticeably, the owner decides what to do.
@@ -1990,6 +2000,8 @@ one ([§6.1](#61-who-decides-what)).
 - **Done when**, besides [what phase 5 asks](#phase-5-menus-pages-and-sheets--l):
   - a tag on `master` puts a signed bundle on the internal testing track, through CI alone;
   - each thing that should stop a release has been seen to stop one;
+  - on a phone set to English alone, the app is installed from Google Play and first opened in
+    flight mode. It plays a solo game, and changes to Romanian in Settings;
   - the budgets are met on the reference phone;
   - a table's link opens the released app with no question asked;
   - an older version installed through Google Play updates itself from "Update needed"
