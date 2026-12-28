@@ -1,0 +1,9 @@
+# Over detekt's defaults. Compose names a composable as a type is named, and a preview is called
+# only by the screenshot tests that are made from it.
+naming:
+  FunctionNaming:
+    ignoreAnnotated: ['Composable']
+
+style:
+  UnusedPrivateMember:
+    ignoreAnnotated: ['PhonePreviews']

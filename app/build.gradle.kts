@@ -1,4 +1,6 @@
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
+import io.gitlab.arturbosch.detekt.Detekt
+import org.jlleitschuh.gradle.ktlint.tasks.KtLintCheckTask
 import java.time.Duration
 import java.util.Properties
 
@@ -79,6 +81,31 @@ android {
         language { enableSplit = false }
     }
 
+    lint {
+        warningsAsErrors = true
+        // That something newer exists is not a fault of the code, and Dependabot reports versions.
+        disable +=
+            listOf(
+                "AndroidGradlePluginVersion",
+                "GradleDependency",
+                "NewerVersionAvailable",
+                "OldTargetApi",
+            )
+        // Google Play's deadlines for the target level turn these on by the calendar.
+        disable += listOf("ExpiredTargetSdkVersion", "ExpiringTargetSdkVersion")
+        // These follow Google's index of libraries, which changes by itself. The library check
+        // is what looks for known faults.
+        disable +=
+            listOf(
+                "OutdatedLibrary",
+                "PlaySdkIndexDeprecated",
+                "PlaySdkIndexGenericIssues",
+                "PlaySdkIndexNonCompliant",
+                "PlaySdkIndexVulnerability",
+                "RiskyLibrary",
+            )
+    }
+
     testOptions {
         unitTests {
             isIncludeAndroidResources = true
@@ -133,4 +160,29 @@ dependencies {
 
 ktlint {
     version = libs.versions.ktlint.get()
+}
+
+detekt {
+    source.setFrom("src")
+    buildUponDefaultConfig = true
+    config.setFrom(rootProject.file("config/detekt/detekt.yml"))
+}
+
+// A linter's task passes when it was given nothing to read, or less than everything.
+val lintersReadEverything =
+    tasks.register("lintersReadEverything") {
+        val kotlin = fileTree("src") { include("**/*.kt") }
+        val ktlintReads = files(provider { tasks.withType<KtLintCheckTask>().map { it.source } })
+        val detektReads = files(provider { tasks.named<Detekt>("detekt").get().source })
+        doLast {
+            check(!kotlin.isEmpty) { "There is no Kotlin under src" }
+            mapOf("ktlint" to ktlintReads, "detekt" to detektReads).forEach { (linter, reads) ->
+                val missed = kotlin.files - reads.files
+                check(missed.isEmpty()) { "$linter was not given $missed" }
+            }
+        }
+    }
+
+listOf("ktlintCheck", "detekt").forEach { name ->
+    tasks.named { it == name }.configureEach { dependsOn(lintersReadEverything) }
 }
