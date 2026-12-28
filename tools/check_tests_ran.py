@@ -25,7 +25,7 @@ def main(argv):
         print("usage: check_tests_ran.py <folder of JUnit results>", file=sys.stderr)
         return 2
     count = tests_run(argv[0])
-    if count < 0:
+    if count < 1:
         print(f"{argv[0]}: no test ran", file=sys.stderr)
         return 1
     print(f"{count} tests ran")

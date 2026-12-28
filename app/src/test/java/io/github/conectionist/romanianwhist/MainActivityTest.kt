@@ -21,7 +21,7 @@ class MainActivityTest {
 
     @Test
     fun opensOnTheGamesName() {
-        app.onNodeWithText("Bridge").assertIsDisplayed()
+        app.onNodeWithText("Romanian Whist").assertIsDisplayed()
     }
 
     @Test

@@ -12,14 +12,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.sp
 
-// This comment is NEVER short enough. It refers to phase 1a,
-// it runs over a second line,
-// over a third one,
-// and over a fourth.
-internal fun nothing() {
-}
-
-internal val badlySpaced=1
+internal val warned = "a"!!
 
 @Composable
 fun NameScreen() {

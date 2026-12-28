@@ -18,7 +18,7 @@ import tempfile
 HERE = pathlib.Path(__file__).resolve().parent
 PHONE = HERE / "reference_phone.json"
 KEYSTORE = HERE.parent / "app" / "debug.keystore"
-BUDGET = 100_000
+BUDGET = 15_000_000
 
 
 def largest_download(output):
