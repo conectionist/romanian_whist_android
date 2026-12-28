@@ -10,7 +10,6 @@ import kotlinx.serialization.json.JsonIgnoreUnknownKeys
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
 
-/** What happened. */
 @Serializable(with = GameEventSerializer::class)
 sealed interface GameEvent {
     val kind: EventKind
