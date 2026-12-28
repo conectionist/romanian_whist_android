@@ -11,8 +11,12 @@ import kotlinx.serialization.descriptors.SerialDescriptor
 import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
 import kotlinx.serialization.json.JsonClassDiscriminator
+import kotlinx.serialization.json.JsonContentPolymorphicSerializer
 import kotlinx.serialization.json.JsonDecoder
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonIgnoreUnknownKeys
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
 
 /** A message from the server, without its `type` and `seq`. */
@@ -198,21 +202,19 @@ data class LastTrick(val round: Int, val ledBy: Int, val cards: List<PlayedCard>
 @Serializable
 data class Standing(val seat: Int, val name: String, val score: Int, val place: Int)
 
-@Serializable
-@JsonClassDiscriminator("kind")
+@Serializable(with = PromptSerializer::class)
 sealed interface Prompt : ServerMessage {
+    val kind: PromptKind
     val id: Int
     val deadline: Long?
-    val hand: List<Card>?
-    val handSize: Int?
 
     @Serializable
-    @SerialName("bet")
     data class Bet(
+        override val kind: PromptKind,
         override val id: Int,
         override val deadline: Long?,
-        @EncodeDefault(EncodeDefault.Mode.NEVER) override val hand: List<Card>? = null,
-        @EncodeDefault(EncodeDefault.Mode.NEVER) override val handSize: Int? = null,
+        @EncodeDefault(EncodeDefault.Mode.NEVER) val hand: List<Card>? = null,
+        @EncodeDefault(EncodeDefault.Mode.NEVER) val handSize: Int? = null,
         val max: Int,
         val forbidden: Int?,
         val first: Boolean,
@@ -220,28 +222,38 @@ sealed interface Prompt : ServerMessage {
     ) : Prompt
 
     @Serializable
-    @SerialName("play")
     data class Play(
+        override val kind: PromptKind,
         override val id: Int,
         override val deadline: Long?,
-        @EncodeDefault(EncodeDefault.Mode.NEVER) override val hand: List<Card>? = null,
-        @EncodeDefault(EncodeDefault.Mode.NEVER) override val handSize: Int? = null,
+        @EncodeDefault(EncodeDefault.Mode.NEVER) val hand: List<Card>? = null,
+        @EncodeDefault(EncodeDefault.Mode.NEVER) val handSize: Int? = null,
         val legal: List<Int>,
         val blind: Boolean,
     ) : Prompt
+
+    /** A kind the app does not know, so it cannot be answered. */
+    @Serializable
+    // So that a strict read says that the kind is new, and not only that its fields are.
+    @JsonIgnoreUnknownKeys
+    data class Unknown(
+        override val kind: PromptKind,
+        override val id: Int,
+        override val deadline: Long?,
+    ) : Prompt
+}
+
+internal object PromptSerializer : JsonContentPolymorphicSerializer<Prompt>(Prompt::class) {
+    override fun selectDeserializer(element: JsonElement) =
+        when (PromptKind((element.jsonObject["kind"] as? JsonPrimitive)?.content.orEmpty())) {
+            PromptKind.BET -> Prompt.Bet.serializer()
+            PromptKind.PLAY -> Prompt.Play.serializer()
+            else -> Prompt.Unknown.serializer()
+        }
 }
 
 @Serializable
 data class PromptClosed(val id: Int, val by: ClosedBy) : ServerMessage
-
-@Serializable
-enum class ClosedBy {
-    @SerialName("you")
-    YOU,
-
-    @SerialName("computer")
-    COMPUTER,
-}
 
 @Serializable
 data class Hold(val round: Int, val waitingFor: List<Int>, val deadline: Long?) : ServerMessage

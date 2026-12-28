@@ -7,6 +7,7 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -118,6 +119,35 @@ class ProtocolDecoderTest {
     }
 
     @Test
+    fun anUnknownGenderIsKept() {
+        val newer = sample("tableState.online").changed("seats.1.gender", JsonPrimitive("neutral"))
+
+        val table = keptFrom(newer) as TableState
+
+        assertEquals(Gender("neutral"), (table.seats[1] as TableSeat.Human).gender)
+    }
+
+    @Test
+    fun anUnknownCloserOfAPromptIsKept() {
+        val newer = sample("promptClosed.you").changed("by", JsonPrimitive("host"))
+
+        assertEquals(ClosedBy("host"), (keptFrom(newer) as PromptClosed).by)
+    }
+
+    @Test
+    fun aPromptOfAnUnknownKindIsKept() {
+        val newer = sample("prompt.play").changed("kind", JsonPrimitive("swap"))
+        val id = newer.jsonObject.getValue("id").jsonPrimitive.int
+        val expected = Prompt.Unknown(PromptKind("swap"), id, deadline = null)
+
+        assertEquals(expected, keptFrom(newer))
+
+        val sync = keptFrom(sample("sync").changed("prompt", newer)) as Sync
+        assertEquals(expected, sync.prompt)
+        assertEquals((read(sample("sync")) as Sync).table, sync.table)
+    }
+
+    @Test
     fun anUnknownEventKeepsItsSnapshot() {
         val newer = sample("game.cardPlayed").changed("event.kind", JsonPrimitive("cardsShuffled"))
 
@@ -166,7 +196,7 @@ class ProtocolDecoderTest {
             """{"seq":1}""",
             """{"type":"game","seq":1}""",
             sample("game.cardPlayed").changed("event.card", JsonPrimitive("ZZ")).toString(),
-            sample("promptClosed.you").changed("by", JsonPrimitive("nobody")).toString(),
+            sample("sync").changed("snapshot.phase", JsonPrimitive("auction")).toString(),
             sample("tableState").changed("settings", JsonPrimitive(1)).toString(),
         )
         for (message in broken) {

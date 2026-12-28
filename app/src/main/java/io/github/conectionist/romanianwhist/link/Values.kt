@@ -201,17 +201,48 @@ value class ErrorCode(val text: String) {
 internal object ErrorCodeSerializer :
     GrowingSerializer<ErrorCode>("error code", ErrorCode.known, ::ErrorCode, ErrorCode::text)
 
+@Serializable(with = GenderSerializer::class)
+@JvmInline
+value class Gender(val text: String) {
+    companion object {
+        val FEMALE = Gender("female")
+        val MALE = Gender("male")
+        val known = listOf(FEMALE, MALE)
+    }
+}
+
+internal object GenderSerializer :
+    GrowingSerializer<Gender>("gender", Gender.known, ::Gender, Gender::text)
+
+/** Who settled a prompt. */
+@Serializable(with = ClosedBySerializer::class)
+@JvmInline
+value class ClosedBy(val text: String) {
+    companion object {
+        val YOU = ClosedBy("you")
+        val COMPUTER = ClosedBy("computer")
+        val known = listOf(YOU, COMPUTER)
+    }
+}
+
+internal object ClosedBySerializer :
+    GrowingSerializer<ClosedBy>("closer", ClosedBy.known, ::ClosedBy, ClosedBy::text)
+
+@Serializable(with = PromptKindSerializer::class)
+@JvmInline
+value class PromptKind(val text: String) {
+    companion object {
+        val BET = PromptKind("bet")
+        val PLAY = PromptKind("play")
+        val known = listOf(BET, PLAY)
+    }
+}
+
+internal object PromptKindSerializer :
+    GrowingSerializer<PromptKind>("prompt kind", PromptKind.known, ::PromptKind, PromptKind::text)
+
 @Serializable
 enum class Suit { H, D, S, C }
-
-@Serializable
-enum class Gender {
-    @SerialName("female")
-    FEMALE,
-
-    @SerialName("male")
-    MALE,
-}
 
 @Serializable
 enum class TableMode {
