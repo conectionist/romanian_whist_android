@@ -1,0 +1,14 @@
+{
+  "sources": {
+    "romanian_whist_web": "4d32604dd2d4ecbd852e5d5b503a83b207362c1b"
+  },
+  "inputs": {
+    "tools/strings/web_words.json": "dc10941ce4bb07b7a2e3d666163df6b0eab43a3584920d3539a5eacd15798230",
+    "tools/strings/app_words.json": "965d73d50749b5323e47f10bfb7b92325d2b165e8e269b3d1748af37ae4ede32"
+  },
+  "owns": [],
+  "files": {
+    "app/src/main/res/values-ro/strings_imported.xml": "f633360a17167e8cc88e01f793f05c06eafa890139deae67622e59c22d4f6576",
+    "app/src/main/res/values/strings_imported.xml": "bedb3763139c3be4f69fd5055f5b7cc803de98816ed9a88e434c73842f4c45f3"
+  }
+}

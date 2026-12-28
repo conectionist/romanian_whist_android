@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Written by tools/import_assets.py from man-white-hair-hat.svg. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="100dp"
+    android:height="114dp"
+    android:viewportWidth="100"
+    android:viewportHeight="114">
+    <group android:scaleY="1.14">
+        <path android:pathData="M0,0h100v100h-100z">
+            <aapt:attr name="android:fillColor">
+                <gradient
+                    android:type="radial"
+                    android:centerX="50"
+                    android:centerY="36"
+                    android:gradientRadius="72">
+                    <item android:offset="0" android:color="#5F5440" />
+                    <item android:offset="1" android:color="#17100A" />
+                </gradient>
+            </aapt:attr>
+        </path>
+    </group>
+    <path
+        android:pathData="M6 114 Q10 82 34 77 L66 77 Q90 82 94 114 Z"
+        android:fillColor="#3C3A32" />
+    <path
+        android:pathData="M39 77 L50 94 L61 77 Z"
+        android:fillColor="#CFC6B2" />
+    <path
+        android:pathData="M48,62h4a5,5 0 0 1 5,5v7a5,5 0 0 1 -5,5h-4a5,5 0 0 1 -5,-5v-7a5,5 0 0 1 5,-5z"
+        android:fillColor="#AE8466" />
+    <path
+        android:pathData="M34,48a16,19.5 0 1,0 32,0a16,19.5 0 1,0 -32,0z"
+        android:fillColor="#D5A888" />
+    <path
+        android:pathData="M30.9,50a2.6,4.4 0 1,0 5.2,0a2.6,4.4 0 1,0 -5.2,0z"
+        android:fillColor="#AE8466" />
+    <path
+        android:pathData="M63.9,50a2.6,4.4 0 1,0 5.2,0a2.6,4.4 0 1,0 -5.2,0z"
+        android:fillColor="#AE8466" />
+    <path
+        android:pathData="M34 44 Q33 26 50 25 Q67 26 66 44 Q62 34 50 33.5 Q38 34 34 44Z"
+        android:fillColor="#D8D2C6" />
+    <path
+        android:pathData="M32 38 Q33 22 50 21 Q68 22 69 37 Q50 32 32 38Z"
+        android:fillColor="#6A5134" />
+    <path
+        android:pathData="M30 39 Q50 31 74 37 L72 42 Q50 36 31 42Z"
+        android:fillColor="#6A5134"
+        android:fillAlpha=".8" />
+    <path
+        android:pathData="M41 46.5 Q44 44.8 47 46.5 M53 46.5 Q56 44.8 59 46.5"
+        android:strokeColor="#2A1A10"
+        android:strokeWidth="1.6"
+        android:strokeLineCap="round" />
+    <path
+        android:pathData="M48 52 Q50 56 52 52"
+        android:strokeColor="#AE8466"
+        android:strokeWidth="1.4" />
+    <path
+        android:pathData="M41 58 Q50 53 59 58 Q55 61 50 59 Q45 61 41 58Z"
+        android:fillColor="#ECE6DA" />
+</vector>
