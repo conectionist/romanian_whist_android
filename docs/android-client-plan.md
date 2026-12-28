@@ -15,6 +15,9 @@
 >
 > **What 2026-12-28 added.** Most phases are cut into parts, and the four things the server still
 > has to build have issues in its repository ([section 3](#3-what-the-other-repositories-provide)).
+> What the owner's other projects learned the hard way went in where it applies, most of it in
+> sections [9](#9-testing), [11](#11-ci-releases-and-the-project-around-the-app) and
+> [12](#12-phases).
 
 This plan is for whoever builds it: the owner, or an agent picking the work up cold. It says what to
 build, which existing code each part comes from, in what order, and how to tell each phase is done.
@@ -359,6 +362,10 @@ days or months late, and some never do. So:
   kotlinx.serialization. They are written by hand from `PROTOCOL.md`, as the web app's
   `src/net/protocol.ts` is, and checked against the server repository's fixtures
   ([§9.2](#92-the-protocol)). `LessonLink` makes its messages as those classes, with no JSON.
+- **A message or a field the app does not know is ignored and logged,** and never ends a game. An
+  installed app meets newer servers for months, and the server may add either without a new protocol
+  version. kotlinx.serialization refuses unknown fields unless told otherwise (`ignoreUnknownKeys`),
+  and an unknown `type` needs a case of its own.
 - **Until part 7a, New Game plays solo on the server**, with `createSolo` over `RemoteLink`, in
   development builds only. The messages are the ones `LocalLink` will carry, so nothing above
   `GameLink` changes when it arrives ([D36](#14-decisions-with-defaults)). The server's limits apply
@@ -479,6 +486,9 @@ These are ports of the web app's `src/play/store.ts` and `src/play/queue.ts`, wi
 - **Android may end a background app at any time**, and a game of 29 rounds takes longer than a bus
   ride. The core hands the app the game's record as it grows (W3): the settings, the seed and every
   decision. The app writes it to a file after each decision.
+- **The file is never half written.** Android can end the app in the middle of a write. So the new
+  record is written beside the old one and then takes its name in one step (`AtomicFile`), and a
+  kill costs one decision at most.
 - **On launch, an unfinished record puts the game on the main menu**, as a card: "Your game · Round
   11 of 29 · 4 computer players". Resume hands the record back to the core, which replays it with
   the observers silenced and goes on live.
@@ -858,6 +868,10 @@ browser.
   - the portraits and the table's textures as WebP;
   - the fonts (Cinzel Decorative, Belleza, Alegreya Sans) into `res/font`, with their OFL licences;
   - a manifest that records the desktop commit.
+- **The three import tools and `tools/layout_numbers/` have tests of their own.** Each writes the
+  same bytes when it runs again on the same source, and a manifest with the source's commit and a
+  checksum for each file. CI compares the checksums, so a file changed by hand, or half imported, is
+  noticed though CI has no checkout of the other repositories.
 - **The names and portraits players may have** (`player_names.json`, `avatars.json`) come from the
   server submodule's `protocol/catalogues/`, the copies the core is built with.
 - **The card back** is painted by the desktop client, not loaded from a file. Port it as a Compose
@@ -949,6 +963,11 @@ rows apply as they are changed; nothing has to be saved:
   in the web app;
 - the server's token, and the FCM token, in a file of their own.
 
+**What an older version stored has to stay readable.** Every field has a default for when it is
+missing, a choice is stored by its name and never by its number, and a value the app cannot read
+costs that value alone, not the rest. From the second release on, a test reads what the release
+before it stored.
+
 **The server's token stays on this phone.** It is what tells the server who you are, and the server
 lets it be used in one place at a time. If it were part of a backup, a new tablet set up from this
 phone's backup would be the same player: each time one connected, the other would be thrown out of
@@ -1020,6 +1039,12 @@ replaced by the one in its `welcome`.
     plays the queen of hearts";
   - an icon button has its name as its label, and shows it on a long press;
   - a card is a button, so TalkBack's double tap plays the card it has just read.
+- **The labels come with each piece, from phase 3 on,** and the checks of
+  [§9.7](#97-accessibility-checks) hold them. Phase 10 is where a person plays with them.
+- **Focus always has somewhere to go.** When a sheet closes, a panel folds, or a bid or a notice
+  disappears while it has the focus, one function decides where the focus goes next, for TalkBack
+  and for the keyboard. The desktop client and the web app lost it at least eleven times between
+  them. Every screen has a test that goes through it with Tab, and back.
 - **Colour is never the only cue.**
   - Legal cards are lifted as well as lit.
   - The forbidden bid is struck through, and so is a missed bid in the history.
@@ -1031,7 +1056,10 @@ replaced by the one in its `welcome`.
 - **Reduced motion:** "Remove animations" counts as the card animations' Off.
 - **Keyboard,** for tablets with keyboards and ChromeOS: the web app's keys (`src/play/keys.ts`),
   without its menu shortcuts. Digits bid and play, arrows move the selection, Enter plays, Space
-  goes on between rounds, and Esc closes a sheet.
+  goes on between rounds, and Esc closes a sheet. A key that is held down acts once. After Enter on
+  a notice's button, nothing at the table is picked, so a second Enter cannot bid or play. The web
+  app still does that ([#78](https://github.com/conectionist/romanian_whist_web/issues/78)), and the
+  port leaves it out.
 
 ---
 
@@ -1059,7 +1087,8 @@ numbers, each within 1e-6.
 **The app's own sizes overlap nothing.** With 48 dp targets the app's numbers are not the web app's,
 so the overlap checks of the web app's two test files are ported too, and run with the app's
 parameters, for every window from the smallest the app draws to 1920 × 1080, every number of
-players, and font scales 1, 1.3 and 2. They assert:
+players, 1 to 8 cards in your hand with their 2 to 9 bids, and font scales 1, 1.3 and 2. The longest
+round counts most: it is where the old mock-up's bids covered the other players. They assert:
 
 - **no two pieces overlap,** among the players, the buttons, the chip, the bids, the panels that are
   open from the start with their tabs, and your plate;
@@ -1073,6 +1102,10 @@ players, and font scales 1, 1.3 and 2. They assert:
 The tests decode every fixture in the server repository's `protocol/fixtures/`, read through the
 submodule, with the app's own decoder. A field renamed in the app fails here at once, and one
 renamed in the server fails once the submodule moves to that commit.
+
+For that the tests decode strictly: a field the app does not know is a failure here, though the app
+itself ignores it ([§4.1](#41-one-protocol-three-sources)). Two tests of their own give the app's
+real decoder an unknown field and an unknown message, and the game goes on.
 
 ### 9.3 The store and the queue
 
@@ -1088,6 +1121,12 @@ exact millisecond. They check that:
 - the Forehead notice holds the bids, lets them go in order when OK is pressed, closes at half the
   time to bid, and gives way to anything else that happens.
 
+**The connection has tests too.** The web app's `connection.test.ts` is ported: the back-off, a
+token the server refuses, a message that cannot be read, a table opened elsewhere. `RemoteLink` also
+runs against a fake server (OkHttp's MockWebServer) that refuses, says nothing, answers slowly, and
+drops the line between a card and its answer. After each, nothing on the screen waits for an answer
+that can no longer come.
+
 ### 9.4 The core on the phone
 
 The core's game logic is tested in the server repository. Here, instrumented tests on an emulator
@@ -1099,7 +1138,8 @@ check the bridge:
 - the library loads on a device with 16 KB memory pages (an emulator image has them).
 
 They run on Gradle's managed devices ([§11.3](#113-emulators-when-wanted)): on the owner's machine
-only when the owner asks ([§10](#10-building-and-running-locally)), and on CI before a release.
+only when the owner asks ([§10](#10-building-and-running-locally)), and on CI before a release and
+for pull requests that touch the bridge.
 
 ### 9.5 The look
 
@@ -1177,6 +1217,12 @@ equivalents:
 The comment rules in the other repositories' `CLAUDE.md` go in too, and so does the web repository's
 rule on its name: it is "the web app", never "the page", in everything written here.
 
+**The comment rules come with their scripts.** The desktop repository's `check_comment_length.py`,
+`check_comment_caps.py` and `check_comment_history.py`, in its `tools/`, are copied here and taught
+to read Kotlin, whose block comments nest and whose raw strings may hold `//`. CI runs them
+([§11.1](#111-continuous-integration)). The web app took the rules without the scripts, and at least
+four of its pull requests broke them.
+
 **What the owner's machine needs.** As of 2026-12-27:
 
 - **It has** a JDK (21) and, in `~/Android/Sdk`, the platforms up to 36, build tools, platform tools
@@ -1204,21 +1250,38 @@ the other repositories do. `gh pr edit` fails on the owner's repositories with a
 - **GitHub's own Linux runners, and no self-hosted ones** ([D23](#14-decisions-with-defaults)). CI
   never runs on the owner's machine, so the machine rules do not bind it, but it keeps fixed worker
   counts so that its runs are predictable.
-- **One workflow runs on every pull request and every push to `master`:**
+- **The runner's image and the JDK are named by exact version,** never `ubuntu-latest`, which moves
+  to a newer system by itself. The screenshot references depend on it too.
+- **Every job has a time limit** (`timeout-minutes`), every download step one of its own, and every
+  test one in the test runner. GitHub's default for a job is six hours. The limits come from
+  measured runs, with room to spare.
+- **One workflow runs on every pull request and every push to `master`.** It starts whatever branch
+  the pull request aims at, and for a change of documents alone, because a required check that never
+  starts would block the merge. A new push to a pull request cancels its older run. On `master`
+  nothing is cancelled. It has:
   - **formatting and static analysis:** ktlint and detekt for Kotlin, Android Lint with warnings as
-    errors, and the Kotlin compiler's warnings as errors;
-  - **the debug and release builds.** The release build runs R8 with resource shrinking, so a
-    missing keep rule (for kotlinx.serialization or the JNI bridge) fails on CI, not on a phone;
+    errors, the Kotlin compiler's warnings as errors, and the comment scripts
+    ([§10](#10-building-and-running-locally));
+  - **the debug and release builds.** The release build runs R8 with resource shrinking. That it
+    builds does not prove that it runs: R8 may remove or rename Kotlin that only C++ calls, and the
+    app then crashes when it gets there. So the shrunk app is also run, by hand in part 4a and by
+    the instrumented tests from part 7a ([§11.3](#113-emulators-when-wanted));
   - **the 16 KB check,** once there is native code: every `.so` file in the bundle is aligned for 16
     KB memory pages, which Google Play requires;
   - **the JVM tests:** layouts, protocol, store and queue, and the UI flows on Robolectric;
   - **the screenshot check** against the committed references ([§11.2](#112-screenshot-references));
   - **the size check** ([§11.6](#116-performance)) and **the licence check**
     ([§11.8](#118-licences)).
+- **A check that checked nothing fails:** no test found, no screenshot compared, no `.so` file in a
+  bundle that should have one. Each check is seen to fail once, on a commit made for that, before
+  anybody trusts it. Another of the owner's Android projects has a lint job that runs nothing and
+  has been green since its first day.
 - **What a run leaves behind:**
-  - **the debug app**, named after its branch and kept for 30 days. The owner can install a pull
+  - **the debug app**, named after its branch and kept for 7 days. The owner can install a pull
     request's build on a phone straight from GitHub, beside the Play version
-    ([§11.10](#1110-build-types));
+    ([§11.10](#1110-build-types)). GitHub's free plan has 500 MB for such files in a private
+    repository, and when the desktop client's were full its `master` had no green run for three
+    weeks. The upload fails when there is no file (`if-no-files-found: error`);
   - **on a failed screenshot check, Roborazzi's comparison pictures**: the reference, the new
     picture and their difference;
   - **the JVM tests' results, in the pull request's checks.** The one job that writes them gets
@@ -1242,7 +1305,7 @@ the other repositories do. `gh pr edit` fails on the owner's repositories with a
   ([D24](#14-decisions-with-defaults)), under `app/src/test/screenshots/`.
 - **They are recorded and checked on Linux only**, by Robolectric's native graphics with the app's
   own bundled fonts. CI and the owner's machine then render the same pixels, where a Mac or another
-  font would not.
+  font would not. Part 1a checks that they do, with CI's exact image.
 - **A reference changes only on purpose:** in a pull request that means to change how a screen
   looks, in a commit of its own, recorded with Roborazzi's record task. The reviewer sees the old
   and new pictures in the diff.
@@ -1257,19 +1320,26 @@ the other repositories do. `gh pr edit` fails on the owner's repositories with a
   [D3](#14-decisions-with-defaults)) and the newest, both phone-sized and held sideways. One Gradle
   task starts them, runs the instrumented tests ([§9.4](#94-the-core-on-the-phone)) and stops them.
 - **On the owner's machine** they run only when the owner asks, as the machine rules say.
-- **On CI** they run in a workflow started by hand, and in the release workflow. GitHub's Linux
-  runners have the hardware acceleration the emulator needs.
+- **On CI** they run in a workflow started by hand, in the release workflow and, from part 7a, on
+  each pull request that touches the bridge, `link/`, the native build or the submodule
+  ([D42](#14-decisions-with-defaults)). A suite that only runs by hand protects nobody. GitHub's
+  Linux runners have the hardware acceleration the emulator needs.
+- **They test the shrunk app** ([§11.10](#1110-build-types)), so that what R8 took away by mistake
+  is missed here first.
 
 ### 11.4 Releases
 
 - **Versions come from tags.** A tag `vX.Y.Z` on `master` names the release. `versionName` is
-  `X.Y.Z`, and `versionCode` is X × 10 000 + Y × 100 + Z, so it only ever grows. Each release has an
-  entry in `CHANGELOG.md`.
-- **The tag starts the release workflow**, which:
-  - builds the signed App Bundle;
-  - uploads it to Google Play's internal testing track, with Gradle Play Publisher, along with R8's
-    mapping and the native debug symbols ([§11.7](#117-crash-and-freeze-reports));
-  - runs the instrumented tests on the managed devices first, and stops if they fail;
+  `X.Y.Z`, and `versionCode` is X × 10 000 + Y × 100 + Z, so it only ever grows, as long as Y and Z
+  stay under 100. Each release has an entry in `CHANGELOG.md`.
+- **The tag starts the release workflow**, which, in this order:
+  - stops if the changelog has no entry for the version, or if Y or Z is over 99;
+  - runs the instrumented tests on the managed devices, and stops if they fail;
+  - builds the signed App Bundle, once;
+  - makes that bundle's own APKs with bundletool, installs them on a managed device, starts the app
+    and plays a scripted game;
+  - uploads that same file to Google Play's internal testing track, with Gradle Play Publisher,
+    along with R8's mapping and the native debug symbols ([§11.7](#117-crash-and-freeze-reports));
   - attaches the bundle to a GitHub release.
 - **Signing.** Google Play holds the app's signing key (Play App Signing). CI holds only the upload
   key, as GitHub secrets in a `release` environment that waits for the owner's approval. The Play
@@ -1347,9 +1417,12 @@ Budgets, measured on the reference phone ([D21](#14-decisions-with-defaults)):
   its About screen links to its source. GitHub's free plan also gives branch protection, and an
   environment that waits for an approval ([§11.4](#114-releases)), only to public repositories.
   Making it public is the owner's to do; part 1a asks when.
+- **Its settings.** From part 1a: merged branches are deleted by GitHub, and Dependabot alerts are
+  on, with the build's libraries reported to GitHub by `setup-gradle`, so that a known fault in one
+  is heard of. Once it is public: secret scanning and push protection, which are free there.
 - **`CLAUDE.md`:** the machine rules and their Android equivalents
-  ([§10](#10-building-and-running-locally)), the comment rules, the web app's name, and how to edit
-  a pull request.
+  ([§10](#10-building-and-running-locally)), the comment rules, the web app's name, how a pull
+  request is reviewed ([§12](#12-phases)), and how to edit one.
 - **`README.md`:** what the app is, how to build, run and test it, how to record screenshots, how to
   bring in the web app's changes (the layouts' numbers, the strings, the fixtures), and a link to
   this plan.
@@ -1369,8 +1442,20 @@ Budgets, measured on the reference phone ([D21](#14-decisions-with-defaults)):
   installs beside the Play version and is never mistaken for it. Its server address comes from
   `local.properties` when that names one, such as a local copy of the server at `10.0.2.2` from the
   emulator. Otherwise it is the live server ([D30](#14-decisions-with-defaults)).
+- **The debug key is committed.** Without that each machine makes its own, CI's a new one in every
+  run, and Android refuses to install one build over another. It protects nothing: it signs no app
+  that is published.
+- **Installing the debug app from GitHub may get harder.** From January 2027 Google extends, step by
+  step, its [demand for a registered
+  developer](https://developer.android.com/developer-verification/guides) behind every app on a
+  certified phone, wherever the app comes from. An app installed with `adb` is exempt. For others
+  there is a longer way that takes a day's wait, once. The debug app has an id of its own, which
+  Google Play does not register. Part 1a finds out what a phone asks for then, and writes it into
+  the `README.md`.
 - **Release** is built only on CI, signed with the upload key, with R8 and resource shrinking. Its
   server address is fixed at the live server.
+- **Shrunk** is the release build signed with the debug key, and differs in nothing else. It is for
+  trying what R8 leaves: by hand in part 4a, and by the instrumented tests from part 7a.
 - **No product flavours yet.** FCM stays behind one small interface, so a build without it, which
   F-Droid would need ([D17](#14-decisions-with-defaults)), would be a flavour rather than a rewrite.
 
@@ -1397,10 +1482,18 @@ does not ([D41](#14-decisions-with-defaults)).
 - **A part is one pull request where it can be, and more when it grows.** About 1,500 lines of code
   written by hand is the sign to cut. Imported files, generated numbers and screenshots do not
   count, and go into commits of their own.
-- **Each pull request goes into `master` on its own.** Nothing is published before part 11a, so
-  `master` can hold an app that is half built.
+- **Each pull request goes into `master` on its own,** once its CI is green and its review is dealt
+  with. Nothing is published before part 11a, so `master` can hold an app that is half built.
+- **Each pull request is reviewed** by the procedure in the server plan's
+  [§13](https://github.com/conectionist/romanian_whist_server/blob/master/docs/server-plan.md#13-phases):
+  a reviewer who starts cold, findings rated for severity and for the work to fix them, and nothing
+  fixed before the owner decides. The findings go into the pull request as a table, each with what
+  became of it. The fixes are reviewed too: in the other projects, a review of the fixes alone found
+  between 4 and 24 more problems each time.
+- **A new test is seen to fail once,** with the code it guards broken on purpose.
 - **A part's outcome is written under it** when it closes: what was built, what the owner decided,
-  and where the build departed from this plan.
+  where the build departed from this plan, and what was not tried, on which kinds of phone. What is
+  left over becomes an issue in this repository.
 - **Phases 8 and 10 are whole.** The tutorial's script is of no use without its coach, and phase 10
   is one round of trying and repairing. They too may take several pull requests.
 
@@ -1437,6 +1530,7 @@ may change in two places:
     request template ([§11.9](#119-the-repository));
   - CI ([§11.1](#111-continuous-integration)): formatting, static analysis, lint, both builds, the
     JVM tests, the screenshot check, the size and licence checks; Dependabot;
+  - the comment scripts, taught to read Kotlin ([§10](#10-building-and-running-locally));
   - Roborazzi and its preview support ([§11.2](#112-screenshot-references));
   - the build types, the network security configuration and the backup rules
     ([§11.10](#1110-build-types), [§11.11](#1111-network-and-backups));
@@ -1447,8 +1541,9 @@ may change in two places:
   - it builds and tests under the machine rules, on the owner's machine and on CI;
   - CI is green on this part's pull request, and `master` requires it as far as GitHub's plan
     allows (the owner sets this);
-  - the debug app from this part's pull request installs on a phone from GitHub, and turns itself
-    sideways there.
+  - each of CI's checks has been seen to fail once;
+  - the debug app from this part's pull request installs on a phone from GitHub, over the one from
+    an earlier run, and turns itself sideways there.
 
 #### 1b: what comes from the other repositories
 
@@ -1463,7 +1558,8 @@ may change in two places:
   - the splash screen;
   - the turn and too-small pages, with their references.
 - **Done when:**
-  - the decoder reads all 33 fixtures;
+  - the decoder reads all 33 fixtures, and ignores what it does not know;
+  - each import tool, run twice, writes the same files;
   - on a phone, the app shows the turn and too-small pages in split screen, in both languages.
 
 ### Phase 2: the two layouts — L
@@ -1497,7 +1593,7 @@ may change in two places:
 ### Phase 3: the table, drawn — L
 
 All of it still and from fixtures. Each part brings the previews of what it draws, which are the
-screenshot tests ([§9.5](#95-the-look)).
+screenshot tests ([§9.5](#95-the-look)), and TalkBack's labels for it ([§8](#8-accessibility)).
 
 #### 3a: the felt and the cards
 
@@ -1546,7 +1642,8 @@ screenshot tests ([§9.5](#95-the-look)).
   - a button, in debug builds, that sends `createSolo` for a game to watch.
 - **Done when:**
   - a watched solo game at the live server plays to its end on a phone, with every move animated;
-  - a phone that loses its network in the middle and gets it back goes on.
+  - a phone that loses its network in the middle and gets it back goes on;
+  - the shrunk build ([§11.10](#1110-build-types)) does the same.
 
 #### 4b: playing a game
 
@@ -1567,8 +1664,9 @@ screenshot tests ([§9.5](#95-the-look)).
 Each part is done when, for the pages and sheets it adds:
 
 - the comparisons with the web app are linked, on both tables;
+- they have been used on a real phone;
 - Back does what [§7.3](#73-back) says;
-- [§9.9](#99-state-restoration)'s tests pass;
+- [§9.9](#99-state-restoration)'s tests pass, and so does the one that goes through each with Tab;
 - the owner approves.
 
 #### 5a: getting around
@@ -1631,6 +1729,8 @@ Each part is done when, for the pages and sheets it adds:
 - **Work:**
   - the NDK build of the core and the engine, with 16 KB pages, and CI's check for them;
   - the JNI bridge and `LocalLink`, with their tests ([§9.4](#94-the-core-on-the-phone));
+  - the managed devices, which run those tests on the shrunk app, also on CI
+    ([§11.3](#113-emulators-when-wanted));
   - New Game starts a local game, played or only watched. Solo games on the server are removed;
   - pause, from the menu list and in the background.
 - **Done when:**
@@ -1642,7 +1742,8 @@ Each part is done when, for the pages and sheets it adds:
 
 - **Work:** the solo record, its card on the main menu, and resuming after the app is killed
   ([§4.6](#46-a-solo-game-survives-the-app-being-killed)).
-- **Done when:** the app killed mid-trick resumes at the same trick.
+- **Done when:** the app killed mid-trick resumes at the same trick, and one killed again and again
+  while computer players move never finds a record it cannot read.
 
 ### Phase 8: the tutorial — M
 
@@ -1678,7 +1779,8 @@ Each part is done when, for the pages and sheets it adds:
 ### Phase 10: accessibility and the Romanian review — M
 
 - **Work:**
-  - TalkBack's labels, the live region and custom actions, on both tables;
+  - TalkBack, on both tables: the live region, custom actions, and the labels of every screen heard
+    by a person;
   - the keyboard;
   - text sizes up to 200 %;
   - the owner's review of the app's own Romanian: the words the web app does not have.
@@ -1692,13 +1794,15 @@ Each part is done when, for the pages and sheets it adds:
 #### 11a: the release pipeline
 
 - **Work:**
-  - the repository made public, and branch protection ([§11.9](#119-the-repository));
+  - the repository made public, with branch protection, secret scanning and push protection
+    ([§11.9](#119-the-repository));
   - the app set up in the Play Console, Play App Signing, and `assetlinks.json` with its
     fingerprint, in the web repository;
   - the release workflow ([§11.4](#114-releases)): versions from tags, the signed App Bundle, the
     upload key in a protected environment, Gradle Play Publisher, R8's mapping and the native
     symbols;
-  - the managed devices in that workflow ([§11.3](#113-emulators-when-wanted));
+  - the managed devices in that workflow, and the bundle tried on one before it is uploaded
+    ([§11.3](#113-emulators-when-wanted));
   - Macrobenchmark, the Baseline Profile, and [§11.6](#116-performance)'s budgets and vitals
     targets;
   - the About screen's link to the source, and the open-source licences screen
@@ -1744,6 +1848,10 @@ Each part is done when, for the pages and sheets it adds:
 | The repository grows with every re-recorded screenshot | References change only on purpose, in commits of their own. Git LFS was considered and declined ([D24](#14-decisions-with-defaults)) |
 | The upload key leaks | It lives only in a protected GitHub environment. Google Play holds the signing key and can replace the upload key |
 | A dependency update breaks the app | Dependabot's pull requests pass CI before they merge |
+| The app that players get is not the one that was tested | The instrumented tests run on the shrunk app, and the release workflow starts the very bundle it uploads ([§11.3](#113-emulators-when-wanted), [§11.4](#114-releases)) |
+| A check is green because it checked nothing | Each fails when it finds nothing to do, and is seen to fail once ([§11.1](#111-continuous-integration)) |
+| A newer server sends something an installed app does not know | The app ignores it and logs it ([§4.1](#41-one-protocol-three-sources)) |
+| Google asks for a registered developer behind the debug app | `adb` stays open. Part 1a finds out what a download from GitHub needs ([§11.10](#1110-build-types)) |
 | A crash nobody can read | R8's mapping and the native symbols go up with every release ([§11.7](#117-crash-and-freeze-reports)) |
 | A debug-only allowance reaches a release build | Plain connections and the configurable server address live in the debug source set and build type only ([§11.10](#1110-build-types), [§11.11](#1111-network-and-backups)) |
 
@@ -1796,6 +1904,7 @@ its number and says what replaced it.
 | D38 | How does the compact table use a very large window? | It grows as a whole from 1366 × 686 up ([§5.2](#52-drawing-and-scaling)). Left alone, its text would stay at its least size on the largest tablets and in ChromeOS windows |
 | D39 | Nine bids on the narrowest phones: 48 dp each, or the web app's 42? | 48 dp. The cost is on phones 360 dp high: the wider row leaves the scores less room beside your hand. On one 640 wide they start behind their tab, one tap away, where with 42 they would start open with names, bids and tricks taken. With the longest names that is so up to 780 wide |
 | D41 | One pull request for each phase? | **Decided by the owner, 2026-12-28:** no. A phase is cut into parts where the cut means something, and a part may still take several pull requests. A phase that is only big is not cut. The web app's phases, one pull request each, came to between 8,288 and 28,509 added lines |
+| D42 | When does CI start an emulator by itself? | Before a release, and from part 7a on pull requests that touch the bridge, `link/`, the native build or the submodule. All other runs stay without one, and on the owner's machine it still runs only when the owner asks |
 
 ---
 
