@@ -961,9 +961,13 @@ browser.
   the window's shape, and the window decides the table ([§5.1](#51-choosing-a-table)): taller than
   wide brings the turn page, and one too small for the game brings the too-small page. A solo game
   pauses while either shows.
-- **The turn page** also says what helps in split screen: a wider window, or turning the device,
-  which puts the two apps one above the other. Where the display is wider than tall already, as in
-  split screen on a small phone held sideways, it asks for a wider window only.
+- **The turn page** asks to turn the device, which helps in split screen too. Where the display is
+  wider than tall already, as in split screen on a small phone held sideways, it asks for a wider
+  window instead. A squarish display, such as an unfolded phone's, may need turning upright there,
+  which the page does not say.
+- **Newer Android seldom shows it.** Android 16 fits an app that must be sideways into its half of
+  the screen, with black bands round it, so its window is never taller than wide. Android 8.0 gives
+  it the whole half.
 
 ### 7.2 Edge to edge, immersive, the cutout
 
@@ -1152,7 +1156,8 @@ submodule, with the app's own decoder. A field renamed in the app fails here at 
 renamed in the server fails once the submodule moves to that commit.
 
 For that the tests decode strictly: a field or a value the app does not know is a failure here,
-though the app itself carries on ([§4.1](#41-one-protocol-three-sources)). Three tests of their own
+though the app itself carries on ([§4.1](#41-one-protocol-three-sources)). The protocol's version,
+its message types and its lists of values are compared with `PROTOCOL.md` itself. Three more tests
 give the app's real decoder an unknown field, an unknown message, and an unknown value in each list
 that may grow. The game goes on after each. A fourth, from part 6a, lets a host change one setting
 of a table that has an unknown level and an unknown field, and finds both in what the app sends.
@@ -1410,8 +1415,8 @@ the other repositories do. `gh pr edit` fails on the owner's repositories with a
 - **The web app's pictures are not CI's references.** They stand beside the app's in the
   side-by-side comparisons of [§9.5](#95-the-look), which a person judges.
 - **Size.** A few hundred pictures, from tens of kilobytes each to half a megabyte, as the room's
-  dithered light compresses badly. Every re-recording adds to the
-  history, which is why references change only on purpose.
+  dithered light compresses badly. Every re-recording adds to the history, which is why references
+  change only on purpose.
 
 ### 11.3 Emulators
 
@@ -1781,6 +1786,34 @@ table, and the trial on the owner's phone.
   - CI and the owner's machine render the same pixels with the app's own fonts
     ([§11.2](#112-screenshot-references));
   - on a phone, the app shows the turn and too-small pages in split screen, in both languages.
+
+**Outcome** (branches `phase-1b-protocol`,
+[#14](https://github.com/conectionist/romanian_whist_android/pull/14), and `phase-1b-imports`,
+[#15](https://github.com/conectionist/romanian_whist_android/pull/15)). All of the work above is
+built. The pull requests hold the evidence: CI's runs, the new checks seen to fail, the cold
+reviews' tables, and the trials on the emulators and the owner's phone.
+
+- **The owner decided:**
+  - two pull requests, as the work had grown to more than twice the sign to cut: the protocol, and
+    then what shows;
+  - the app's own words on the two pages, in both languages, and one more sentence, for a device
+    that is sideways already;
+  - of the first review's 14 findings 12 were settled, and of the second's 12, 10. The turn page's
+    advice on a squarish display and a Dependabot entry for the tools' Pillow were left.
+- **Where it departs from the plan, or adds to it:**
+  - **the server's repository is at v1.3.0,** which came out while this part was built. Its protocol
+    is the same as in v1.2.0;
+  - **six portraits are drawings,** and are imported as vector drawables, not as WebP;
+  - **CI also checks** that the download is not split by language, and that the table states for
+    screenshots are in the debug app only.
+- **For the parts to come:**
+  - **the shrinker drops the art no screen shows yet,** which will add about 1.3 MB to the download.
+    A card or portrait looked up by its name needs a rule to keep it;
+  - **the 16 reference pictures take 3.9 MB,** so how a few hundred are kept small is worth deciding
+    before part 2a;
+  - **the words are changed in `tools/strings/`,** never in the files written from them.
+- **Not tried:** a real tablet or foldable, the versions between Android 8.0 and 16, and a real
+  screen reader.
 
 ### Phase 2: the two layouts — L
 

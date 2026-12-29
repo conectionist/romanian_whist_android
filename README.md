@@ -70,7 +70,8 @@ python3 tools/check_comment_caps.py
 python3 tools/check_comment_history.py
 ```
 
-The tools' one package, Pillow, goes in an environment of their own, which git ignores:
+The tools' one package, Pillow, goes in an environment of their own, which git ignores. It takes
+Python 3.12 on 64-bit Linux, as CI has it:
 
 ```
 python3 -m venv tools/.venv
