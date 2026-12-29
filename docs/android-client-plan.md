@@ -1274,8 +1274,9 @@ Part 7b's `am kill` test does the same for a whole solo game.
 the web repository's `CLAUDE.md` goes into this repository's `CLAUDE.md`, with their Android
 equivalents:
 
-- **Gradle** runs as `nice -n 19 ./gradlew …`, with `org.gradle.workers.max=2` and a capped heap
-  (`org.gradle.jvmargs=-Xmx2g`) in `gradle.properties`.
+- **Gradle** runs as `nice -n 19 ./gradlew …`, under a memory limit of its own, with
+  `org.gradle.workers.max=2` and a capped heap (`org.gradle.jvmargs=-Xmx2g`) in
+  `gradle.properties`.
 - **The NDK build** uses Ninja, which takes every core unless told otherwise. The app's
   `CMakeLists.txt` sets a job pool of two compiles and one link:
   - `set_property(GLOBAL PROPERTY JOB_POOLS compile=2 link=1)`;
@@ -1416,7 +1417,8 @@ the other repositories do. `gh pr edit` fails on the owner's repositories with a
   side-by-side comparisons of [§9.5](#95-the-look), which a person judges.
 - **Size.** A few hundred pictures, from tens of kilobytes each to half a megabyte, as the room's
   dithered light compresses badly. Every re-recording adds to the history, which is why references
-  change only on purpose.
+  change only on purpose. From part 2a, most previews draw the room in one flat colour, and a few
+  keep its light, to check that too.
 
 ### 11.3 Emulators
 
@@ -1809,8 +1811,8 @@ reviews' tables, and the trials on the emulators and the owner's phone.
 - **For the parts to come:**
   - **the shrinker drops the art no screen shows yet,** which will add about 1.3 MB to the download.
     A card or portrait looked up by its name needs a rule to keep it;
-  - **the 16 reference pictures take 3.9 MB,** so how a few hundred are kept small is worth deciding
-    before part 2a;
+  - **the 16 reference pictures take 3.9 MB.** The owner decided that most previews get a flat
+    background before part 2a adds more ([§11.2](#112-screenshot-references));
   - **the words are changed in `tools/strings/`,** never in the files written from them.
 - **Not tried:** a real tablet or foldable, the versions between Android 8.0 and 16, and a real
   screen reader.
@@ -1827,7 +1829,8 @@ reviews' tables, and the trials on the emulators and the owner's phone.
     check of their checksums ([§6.5](#65-assets));
   - `layout/`: the phone's table ([§5.3](#53-the-phones-table)), with the spacings for 48 dp targets
     as parameters;
-  - a debug screen that draws a layout's boxes in outline.
+  - a debug screen that draws a layout's boxes in outline;
+  - the flat background of most previews ([§11.2](#112-screenshot-references)).
 - **Done when:**
   - for the phone's table, the port gives the web app's numbers for every window, number of players
     and panel size in the files;
