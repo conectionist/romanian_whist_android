@@ -12,8 +12,17 @@ a page of the app's own, such as a settings page.
 The owner uses this machine while you work. A command that takes every core makes it unusable,
 and that is worse than any wait. **Slower is always acceptable; a frozen desktop never is.**
 
-- **Gradle:** always `nice -n 19 ./gradlew …`. `gradle.properties` holds it to two workers and a
-  2 GB heap, with Kotlin compiling inside that process. Don't raise any of these.
+- **Gradle:** always under a memory limit of its own, as its background process has grown to 7 GB
+  and taken the owner's editor down with it. Run every `./gradlew` command here like this:
+
+  ```
+  systemd-run --user --scope -q -p MemoryMax=6G -p MemorySwapMax=0 nice -n 19 ./gradlew …
+  ```
+
+  `gradle.properties` holds it to two workers and a 2 GB heap, with Kotlin compiling inside that
+  process. Don't raise any of these.
+- **Stop Gradle before an emulator starts,** and when the builds are done: `./gradlew --stop`. It
+  stays in memory otherwise.
 - **One heavy command at a time.** Never two Gradle builds at once, and never a build while an
   emulator runs.
 - **Long jobs go in the background** (`run_in_background`), still under `nice`, so the owner can
@@ -35,6 +44,12 @@ first line of defence and the owner's phone is the second.
   owner's. Stop only the one you started.
 - **Then give the owner a short list** of what to try on a real phone, before the pull request is
   merged.
+
+## Change words in `tools/strings/`
+
+The app's words are written by `tools/import_strings.py` from the lists in `tools/strings/`. Change
+them there and run it again (see the README), never in a `strings_imported.xml`: CI fails a file
+changed by hand.
 
 ## Comments
 

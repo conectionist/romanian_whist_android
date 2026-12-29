@@ -1,0 +1,12 @@
+[
+  {
+    "name": "turn_widen",
+    "en": "Make this window wider: the table needs the room.",
+    "ro": "Fă fereastra mai lată: masa are nevoie de loc."
+  },
+  {
+    "name": "toosmall_text",
+    "en": "The game needs a bigger window to show every card and name.",
+    "ro": "Jocul are nevoie de o fereastră mai mare, ca să arate toate cărțile și numele."
+  }
+]

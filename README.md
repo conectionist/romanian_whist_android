@@ -4,7 +4,8 @@
 Android phones: solo games against computer players on the phone, and online tables shared with
 [the web app](https://online.ewhist.ro). The game's website is [ewhist.ro](https://ewhist.ro).
 
-**Status:** the project's skeleton. The app opens on its own name and does nothing else yet.
+**Status:** the groundwork. The app opens on its own name, asks for another window where the table
+would not fit, and does not play yet.
 [`docs/android-client-plan.md`](docs/android-client-plan.md) is the plan for it.
 
 It will run on Android 8.0 and later.
@@ -62,15 +63,24 @@ adb shell am start -n io.github.conectionist.romanianwhist.debug/io.github.conec
 ./gradlew verifyRoborazziDebug         # the screenshots against the committed ones
 ./gradlew ktlintCheck detekt lint      # formatting and static analysis
 ./gradlew ktlintFormat                 # fixes what it can
-python3 -m unittest discover -s tools/tests
+tools/.venv/bin/python -m unittest discover -s tools/tests    # needs the tools' packages, below
+python3 tools/check_imports.py         # nothing imported was changed by hand
 python3 tools/check_comment_length.py
 python3 tools/check_comment_caps.py
 python3 tools/check_comment_history.py
 ```
 
-CI runs these on every pull request, and also checks the download's size (15 MB at most), the
-native libraries for 16 KB memory pages, the libraries' licences and known faults, and the
-signatures.
+The tools' one package, Pillow, goes in an environment of their own, which git ignores. It takes
+Python 3.12 on 64-bit Linux, as CI has it:
+
+```
+python3 -m venv tools/.venv
+tools/.venv/bin/pip install --require-hashes -r tools/requirements.txt
+```
+
+CI runs these on every pull request, and also checks the download's size (15 MB at most), that it
+is not split by language, that the screenshots' table states are in the debug app only, the native
+libraries for 16 KB memory pages, the libraries' licences and known faults, and the signatures.
 
 ## Screenshots
 
@@ -104,22 +114,38 @@ phones everywhere during 2027. An unregistered app then installs only:
 
 Source: [Google's questions and answers](https://developer.android.com/developer-verification/guides/faq).
 
-## Bringing in the web app's changes
+## Bringing in the other repositories' changes
 
-The app takes the layouts' numbers and the strings from
-[the web app](https://github.com/conectionist/romanian_whist_web), and the protocol's samples and
-the lists of names and portraits from
-[the server](https://github.com/conectionist/romanian_whist_server). The server's repository is the
-submodule in `libs/`. To move it to a newer release:
+| What | From | Brought in by |
+|---|---|---|
+| Cards, portraits, textures, fonts and icons | the [desktop client](https://github.com/conectionist/romanian_whist_desktop) | `tools/import_assets.py` |
+| Words, in both languages | the [web app](https://github.com/conectionist/romanian_whist_web) | `tools/import_strings.py` |
+| Table states for screenshots | the web app and [the server](https://github.com/conectionist/romanian_whist_server) | `tools/import_fixtures.py` |
+| The protocol's samples, and the names and portraits players may have | the server | the submodule in `libs/` |
+
+What the tools write is committed, so neither a build nor CI needs the web app or the desktop
+client. They read a repository's git objects at the commit you name, from the checkout beside this
+one or the one `--web`, `--server` or `--desktop` names, so its branch and uncommitted changes don't
+matter:
+
+```
+tools/.venv/bin/python tools/import_assets.py --desktop-commit <commit>
+python3 tools/import_strings.py --web-commit <commit>
+python3 tools/import_fixtures.py --web-commit <commit> --server-commit <commit>
+```
+
+Each writes a manifest in `tools/manifests/` with the source's commit and each file's SHA-256, and
+CI fails a file changed by hand. The words the app takes over are listed in
+`tools/strings/web_words.json`, and its own, in both languages, in `tools/strings/app_words.json`.
+Edit those and run the import, not the `strings_imported.xml` it writes.
+
+To move the server's repository to a newer release, then import its table states again:
 
 ```
 git -C libs/romanian_whist_server fetch --tags
 git -C libs/romanian_whist_server checkout <tag>
 git add libs/romanian_whist_server
 ```
-
-Nothing of the web app's is brought in yet. The scripts that do it will be in `tools/`, and what
-they write will be committed, so that neither a build nor CI needs the web app's repository.
 
 ## Licence
 

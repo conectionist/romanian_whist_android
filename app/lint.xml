@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<lint>
+    <!-- The art is imported whole from the desktop client, whether or not a screen draws it. -->
+    <issue id="UnusedResources">
+        <ignore regexp="res/drawable-nodpi/(card|portrait|table)_[a-z0-9_]+\.(webp|xml)" />
+    </issue>
+</lint>

@@ -84,6 +84,11 @@ android {
         compose = true
     }
 
+    // The app speaks two languages, so the libraries' words in others are left out.
+    androidResources {
+        localeFilters += listOf("en", "ro")
+    }
+
     bundle {
         // Every install gets both languages: the app's language may differ from the phone's.
         language { enableSplit = false }
@@ -173,7 +178,10 @@ dependencies {
     implementation(platform(libs.compose.bom))
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.core.ktx)
+    implementation(libs.androidx.core.splashscreen)
+    implementation(libs.androidx.window)
     implementation(libs.compose.foundation)
+    implementation(libs.compose.material3)
     implementation(libs.compose.ui)
     implementation(libs.compose.ui.tooling.preview)
     implementation(libs.kotlinx.serialization.json)

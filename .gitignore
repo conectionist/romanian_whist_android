@@ -21,3 +21,6 @@ keystore.properties
 .idea/
 *.iml
 .claude/settings.local.json
+
+# The import tools' own Python packages
+tools/.venv/

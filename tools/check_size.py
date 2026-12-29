@@ -38,7 +38,7 @@ def measure(bundletool, bundle, apks, run):
          "--ks-pass=pass:android", "--ks-key-alias=androiddebugkey",
          "--key-pass=pass:android"], check=True)
     sizes = run([*java, "get-size", "total", f"--apks={apks}", f"--device-spec={PHONE}"],
-                check=True, capture_output=True, text=True)
+                check=True, stdout=subprocess.PIPE, text=True)
     return largest_download(sizes.stdout)
 
 

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Written by tools/import_strings.py from the lists in tools/strings. -->
+<resources>
+    <string name="hint_turn_your_phone_sideways_the_table_needs_the_room">Rotește telefonul: masa are nevoie de loc.</string>
+    <string name="hint_turn_your_tablet_sideways_the_table_needs_the_room">Rotește tableta: masa are nevoie de loc.</string>
+    <string name="mainwindow_romanian_whist">Whist</string>
+    <string name="toosmall_make_the_window_bigger">Fă fereastra mai mare.</string>
+    <string name="toosmall_text">Jocul are nevoie de o fereastră mai mare, ca să arate toate cărțile și numele.</string>
+    <string name="toosmall_this_window_is_too_small_for_the_table">Fereastra este prea mică pentru masă</string>
+    <string name="turn_widen">Fă fereastra mai lată: masa are nevoie de loc.</string>
+</resources>

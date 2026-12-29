@@ -54,8 +54,20 @@ jobs:
         with:
           cache-provider: external
 
+      # Only the import tools need them. The hashes hold each download to what was reviewed.
+      - name: Packages of the tools
+        timeout-minutes: 5
+        run: |
+          python3 -m venv tools/.venv
+          tools/.venv/bin/pip install --require-hashes -r tools/requirements.txt
+
       - name: Tests of the tools
-        run: python3 -m unittest discover -s tools/tests -v
+        if: ${{ !cancelled() }}
+        run: tools/.venv/bin/python -m unittest discover -s tools/tests -v
+
+      - name: Imported files are as imported
+        if: ${{ !cancelled() }}
+        run: python3 tools/check_imports.py
 
       - name: Comment length
         if: ${{ !cancelled() }}
@@ -205,6 +217,21 @@ jobs:
         if: ${{ !cancelled() }}
         timeout-minutes: 5
         run: python3 tools/fetch_bundletool.py "$RUNNER_TEMP/bundletool.jar"
+
+      - name: Languages stay together
+        if: ${{ !cancelled() }}
+        run: >
+          python3 tools/check_languages.py
+          --bundletool "$RUNNER_TEMP/bundletool.jar"
+          app/build/outputs/bundle/release/app-release.aab
+
+      - name: Debug files stay out of the others
+        if: ${{ !cancelled() }}
+        run: >
+          python3 tools/check_debug_only.py
+          app/build/outputs/apk/debug/app-debug.apk
+          app/build/outputs/bundle/release/app-release.aab
+          app/build/outputs/apk/shrunk/app-shrunk.apk
 
       - name: Download size
         if: ${{ !cancelled() }}

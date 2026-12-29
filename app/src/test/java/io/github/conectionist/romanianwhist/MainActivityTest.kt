@@ -15,7 +15,9 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.junit.rules.TimeoutRule
 
+// Sideways, as a phone holds the app. Robolectric's own window is upright.
 @RunWith(RobolectricTestRunner::class)
+@Config(qualifiers = "w640dp-h360dp-land")
 class MainActivityTest {
     // JUnit's own Timeout would run the test off the main thread, which Robolectric refuses.
     @get:Rule(order = 0)
@@ -30,7 +32,7 @@ class MainActivityTest {
     }
 
     @Test
-    @Config(qualifiers = "ro")
+    @Config(qualifiers = "ro-w640dp-h360dp-land")
     fun opensOnTheShorterNameInRomanian() {
         app.onNodeWithText("Whist").assertIsDisplayed()
     }
@@ -38,6 +40,8 @@ class MainActivityTest {
     @Test
     fun hidesTheSystemBarsAgainWhenAndroidBringsThemBack() {
         val window = app.activity.window
+        // Focus, which hides them too, has to have arrived before they are brought back.
+        app.waitForIdle()
         app.runOnUiThread {
             WindowCompat
                 .getInsetsController(window, window.decorView)
