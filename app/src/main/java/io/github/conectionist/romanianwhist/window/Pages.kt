@@ -33,10 +33,13 @@ import io.github.conectionist.romanianwhist.theme.room
 
 /** A panel in the middle of the room, clear of the cutout and the bars, which scrolls if it must. */
 @Composable
-private fun PanelPage(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+private fun PanelPage(title: Int, content: @Composable () -> Unit) {
+    val announced = stringResource(title)
     Column(
         modifier =
-        modifier
+        Modifier
+            // A pane that appears is announced by its title, and only when it appears.
+            .semantics { paneTitle = announced }
             .fillMaxSize()
             .room()
             .windowInsetsPadding(WindowInsets.safeDrawing)
@@ -45,7 +48,10 @@ private fun PanelPage(modifier: Modifier = Modifier, content: @Composable () -> 
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Panel(Modifier.widthIn(max = 420.dp)) { content() }
+        Panel(Modifier.widthIn(max = 420.dp)) {
+            Words(title, MaterialTheme.typography.titleLarge)
+            content()
+        }
     }
 }
 
@@ -66,22 +72,14 @@ private fun Words(
 }
 
 @Composable
-fun TurnPage(sentences: List<Int>) {
-    PanelPage {
-        Words(sentences.first(), MaterialTheme.typography.titleLarge)
-        sentences.drop(1).forEach {
-            Words(it, MaterialTheme.typography.bodyLarge, Modifier.padding(top = 8.dp), Muted)
-        }
-    }
+fun TurnPage(sentence: Int) {
+    PanelPage(sentence) {}
 }
 
 @Composable
 fun TooSmallPage() {
-    val title = stringResource(R.string.toosmall_this_window_is_too_small_for_the_table)
-    // A pane that appears is announced by its title, and only when it appears.
-    PanelPage(Modifier.semantics { paneTitle = title }) {
+    PanelPage(R.string.toosmall_this_window_is_too_small_for_the_table) {
         val type = MaterialTheme.typography
-        Words(R.string.toosmall_this_window_is_too_small_for_the_table, type.titleLarge)
         Words(R.string.toosmall_text, type.bodyLarge, Modifier.padding(top = 8.dp))
         Words(
             R.string.toosmall_make_the_window_bigger,
@@ -92,43 +90,26 @@ fun TooSmallPage() {
     }
 }
 
-private val phone = DpSize(360.dp, 800.dp)
-private val tablet = DpSize(800.dp, 1280.dp)
-
 @Preview(name = "360x640-en", widthDp = 360, heightDp = 640, locale = "en")
 @Preview(name = "360x640-ro", widthDp = 360, heightDp = 640, locale = "ro")
-@Composable
-private fun TurnPhonePreview() {
-    WhistTheme { TurnPage(turnWords(phone, multiWindow = false)) }
-}
-
-@Preview(name = "360x390-en", widthDp = 360, heightDp = 390, locale = "en")
-@Preview(name = "360x390-ro", widthDp = 360, heightDp = 390, locale = "ro")
 @Preview(name = "220x240-ro-large", widthDp = 220, heightDp = 240, locale = "ro", fontScale = 2f)
 @Composable
-private fun TurnPhoneSplitPreview() {
-    WhistTheme { TurnPage(turnWords(phone, multiWindow = true)) }
+private fun TurnPhonePreview() {
+    WhistTheme { TurnPage(turnWords(DpSize(360.dp, 800.dp))) }
 }
 
 @Preview(name = "800x1280-en", device = "spec:width=800dp,height=1280dp,dpi=160", locale = "en")
 @Preview(name = "800x1280-ro", device = "spec:width=800dp,height=1280dp,dpi=160", locale = "ro")
 @Composable
 private fun TurnTabletPreview() {
-    WhistTheme { TurnPage(turnWords(tablet, multiWindow = false)) }
-}
-
-@Preview(name = "800x900-en", device = "spec:width=800dp,height=900dp,dpi=160", locale = "en")
-@Preview(name = "800x900-ro", device = "spec:width=800dp,height=900dp,dpi=160", locale = "ro")
-@Composable
-private fun TurnTabletSplitPreview() {
-    WhistTheme { TurnPage(turnWords(tablet, multiWindow = true)) }
+    WhistTheme { TurnPage(turnWords(DpSize(800.dp, 1280.dp))) }
 }
 
 @Preview(name = "320x360-en", widthDp = 320, heightDp = 360, locale = "en")
 @Preview(name = "320x360-ro", widthDp = 320, heightDp = 360, locale = "ro")
 @Composable
 private fun WidenPreview() {
-    WhistTheme { TurnPage(turnWords(DpSize(640.dp, 360.dp), multiWindow = true)) }
+    WhistTheme { TurnPage(turnWords(DpSize(640.dp, 360.dp))) }
 }
 
 @Preview(name = "320x220-en", widthDp = 320, heightDp = 220, locale = "en")

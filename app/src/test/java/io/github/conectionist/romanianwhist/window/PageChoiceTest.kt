@@ -37,23 +37,15 @@ class PageChoiceTest {
 
     @Test
     fun aDisplayWithAShorterSideOf600IsATablet() {
-        assertEquals(listOf(PHONE), turnWords(size(599f, 960f), multiWindow = false))
-        assertEquals(listOf(TABLET), turnWords(size(600f, 960f), multiWindow = false))
-        assertEquals(listOf(TABLET), turnWords(size(800f, 800f), multiWindow = false))
-    }
-
-    @Test
-    fun splitScreenAddsItsSentence() {
-        val split = R.string.turn_split_screen
-        assertEquals(listOf(PHONE, split), turnWords(size(360f, 800f), multiWindow = true))
-        assertEquals(listOf(TABLET, split), turnWords(size(800f, 1280f), multiWindow = true))
+        assertEquals(PHONE, turnWords(size(599f, 960f)))
+        assertEquals(TABLET, turnWords(size(600f, 960f)))
+        assertEquals(TABLET, turnWords(size(800f, 800f)))
     }
 
     @Test
     fun aDisplayAlreadySidewaysAsksForAWiderWindowOnly() {
-        val widen = listOf(R.string.turn_widen)
-        assertEquals(widen, turnWords(size(640f, 360f), multiWindow = true))
-        assertEquals(widen, turnWords(size(1280f, 800f), multiWindow = true))
-        assertEquals(widen, turnWords(size(640f, 360f), multiWindow = false))
+        val widen = R.string.turn_widen
+        assertEquals(widen, turnWords(size(640f, 360f)))
+        assertEquals(widen, turnWords(size(1280f, 800f)))
     }
 }

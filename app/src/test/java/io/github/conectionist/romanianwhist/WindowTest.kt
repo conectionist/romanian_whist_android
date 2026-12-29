@@ -40,9 +40,8 @@ class WindowTest {
     @get:Rule(order = 1)
     val app = createEmptyComposeRule()
 
-    private fun start(multiWindow: Boolean = false): ActivityController<MainActivity> {
+    private fun start(): ActivityController<MainActivity> {
         val controller = Robolectric.buildActivity(MainActivity::class.java)
-        shadowOf(controller.get()).setInMultiWindowMode(multiWindow)
         controller.setup().windowFocusChanged(true)
         app.waitForIdle()
         return controller
@@ -93,10 +92,12 @@ class WindowTest {
     }
 
     @Test
-    @Config(qualifiers = "w360dp-h640dp-port")
-    fun splitScreenAddsItsSentence() {
-        start(multiWindow = true)
-        app.onNodeWithText("In split screen, you can also make this window wider.").assertExists()
+    fun aScreenOfAnotherDensityDoesNotStartTheActivityAgain() {
+        val controller = start()
+        val activity = controller.get()
+        controller.resize("+xhdpi")
+        app.onNodeWithText("Romanian Whist").assertIsDisplayed()
+        assertSame(activity, controller.get())
     }
 
     @Test
@@ -113,7 +114,7 @@ class WindowTest {
     // Split screen on a phone held sideways: a narrow window on a display that is wide already.
     @Test
     fun aNarrowWindowOnASidewaysDisplayAsksForAWiderOne() {
-        val controller = start(multiWindow = true)
+        val controller = start()
         val activity = controller.get()
         val narrow = Configuration(activity.resources.configuration)
         val density = activity.resources.displayMetrics.density
@@ -131,7 +132,7 @@ class WindowTest {
     }
 
     @Test
-    fun aScreenReaderIsToldOnceThatTheWindowIsTooSmall() {
+    fun aScreenReaderIsToldOnceOfEachPage() {
         val manager = RuntimeEnvironment.getApplication().getSystemService(
             AccessibilityManager::class.java,
         )
@@ -139,8 +140,10 @@ class WindowTest {
         shadowOf(manager).setEnabled(true)
         val controller = start()
 
-        controller.resize("w320dp-h220dp-land")
-        app.mainClock.advanceTimeBy(1_000)
+        for (window in listOf("w360dp-h640dp-port", "w360dp-h600dp-port", "w320dp-h220dp-land")) {
+            controller.resize(window)
+            app.mainClock.advanceTimeBy(1_000)
+        }
         controller.resize("w300dp-h220dp-land")
         app.mainClock.advanceTimeBy(1_000)
 
@@ -148,6 +151,6 @@ class WindowTest {
             shadowOf(manager).sentAccessibilityEvents.filter {
                 it.contentChangeTypes and AccessibilityEvent.CONTENT_CHANGE_TYPE_PANE_APPEARED != 0
             }
-        assertEquals(listOf(TOO_SMALL), announced.map { it.text.joinToString() })
+        assertEquals(listOf(TURN_PHONE, TOO_SMALL), announced.map { it.text.joinToString() })
     }
 }

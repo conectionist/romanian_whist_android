@@ -18,15 +18,13 @@ fun pageFor(window: DpSize): Page = when {
     else -> Page.APP
 }
 
-/** The sentences of the page shown in a window that is taller than wide, on the given display. */
-fun turnWords(display: DpSize, multiWindow: Boolean): List<Int> {
+/** The sentence of the page shown in a window that is taller than wide, on the given display. */
+fun turnWords(display: DpSize): Int = when {
     // Turned already, as a small phone held sideways is in split screen.
-    if (display.width > display.height) return listOf(R.string.turn_widen)
-    val turn =
-        if (min(display.width, display.height) >= tabletSide) {
-            R.string.hint_turn_your_tablet_sideways_the_table_needs_the_room
-        } else {
-            R.string.hint_turn_your_phone_sideways_the_table_needs_the_room
-        }
-    return listOfNotNull(turn, R.string.turn_split_screen.takeIf { multiWindow })
+    display.width > display.height -> R.string.turn_widen
+
+    min(display.width, display.height) >= tabletSide ->
+        R.string.hint_turn_your_tablet_sideways_the_table_needs_the_room
+
+    else -> R.string.hint_turn_your_phone_sideways_the_table_needs_the_room
 }

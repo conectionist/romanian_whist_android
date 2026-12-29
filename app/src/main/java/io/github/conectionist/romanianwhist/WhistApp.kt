@@ -35,7 +35,7 @@ fun WhistApp(onPage: (Page) -> Unit) {
     LaunchedEffect(page) { onPage(page) }
     when (page) {
         Page.APP -> NameScreen()
-        Page.TURN -> TurnPage(turnWords(display, activity.isInMultiWindowMode))
+        Page.TURN -> TurnPage(turnWords(display))
         Page.TOO_SMALL -> TooSmallPage()
     }
 }

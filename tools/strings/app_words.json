@@ -1,10 +1,5 @@
 [
   {
-    "name": "turn_split_screen",
-    "en": "In split screen, you can also make this window wider.",
-    "ro": "Pe ecran împărțit, poți și să faci fereastra mai lată."
-  },
-  {
     "name": "turn_widen",
     "en": "Make this window wider: the table needs the room.",
     "ro": "Fă fereastra mai lată: masa are nevoie de loc."

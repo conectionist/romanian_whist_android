@@ -17,10 +17,10 @@
 
         <!-- The phone turns the app, not the player, and split screen stays allowed. Android 16
              ignores a fixed orientation on large screens, but not a game's. A window that changes
-             size is redrawn, not started again, as a dragged split screen changes it often. -->
+             size or density is redrawn, not started again, as a dragged split screen changes. -->
         <activity
             android:name=".MainActivity"
-            android:configChanges="orientation|screenLayout|screenSize|smallestScreenSize"
+            android:configChanges="density|orientation|screenLayout|screenSize|smallestScreenSize"
             android:exported="true"
             android:resizeableActivity="true"
             android:screenOrientation="sensorLandscape"

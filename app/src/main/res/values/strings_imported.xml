@@ -7,6 +7,5 @@
     <string name="toosmall_make_the_window_bigger">Make the window bigger.</string>
     <string name="toosmall_text">The game needs a bigger window to show every card and name.</string>
     <string name="toosmall_this_window_is_too_small_for_the_table">This window is too small for the table</string>
-    <string name="turn_split_screen">In split screen, you can also make this window wider.</string>
     <string name="turn_widen">Make this window wider: the table needs the room.</string>
 </resources>

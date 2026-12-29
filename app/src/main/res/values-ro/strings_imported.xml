@@ -7,6 +7,5 @@
     <string name="toosmall_make_the_window_bigger">Fă fereastra mai mare.</string>
     <string name="toosmall_text">Jocul are nevoie de o fereastră mai mare, ca să arate toate cărțile și numele.</string>
     <string name="toosmall_this_window_is_too_small_for_the_table">Fereastra este prea mică pentru masă</string>
-    <string name="turn_split_screen">Pe ecran împărțit, poți și să faci fereastra mai lată.</string>
     <string name="turn_widen">Fă fereastra mai lată: masa are nevoie de loc.</string>
 </resources>
