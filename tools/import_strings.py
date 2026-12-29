@@ -5,7 +5,7 @@
 
 tools/strings/web_words.json names the entries taken over from the web app's two catalogues, by
 context and source, and tools/strings/app_words.json holds the app's own words in both languages.
-An entry that is not in a catalogue, or has no translation, stops the run. Needs nothing beyond
+An entry that is not in a catalogue, or lacks one of the languages, stops the run. Needs nothing beyond
 the standard library.
 """
 import hashlib
@@ -131,6 +131,8 @@ def main(argv, root=import_common.REPO):
     for name, en, ro in [*web_words(catalogue, listed(WEB_WORDS)), *own]:
         if name in english:
             raise SystemExit(f"{name}: two entries have this name")
+        if not en or not ro:
+            raise SystemExit(f"{name}: is empty in one of the languages")
         english[name], romanian[name] = en, ro
 
     files = {OUTPUT.format("values"): resources(english),

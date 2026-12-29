@@ -32,7 +32,8 @@ def main(argv, run=subprocess.run):
         return 1
     command = ["java", "-Xmx1g", "-jar", options.bundletool, "dump", "config",
                f"--bundle={options.bundle}"]
-    config = run(command, check=True, capture_output=True, text=True).stdout
+    # What bundletool says of a failure goes to the log by itself.
+    config = run(command, check=True, stdout=subprocess.PIPE, text=True).stdout
     if not keeps_the_languages_together(config):
         print(f"{options.bundle}: it would be split by language", file=sys.stderr)
         return 1

@@ -147,7 +147,10 @@ def shaded(gradient, width, height):
 def vector(svg, source):
     """An Android vector drawable of the few shapes the desktop's drawn portraits are made of."""
     root = xml.etree.ElementTree.fromstring(svg)
-    width, height = (float(part) for part in root.get("viewBox").split()[2:])
+    (box,) = attributes(root, "viewBox")
+    left, top, width, height = map(float, box.split())
+    if left or top:
+        raise SystemExit(f"{source}: cannot convert a viewBox that starts elsewhere than at 0 0")
     gradients, shapes = {}, []
     for element in root:
         kind = element.tag.removeprefix(SVG)
@@ -169,6 +172,8 @@ def vector(svg, source):
             data, fill, stroke, stroke_width, cap, opacity = attributes(
                 element, "d", "fill", stroke=None, **{"stroke-width": None,
                                                       "stroke-linecap": None, "opacity": None})
+            if stroke and not stroke_width:
+                raise SystemExit(f"{source}: cannot convert a stroke without its width")
             shapes.append(path(data, fill, stroke, stroke_width, cap, opacity))
         else:
             raise SystemExit(f"{source}: cannot convert <{kind}>")

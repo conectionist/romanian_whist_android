@@ -1,5 +1,5 @@
-# What tools/import_assets.py needs, pinned so that it writes the same bytes everywhere. Install it
-# into a virtual environment: see the README.
+# What tools/import_assets.py needs, for Python 3.12 on 64-bit Linux, as CI has it. Only that build
+# is let in: one made elsewhere from the source could write other bytes for the same picture.
+# Install it into a virtual environment: see the README.
 pillow==13.0.0 \
-    --hash=sha256:42d63be3af4f9b951b199b0a9d23365d37ab14687e6d77b74940432c8515c4ca \
-    --hash=sha256:cdcd1ba258178f7356d74170c9a81ba4eab6a5d55748bc402a5a2a6fe6be3510
+    --hash=sha256:42d63be3af4f9b951b199b0a9d23365d37ab14687e6d77b74940432c8515c4ca

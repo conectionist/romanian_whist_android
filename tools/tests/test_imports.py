@@ -182,7 +182,9 @@ class AssetsTest(ImportTest):
 
     def test_refuses_a_shape_it_would_draw_wrongly(self):
         for found, put in (("<ellipse ", "<circle "), ("<ellipse ", '<ellipse transform="s" '),
-                           ('rx="5" ', 'rx="5" ry="2" ')):
+                           ('rx="5" ', 'rx="5" ry="2" '), ('stroke-width="1.6" ', ''),
+                           ('"0 0 100 114"', '"10 0 100 114"'),
+                           ('"0 0 100 114"', '"0 0 100 114" width="50"')):
             with self.subTest(put=put):
                 desktop = self.desktop(svg=SVG.replace(found, put))
                 with self.assertRaisesRegex(SystemExit, "cannot convert"):
@@ -273,7 +275,8 @@ class StringsTest(ImportTest):
                 ("is not in the source", [{"source": "%1", "translation": "%2"}],
                  [{"source": "%1"}], []),
                 ("two entries", [{"source": "A", "translation": "a"}], [{"source": "A"}],
-                 [{"name": "c_a", "en": "A", "ro": "a"}])):
+                 [{"name": "c_a", "en": "A", "ro": "a"}]),
+                ("empty in one of", [], [], [{"name": "own", "en": "Yes", "ro": ""}])):
             with self.subTest(reason), self.assertRaisesRegex(SystemExit, reason):
                 self.imported(entries, taken, own)
 

@@ -5,3 +5,10 @@ gradlew text eol=lf
 *.png binary
 *.webp binary
 *.ttf binary
+
+# Imports, and what they are made from, are checked byte by byte, so their line endings stay.
+app/src/debug/resources/look/** -text
+app/src/main/assets/licences/** -text
+app/src/main/res/drawable-nodpi/*.xml -text
+app/src/main/res/*/strings_imported.xml -text
+tools/strings/*.json -text
