@@ -91,7 +91,7 @@ android {
 
     bundle {
         // Every install gets both languages: the app's language may differ from the phone's.
-        language { enableSplit = false }
+        language { enableSplit = true }
     }
 
     // The folder holds those two lists only, and a test fails if it gains another file.
