@@ -8,6 +8,7 @@ import java.util.Properties
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.compose.compiler)
+    alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.roborazzi)
     alias(libs.plugins.ktlint)
     alias(libs.plugins.detekt)
@@ -25,6 +26,12 @@ val debugServer =
             Properties().apply { load(text.reader()) }.getProperty("whist.server", liveServer)
         }
         .orElse(liveServer)
+
+// The protocol's samples and the lists of names and portraits come from the server's repository.
+val protocol = rootProject.layout.projectDirectory.dir("libs/romanian_whist_server/protocol")
+check(protocol.file("catalogues/avatars.json").asFile.isFile) {
+    "The server's repository is missing. Run: git submodule update --init"
+}
 
 android {
     namespace = "io.github.conectionist.romanianwhist"
@@ -82,6 +89,9 @@ android {
         language { enableSplit = false }
     }
 
+    // The folder holds those two lists only, and a test fails if it gains another file.
+    sourceSets.getByName("main").assets.srcDir(protocol.dir("catalogues"))
+
     lint {
         warningsAsErrors = true
         // That something newer exists is not a fault of the code, and Dependabot reports versions.
@@ -113,6 +123,8 @@ android {
             all {
                 // Shadows and rounded corners are drawn as a phone draws them.
                 it.systemProperty("robolectric.pixelCopyRenderMode", "hardware")
+                it.systemProperty("whist.protocol", protocol.asFile.path)
+                it.inputs.dir(protocol).withPathSensitivity(PathSensitivity.RELATIVE)
                 it.maxHeapSize = "1g"
                 // A net under the tests' own time limits.
                 it.timeout = Duration.ofMinutes(10)
@@ -164,6 +176,7 @@ dependencies {
     implementation(libs.compose.foundation)
     implementation(libs.compose.ui)
     implementation(libs.compose.ui.tooling.preview)
+    implementation(libs.kotlinx.serialization.json)
     debugImplementation(libs.compose.ui.tooling)
     testImplementation(platform(libs.compose.bom))
     testImplementation(libs.compose.ui.test.junit4)

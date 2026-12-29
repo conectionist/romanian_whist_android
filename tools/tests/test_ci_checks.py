@@ -1,6 +1,7 @@
 import base64
 import contextlib
 import hashlib
+import http.client
 import io
 import json
 import pathlib
@@ -9,6 +10,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import urllib.error
 import zipfile
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
@@ -249,6 +251,39 @@ class BundletoolTest(ScriptTest):
             self.fetch(b"other")
         self.assertFalse(target.exists())
 
+    def fetch_from(self, *answers):
+        """Fetches, each try getting the next answer: the bytes, or the error it raises."""
+        answers, self.waits = list(answers), []
+
+        def download(_):
+            answer = answers.pop(0)
+            if isinstance(answer, Exception):
+                raise answer
+            return answer
+        fetch_bundletool.fetch(self.folder / "bundletool.jar", download=download,
+                               sha256=self.DIGEST, sleep=self.waits.append)
+
+    def test_tries_again_after_a_refusal_waiting_longer_each_time(self):
+        refused = urllib.error.HTTPError("url", 403, "Forbidden", {}, None)
+        self.fetch_from(refused, http.client.IncompleteRead(b"j"), b"jar")
+        self.assertEqual(self.waits, [10, 30])
+
+    def test_gives_up_after_the_last_wait(self):
+        with self.assertRaises(urllib.error.URLError):
+            self.fetch_from(*[urllib.error.URLError("unreachable")] * 4)
+        self.assertEqual(self.waits, [10, 30, 90])
+
+    def test_does_not_try_again_for_a_file_that_is_not_there(self):
+        missing = urllib.error.HTTPError("url", 404, "Not Found", {}, None)
+        with self.assertRaises(urllib.error.HTTPError):
+            self.fetch_from(missing, b"jar")
+        self.assertEqual(self.waits, [])
+
+    def test_does_not_try_again_after_a_wrong_checksum(self):
+        # A second try would get the right file.
+        with self.assertRaises(ValueError):
+            self.fetch_from(b"other", b"jar")
+
 
 class LibraryListTest(ScriptTest):
     def snapshot(self, scope, url="pkg:maven/a/b@1"):
@@ -271,16 +306,9 @@ class SnapshotsTest(ScriptTest):
              " match. You may see unexpected additions in the diff.")
     HEAD = "No snapshots were found for the head SHA head."
 
-    def runner(self, warnings=(), build=200, added="pkg:maven/a/b@1\n", compare=200):
+    def runner(self, warnings=(), status=200):
         def run(command, **_):
-            path = command[-1]
-            if "--paginate" in command:
-                return subprocess.CompletedProcess(command, 0, stdout=added)
-            if "/contents/" in path:
-                status, header = build, ""
-            else:
-                status = compare
-                header = base64.b64encode("\n".join(warnings).encode()).decode()
+            header = base64.b64encode("\n".join(warnings).encode()).decode()
             response = (f"HTTP/2.0 {status} X\r\n"
                         f"X-Github-Dependency-Graph-Snapshot-Warnings: {header}\r\n\r\n[]")
             return subprocess.CompletedProcess(command, 0, stdout=response, stderr="")
@@ -293,26 +321,13 @@ class SnapshotsTest(ScriptTest):
     def test_passes_without_a_warning(self):
         self.assertEqual(self.check(), 0)
 
-    def test_fails_on_any_warning_when_the_base_has_a_build(self):
+    def test_fails_on_any_warning(self):
         for warning in (self.BASE, self.COUNT, self.HEAD, "something new"):
             with self.subTest(warning=warning):
                 self.assertEqual(self.check(warnings=[warning]), 1)
 
     def test_fails_when_github_cannot_answer(self):
-        self.assertEqual(self.check(compare=403), 1)
-        self.assertEqual(self.check(build=500), 1)
-
-    # first-build exception: begin.
-    def test_a_base_without_a_build_may_lack_its_list_only(self):
-        self.assertEqual(self.check(build=404, warnings=[self.BASE, self.COUNT]), 0)
-        for warning in (self.HEAD, self.COUNT.replace("(1)", "(0)"), "something new"):
-            with self.subTest(warning=warning):
-                self.assertEqual(self.check(build=404, warnings=[self.BASE, warning]), 1)
-
-    def test_a_base_without_a_build_needs_libraries_from_the_head(self):
-        self.assertEqual(self.check(build=404, added="pkg:githubactions/a/b@1\n"), 1)
-        self.assertEqual(self.check(build=404, added=""), 1)
-    # first-build exception: end.
+        self.assertEqual(self.check(status=403), 1)
 
 
 if __name__ == "__main__":

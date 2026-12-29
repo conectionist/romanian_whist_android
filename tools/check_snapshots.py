@@ -36,30 +36,6 @@ def missing(run, repo, base, head):
     return [line.strip() for line in text.splitlines() if line.strip()]
 
 
-# first-build exception: begin. Remove it once master holds a Gradle build.
-def has_build(run, repo, commit):
-    status, _, body = get(run, f"repos/{repo}/contents/settings.gradle.kts?ref={commit}")
-    if status not in (200, 404):
-        raise RuntimeError(f"GitHub cannot say what {commit} holds: {status} {body.strip()}")
-    return status == 200
-
-
-def about_the_base_only(warning):
-    return bool(re.match(
-        r"No snapshots were found for the base SHA\b"
-        r"|The number of snapshots compared for the base SHA \(0\) and the head SHA"
-        r" \([1-9][0-9]*\) do not match\b", warning))
-
-
-def head_has_libraries(run, repo, base, head):
-    """With nothing to compare against, the head's own libraries show as added."""
-    added = run(["gh", "api", "--paginate", f"repos/{repo}/dependency-graph/compare/{base}...{head}",
-                 "--jq", '.[] | select(.change_type == "added") | .package_url'],
-                capture_output=True, text=True, check=True)
-    return any(url.startswith("pkg:maven/") for url in added.stdout.split())
-# first-build exception: end.
-
-
 def main(argv, run=subprocess.run):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--repo", required=True)
@@ -70,13 +46,6 @@ def main(argv, run=subprocess.run):
 
     try:
         warnings = missing(run, repo, base, head)
-        # first-build exception: begin.
-        if not has_build(run, repo, base):
-            print("The base has no Gradle build, so it has no list to compare with.")
-            warnings = [warning for warning in warnings if not about_the_base_only(warning)]
-            if not head_has_libraries(run, repo, base, head):
-                warnings.append("The comparison shows no library of this pull request.")
-        # first-build exception: end.
     except RuntimeError as error:
         print(error, file=sys.stderr)
         return 1

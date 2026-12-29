@@ -18,6 +18,15 @@ the SDK is in `local.properties`, which git ignores:
 sdk.dir=/home/you/Android/Sdk
 ```
 
+The build takes the protocol's samples and lists from the server's repository, a submodule. Fetch
+it, without the server's own submodules:
+
+```
+git submodule update --init
+```
+
+After pulling a change that moves the submodule, run `git submodule update`.
+
 Then:
 
 ```
@@ -97,11 +106,20 @@ Source: [Google's questions and answers](https://developer.android.com/developer
 
 ## Bringing in the web app's changes
 
-The app takes the layouts' numbers, the strings and the protocol's samples from
-[the web app](https://github.com/conectionist/romanian_whist_web) and
-[the server](https://github.com/conectionist/romanian_whist_server). Nothing is brought in yet.
-The scripts that do it will be in `tools/`, and what they write will be committed, so that neither
-a build nor CI needs the web app's repository.
+The app takes the layouts' numbers and the strings from
+[the web app](https://github.com/conectionist/romanian_whist_web), and the protocol's samples and
+the lists of names and portraits from
+[the server](https://github.com/conectionist/romanian_whist_server). The server's repository is the
+submodule in `libs/`. To move it to a newer release:
+
+```
+git -C libs/romanian_whist_server fetch --tags
+git -C libs/romanian_whist_server checkout <tag>
+git add libs/romanian_whist_server
+```
+
+Nothing of the web app's is brought in yet. The scripts that do it will be in `tools/`, and what
+they write will be committed, so that neither a build nor CI needs the web app's repository.
 
 ## Licence
 
